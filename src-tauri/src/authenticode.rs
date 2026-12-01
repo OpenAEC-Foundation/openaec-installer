@@ -99,7 +99,17 @@ pub fn allowed(result: Authenticode, minisign_verified: bool, allow_unsigned: bo
 /// aanroeper. Buiten Windows is er geen Authenticode en slaagt de poort.
 #[cfg(windows)]
 pub fn gate(path: &Path, minisign_verified: bool, allow_unsigned: bool) -> Result<(), String> {
-    let result = verify(path);
+    gate_result(verify(path), minisign_verified, allow_unsigned)
+}
+
+#[cfg(not(windows))]
+pub fn gate(_path: &Path, _minisign_verified: bool, _allow_unsigned: bool) -> Result<(), String> {
+    Ok(())
+}
+
+/// De regel achter de poort, los van WinVerifyTrust (zo op elk platform te
+/// testen).
+fn gate_result(result: Authenticode, minisign_verified: bool, allow_unsigned: bool) -> Result<(), String> {
     if allowed(result, minisign_verified, allow_unsigned) {
         return Ok(());
     }
@@ -112,11 +122,6 @@ pub fn gate(path: &Path, minisign_verified: bool, allow_unsigned: bool) -> Resul
         ),
         Authenticode::Valid => unreachable!("geldige handtekening is toegestaan"),
     })
-}
-
-#[cfg(not(windows))]
-pub fn gate(_path: &Path, _minisign_verified: bool, _allow_unsigned: bool) -> Result<(), String> {
-    Ok(())
 }
 
 #[cfg(test)]
@@ -142,12 +147,22 @@ mod tests {
         assert!(!allowed(Authenticode::Invalid(-2146762496), true, true));
     }
 
+    #[test]
+    fn gate_result_reports_why() {
+        assert!(gate_result(Authenticode::NotSigned, false, false).is_err());
+        assert!(gate_result(Authenticode::NotSigned, true, false).is_ok());
+        assert!(gate_result(Authenticode::NotSigned, false, true).is_ok());
+        assert!(gate_result(Authenticode::Invalid(-2146762496), true, true).is_err());
+        let err = gate_result(Authenticode::NotSigned, false, false).unwrap_err();
+        assert!(err.contains("niet ondertekend"), "{err}");
+        let err = gate_result(Authenticode::Invalid(-2146762496), false, false).unwrap_err();
+        assert!(err.contains("ongeldig"), "{err}");
+    }
+
     #[cfg(windows)]
     #[test]
-    fn gate_reports_why() {
+    fn gate_refuses_a_file_without_a_valid_signature() {
+        // Een pad dat niet bestaat heeft in elk geval geen geldige handtekening.
         assert!(gate(Path::new("x.exe"), false, false).is_err());
-        assert!(gate(Path::new("x.exe"), true, false).is_ok());
-        let err = gate(Path::new("x.exe"), false, false).unwrap_err();
-        assert!(err.contains("niet ondertekend"), "{err}");
     }
 }
