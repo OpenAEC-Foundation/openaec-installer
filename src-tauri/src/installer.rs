@@ -763,7 +763,7 @@ mod process {
         match std::process::Command::new(file).args(args).spawn() {
             Ok(mut child) => {
                 let status = child.wait().map_err(|e| format!("wachten: {e}"))?;
-                return Ok(status.code().unwrap_or(u32::MAX));
+                return Ok(status.code().map(|c| c as u32).unwrap_or(u32::MAX));
             }
             Err(e) if e.raw_os_error() == Some(740) => {}
             Err(e) => return Err(format!("setup starten: {e}")),
