@@ -10,7 +10,7 @@ import SelfUpdateBanner from "./components/SelfUpdateBanner";
 import TabBar from "./components/TabBar";
 import WebToolView from "./components/WebToolView";
 import HuisstijlView from "./components/huisstijl/HuisstijlView";
-import { CATALOG, DESKTOP_TOOLS, SELF_ID, WEB_TOOLS, type CatalogTool } from "./data/catalog";
+import { CATALOG, DESKTOP_TOOLS, SELF_ID, SELF_REPO, WEB_TOOLS, type CatalogTool } from "./data/catalog";
 import {
   cancelUpdate,
   downloadAndRunInstaller,
@@ -317,9 +317,11 @@ function App() {
           try {
             last = await updateTool({
               id: tool.id,
+              repo: tool.repo ?? "",
               variant,
               displayName: tool.name,
               pubkey: tool.pubkey,
+              allowUnsigned: tool.allowUnsigned,
               exePath: copy.exePath,
               legacyUninstall: copy.legacyUninstall,
             });
@@ -391,10 +393,11 @@ function App() {
       try {
         const outcome = await downloadAndRunInstaller(
           tool.id,
+          tool.repo ?? "",
           release.assetUrl,
           release.assetName,
           tool.name,
-          { signature: release.signature, pubkey: tool.pubkey },
+          { signature: release.signature, pubkey: tool.pubkey, allowUnsigned: tool.allowUnsigned },
         );
         // Op Linux is de tool direct geïnstalleerd (geen setup-UI): andere
         // melding, en meteen opnieuw scannen zodat de status verspringt.
@@ -505,6 +508,7 @@ function App() {
     try {
       const outcome = await downloadAndRunInstaller(
         SELF_ID,
+        SELF_REPO,
         selfRelease.assetUrl,
         selfRelease.assetName,
       );

@@ -13,6 +13,14 @@
 //! de handtekening of klopt hij niet, dan wordt er niets gestart. Een
 //! `.nsis.zip` (het oudere updateformaat van Tauri) wordt na die controle
 //! uitgepakt tot de setup die erin zit.
+//!
+//! Downloads landen in de eigen app-map (`%LOCALAPPDATA%\OpenAEC\installer\downloads`),
+//! niet in `%TEMP%`: een virusscanner ziet een exe die uit %TEMP% wordt gestart
+//! extra scherp (downloader-patroon, o.a. `Trojan:Win32/Suschil!rfn`). De URL
+//! moet ook een release-asset van de eigen repository van de tool zijn
+//! (`https://github.com/<owner>/<repo>/releases/…`). Vóór het starten controleert
+//! Windows de Authenticode-handtekening van het gedownloade `.exe`/`.msi`
+//! (zie `authenticode.rs`).
 
 use serde::Serialize;
 use tauri::Emitter;
@@ -36,18 +44,20 @@ struct DownloadProgress {
     done: bool,
 }
 
-/// Download het asset naar de tempmap en installeer het daarna op de manier
-/// die bij het platform past.
+/// Download het asset naar de eigen app-map en installeer het daarna op de
+/// manier die bij het platform past.
 pub async fn download_and_run(
     app: tauri::AppHandle,
     id: String,
+    repo: String,
     url: String,
     file_name: String,
     display_name: Option<String>,
     signature: Option<String>,
     pubkey: Option<String>,
+    allow_unsigned: bool,
 ) -> Result<InstallOutcome, String> {
-    let target = download_verified(&app, &id, &url, &file_name, signature, pubkey).await?;
+    let target = download_verified(&app, &id, &repo, &url, &file_name, signature, pubkey, allow_unsigned).await?;
     let mode = run_installer(&id, display_name.as_deref(), &target)?;
     Ok(InstallOutcome {
         path: target.to_string_lossy().into_owned(),
@@ -55,20 +65,38 @@ pub async fn download_and_run(
     })
 }
 
-/// Download met voortgang naar de tempmap, met de controle van de
+/// Mag `url` als download dienen voor de tool met repository `repo`?
+/// Alleen release-assets van die ene repository, via https.
+pub(crate) fn url_allowed(repo: &str, url: &str) -> bool {
+    let prefix = format!("https://github.com/{}/releases/", repo.trim().to_ascii_lowercase());
+    url.to_ascii_lowercase().starts_with(&prefix)
+}
+
+/// Map voor downloads: de eigen app-map, niet %TEMP% (zie de module-docs).
+fn download_dir() -> std::path::PathBuf {
+    crate::launch::state_dir()
+        .map(|d| d.join("downloads"))
+        .unwrap_or_else(|| std::env::temp_dir().join("openaec-installer"))
+}
+
+/// Download met voortgang naar de app-map, met de controle van de
 /// handtekening onderweg. Geeft het pad van de uitvoerbare setup terug (een
-/// `.nsis.zip` is dan al uitgepakt).
+/// `.nsis.zip` is dan al uitgepakt en ook daarop is de Authenticode-controle
+/// gedaan).
+#[allow(clippy::too_many_arguments)]
 async fn download_verified(
     app: &tauri::AppHandle,
     id: &str,
+    repo: &str,
     url: &str,
     file_name: &str,
     signature: Option<String>,
     pubkey: Option<String>,
+    allow_unsigned: bool,
 ) -> Result<std::path::PathBuf, String> {
-    // Alleen GitHub release-assets toestaan.
-    if !url.starts_with("https://github.com/") {
-        return Err("Alleen downloads vanaf github.com zijn toegestaan.".into());
+    // Alleen release-assets van de eigen repository van de tool toestaan.
+    if !url_allowed(repo, url) {
+        return Err("Alleen downloads van de releasepagina van deze tool zijn toegestaan.".into());
     }
     // Geen padscheiders in de bestandsnaam.
     if file_name.contains('/') || file_name.contains('\\') || file_name.contains("..") {
@@ -95,8 +123,8 @@ async fn download_verified(
     };
     let mut verifier = check.as_ref().map(|c| c.verifier()).transpose()?;
 
-    let dir = std::env::temp_dir().join("openaec-installer");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("tempmap: {e}"))?;
+    let dir = download_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("downloadmap: {e}"))?;
     let target = dir.join(file_name);
 
     let resp = client
@@ -148,18 +176,35 @@ async fn download_verified(
         },
     );
 
+    let mut minisign_verified = false;
     if let Some(mut v) = verifier {
         if v.finalize().is_err() {
             let _ = std::fs::remove_file(&target);
             return Err("De handtekening klopt niet; het bestand is verwijderd en er is niets geïnstalleerd.".into());
         }
+        minisign_verified = true;
     }
 
-    if file_name.to_ascii_lowercase().ends_with(".nsis.zip") {
-        unpack_setup(&target, &dir)
+    let target = if file_name.to_ascii_lowercase().ends_with(".nsis.zip") {
+        unpack_setup(&target, &dir)?
     } else {
-        Ok(target)
+        target
+    };
+
+    // Vóór het starten: op Windows moet een gedownloade .exe/.msi een geldige
+    // Authenticode-handtekening hebben (of een kloppende minisign-controle /
+    // expliciete opt-out in de catalogus). Anders weggooien en weigeren.
+    let ext = target
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if matches!(ext.as_str(), "exe" | "msi") {
+        if let Err(e) = crate::authenticode::gate(&target, minisign_verified, allow_unsigned) {
+            let _ = std::fs::remove_file(&target);
+            return Err(e);
+        }
     }
+    Ok(target)
 }
 
 /// Een `.sig` is een gewone download (geen API-aanroep). Ontbreekt hij, dan
@@ -206,17 +251,19 @@ struct UpdatePhase {
 pub async fn update(
     app: tauri::AppHandle,
     id: String,
+    repo: String,
     url: String,
     file_name: String,
     display_name: Option<String>,
     signature: Option<String>,
     pubkey: Option<String>,
+    allow_unsigned: bool,
     kind: String,
     exe_path: Option<String>,
     legacy_uninstall: Option<String>,
 ) -> Result<UpdateOutcome, String> {
     clear_cancel(&id);
-    let setup = download_verified(&app, &id, &url, &file_name, signature, pubkey).await?;
+    let setup = download_verified(&app, &id, &repo, &url, &file_name, signature, pubkey, allow_unsigned).await?;
 
     if kind == "appimage" {
         // Een draaiende AppImage mag vervangen worden: het proces houdt het
@@ -262,16 +309,33 @@ pub async fn update(
 /// Verwijder een installatie stil met haar UninstallString uit het register.
 /// NSIS: `/S`; MSI: `/X{…} /passive /norestart`; Inno Setup: `/VERYSILENT`.
 fn remove_legacy(uninstall_string: &str) -> Result<u32, String> {
+    let (program, args) = legacy_command(uninstall_string)?;
+    process::run_and_wait(&program, &args)
+}
+
+/// Bouw de stille verwijderopdracht uit een UninstallString uit het register:
+/// programma plus argumenten als aparte waarden (nooit via een shell-string).
+/// NSIS: `/S`; MSI: `/X{…} /passive /norestart`; Inno Setup: `/VERYSILENT`.
+fn legacy_command(uninstall_string: &str) -> Result<(String, Vec<String>), String> {
     let (program, args) = split_command(uninstall_string);
+    let mut args = split_args(&args);
     let lower = program.to_ascii_lowercase();
-    let args = if lower.ends_with("msiexec.exe") || lower.ends_with("msiexec") {
-        format!("{} /passive /norestart", args.replace("/I", "/X").replace("/i", "/X"))
+    if lower.ends_with("msiexec.exe") || lower.ends_with("msiexec") {
+        for a in args.iter_mut() {
+            if a.get(..2).is_some_and(|head| head.eq_ignore_ascii_case("/i")) {
+                a.replace_range(..2, "/X");
+            }
+        }
+        args.push("/passive".into());
+        args.push("/norestart".into());
     } else if lower.contains("unins") && lower.ends_with(".exe") && !lower.ends_with("uninstall.exe") {
-        format!("{args} /VERYSILENT /SUPPRESSMSGBOXES /NORESTART")
+        args.push("/VERYSILENT".into());
+        args.push("/SUPPRESSMSGBOXES".into());
+        args.push("/NORESTART".into());
     } else {
-        format!("{args} /S")
-    };
-    process::run_and_wait(&program, args.trim())
+        args.push("/S".into());
+    }
+    Ok((program, args))
 }
 
 /// Splits een opdrachtregel uit het register in programma en argumenten; het
@@ -287,6 +351,55 @@ fn split_command(command: &str) -> (String, String) {
         Some((p, a)) => (p.to_string(), a.trim().to_string()),
         None => (c.to_string(), String::new()),
     }
+}
+
+/// Splits een argumentenstring in aparte argumenten; dubbele aanhalingstekens
+/// groeperen (zoals CommandLineToArgvW).
+fn split_args(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut in_quotes = false;
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                if in_quotes && chars.peek() == Some(&'"') {
+                    current.push('"');
+                    chars.next();
+                } else {
+                    in_quotes = !in_quotes;
+                }
+            }
+            c if c.is_whitespace() && !in_quotes => {
+                if !current.is_empty() {
+                    out.push(std::mem::take(&mut current));
+                }
+            }
+            c => current.push(c),
+        }
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
+}
+
+/// Arguments als één parameters-reeks voor de shell-fallback (alleen bij
+/// elevatie): paden met spaties tussen aanhalingstekens.
+#[cfg(windows)]
+fn quote_join(args: &[String]) -> String {
+    args.iter()
+        .map(|a| {
+            if a.is_empty() {
+                "\"\"".to_string()
+            } else if a.chars().any(|c| c.is_whitespace() || c == '"') {
+                format!("\"{}\"", a.replace('"', "\"\""))
+            } else {
+                a.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Stop het wachten op het sluiten van een tool (knop "Annuleren").
@@ -316,7 +429,16 @@ fn wait_until_closed(id: &str, exe: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Programma en argumenten voor een stille update.
+/// Pad van msiexec (uit SYSTEMROOT, dus geen afhankelijkheid van PATH).
+#[cfg(windows)]
+fn msiexec_path() -> String {
+    std::env::var("SYSTEMROOT")
+        .map(|r| format!(r"{r}\System32\msiexec.exe"))
+        .unwrap_or_else(|_| "msiexec.exe".into())
+}
+
+/// Programma en argumenten voor een stille update, als aparte waarden (nooit
+/// via een shell-string).
 ///
 /// NSIS (Tauri): `/S` stil, `/UPDATE` updatemodus (geen WebView2-installatie,
 /// app-gegevens en autostart blijven staan); zonder `/R`, want het opnieuw
@@ -324,20 +446,24 @@ fn wait_until_closed(id: &str, exe: &str) -> Result<(), String> {
 /// voortgangsbalk, `/norestart` laat het herstarten van Windows aan de gebruiker.
 /// Inno Setup: `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, met `/CURRENTUSER` of
 /// `/ALLUSERS` zodat de update in dezelfde modus en map landt als de installatie.
-fn silent_command(kind: &str, setup: &std::path::Path) -> Result<(String, String), String> {
+fn silent_command(kind: &str, setup: &std::path::Path) -> Result<(String, Vec<String>), String> {
     let ext = setup
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
+    let exe = || setup.to_string_lossy().into_owned();
+    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     match (kind, ext.as_str()) {
-        ("nsis" | "nsisUser", "exe") => Ok((setup.to_string_lossy().into_owned(), "/S /UPDATE".into())),
-        ("innoUser", "exe") => Ok((setup.to_string_lossy().into_owned(), "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER".into())),
-        ("inno", "exe") => Ok((setup.to_string_lossy().into_owned(), "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS".into())),
+        ("nsis" | "nsisUser", "exe") => Ok((exe(), args(&["/S", "/UPDATE"]))),
+        ("innoUser", "exe") => Ok((exe(), args(&["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER"]))),
+        ("inno", "exe") => Ok((exe(), args(&["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ALLUSERS"]))),
         ("msi", "msi") => {
-            let msiexec = std::env::var("SYSTEMROOT")
-                .map(|r| format!(r"{r}\System32\msiexec.exe"))
-                .unwrap_or_else(|_| "msiexec.exe".into());
-            Ok((msiexec, format!("/i \"{}\" /passive /norestart", setup.display())))
+            #[cfg(windows)]
+            let msiexec = msiexec_path();
+            #[cfg(not(windows))]
+            let msiexec = "msiexec.exe".to_string();
+            let path = setup.to_string_lossy().into_owned();
+            Ok((msiexec, args(&["/i", path.as_str(), "/passive", "/norestart"])))
         }
         _ => Err(format!("De setup ({}) past niet bij deze installatie ({kind}).", setup.display())),
     }
@@ -415,17 +541,28 @@ fn run_installer(
         return Ok("selfUpdating");
     }
     if is_msi {
-        // msiexec vraagt zelf om elevatie voor een perMachine-installatie.
-        shell_execute("msiexec.exe", Some(&format!("/i \"{}\"", path.display())))?;
+        // msiexec regelt zelf de elevatie voor een perMachine-installatie.
+        spawn_with_elevation(&msiexec_path(), &[format!("/i"), path.to_string_lossy().into_owned()])?;
     } else {
-        // Direct starten via CreateProcess (std::process::Command) faalt met
-        // "os error 740" (ERROR_ELEVATION_REQUIRED) zodra de installer
-        // beheerdersrechten vereist — CreateProcess kan niet eleveren.
-        // ShellExecuteW honoreert het uitvoerbaar-manifest en toont zo nodig
-        // de UAC-prompt (net als dubbelklikken in Verkenner).
-        shell_execute(&path.to_string_lossy(), None)?;
+        spawn_with_elevation(&path.to_string_lossy(), &[])?;
     }
     Ok("ranInstaller")
+}
+
+/// Start een programma direct via CreateProcess (geen shell ertussen). Alleen
+/// als dat met "os error 740" (ERROR_ELEVATION_REQUIRED) faalt — de setup
+/// vereist beheerdersrechten — vallen we terug op de Windows-shell
+/// (ShellExecuteW), die het UAC-venster toont volgens het manifest van de exe.
+#[cfg(windows)]
+fn spawn_with_elevation(program: &str, args: &[String]) -> Result<(), String> {
+    match std::process::Command::new(program).args(args).spawn() {
+        Ok(_child) => Ok(()),
+        Err(e) if e.raw_os_error() == Some(740) => {
+            let params = quote_join(args);
+            shell_execute(program, if params.is_empty() { None } else { Some(&params) })
+        }
+        Err(e) => Err(format!("starten: {e}")),
+    }
 }
 
 /// De vlaggen van de Tauri-NSIS-setup voor zelf bijwerken: stil, als update, en
@@ -618,17 +755,28 @@ mod process {
         }
     }
 
-    /// Start `file` via de Windows-shell (zo nodig met UAC-vraag, volgens het
-    /// manifest van de setup) en wacht tot het proces klaar is.
-    pub fn run_and_wait(file: &str, params: &str) -> Result<u32, String> {
+    /// Start `file` met `args` en wacht tot het proces klaar is. Eerst direct
+    /// via CreateProcess (geen shell); pas bij "os error 740"
+    /// (ERROR_ELEVATION_REQUIRED) via de Windows-shell (ShellExecuteExW), die
+    /// het UAC-venster toont volgens het manifest van de setup.
+    pub fn run_and_wait(file: &str, args: &[String]) -> Result<u32, String> {
+        match std::process::Command::new(file).args(args).spawn() {
+            Ok(mut child) => {
+                let status = child.wait().map_err(|e| format!("wachten: {e}"))?;
+                return Ok(status.code().unwrap_or(u32::MAX));
+            }
+            Err(e) if e.raw_os_error() == Some(740) => {}
+            Err(e) => return Err(format!("setup starten: {e}")),
+        }
+        let params = super::quote_join(args);
         let file_w = wide(file);
-        let params_w = wide(params);
+        let params_w = wide(&params);
         unsafe {
             let mut info: SHELLEXECUTEINFOW = std::mem::zeroed();
             info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
             info.fMask = SEE_MASK_NOCLOSEPROCESS;
             info.lpFile = file_w.as_ptr();
-            info.lpParameters = params_w.as_ptr();
+            info.lpParameters = if params.is_empty() { std::ptr::null() } else { params_w.as_ptr() };
             info.nShow = SW_SHOWNORMAL;
             if ShellExecuteExW(&mut info) == 0 {
                 return Err(match GetLastError() {
@@ -659,7 +807,7 @@ mod process {
         false
     }
 
-    pub fn run_and_wait(_file: &str, _params: &str) -> Result<u32, String> {
+    pub fn run_and_wait(_file: &str, _args: &[String]) -> Result<u32, String> {
         Err("Stil bijwerken kan alleen op Windows.".into())
     }
 }
@@ -717,14 +865,23 @@ mod update_tests {
     fn silent_arguments_follow_the_kind_of_setup() {
         let exe = std::path::Path::new(r"C:\Temp\Open Planner Studio_2026.43.0_x64-setup.exe");
         let msi = std::path::Path::new(r"C:\Temp\App_1.0.0_x64_en-US.msi");
-        assert_eq!(silent_command("nsis", exe).unwrap().1, "/S /UPDATE");
-        assert_eq!(silent_command("nsisUser", exe).unwrap().1, "/S /UPDATE");
-        assert_eq!(silent_command("innoUser", exe).unwrap().1, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER");
-        assert_eq!(silent_command("inno", exe).unwrap().1, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS");
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(silent_command("nsis", exe).unwrap().1, v(&["/S", "/UPDATE"]));
+        assert_eq!(silent_command("nsisUser", exe).unwrap().1, v(&["/S", "/UPDATE"]));
+        assert_eq!(
+            silent_command("innoUser", exe).unwrap().1,
+            v(&["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER"])
+        );
+        assert_eq!(
+            silent_command("inno", exe).unwrap().1,
+            v(&["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ALLUSERS"])
+        );
         assert!(silent_command("inno", msi).is_err());
         let (prog, args) = silent_command("msi", msi).unwrap();
         assert!(prog.to_ascii_lowercase().ends_with("msiexec.exe"));
-        assert_eq!(args, r#"/i "C:\Temp\App_1.0.0_x64_en-US.msi" /passive /norestart"#);
+        // Het pad van de MSI gaat als aparte argumentenwaarde mee, niet als
+        // shell-string met aanhalingstekens.
+        assert_eq!(args, v(&["/i", r"C:\Temp\App_1.0.0_x64_en-US.msi", "/passive", "/norestart"]));
         // Een MSI-installatie nooit met een NSIS-setup bijwerken, en andersom.
         assert!(silent_command("msi", exe).is_err());
         assert!(silent_command("nsis", msi).is_err());
@@ -744,6 +901,65 @@ mod update_tests {
         cancel("test-tool");
         assert!(clear_cancel("test-tool"));
         assert!(!clear_cancel("test-tool"));
+    }
+
+    #[test]
+    fn only_the_own_repo_releases_are_allowed() {
+        assert!(url_allowed(
+            "OpenAEC-Foundation/open-planner-studio",
+            "https://github.com/OpenAEC-Foundation/open-planner-studio/releases/download/v2026.47.0/Open.Planner.Studio_2026.47.0_x64-setup.exe"
+        ));
+        assert!(url_allowed(
+            "OpenAEC-Foundation/open-planner-studio",
+            "https://github.com/OpenAEC-Foundation/open-planner-studio/releases/latest/download/latest.json"
+        ));
+        // Een andere repository, ook onder github.com, is niet toegestaan.
+        assert!(!url_allowed(
+            "OpenAEC-Foundation/open-planner-studio",
+            "https://github.com/evil/other/releases/download/v1/x.exe"
+        ));
+        // Geen github.com, geen releases-pad, geen http.
+        assert!(!url_allowed("a/b", "https://example.com/a/b/releases/download/v1/x.exe"));
+        assert!(!url_allowed("a/b", "https://github.com/a/b/raw/main/x.exe"));
+        assert!(!url_allowed("a/b", "http://github.com/a/b/releases/download/v1/x.exe"));
+        assert!(!url_allowed("a/b", "https://github.com/a/b"));
+    }
+
+    #[test]
+    fn arguments_are_split_like_a_command_line() {
+        assert_eq!(split_args(r#"/I{GUID} /passive"#), vec!["/I{GUID}", "/passive"]);
+        assert_eq!(
+            split_args(r#""C:\Program Files\App\unins000.exe" /VERYSILENT"#),
+            vec![r"C:\Program Files\App\unins000.exe", "/VERYSILENT"]
+        );
+        assert_eq!(split_args("  "), Vec::<String>::new());
+        assert_eq!(split_args(r#"a "b c" d"#), vec!["a", "b c", "d"]);
+    }
+
+    #[test]
+    fn legacy_uninstall_becomes_silent_arguments() {
+        // MSI: /I… wordt /X…, plus /passive /norestart.
+        let (prog, args) = legacy_command(r#"MsiExec.exe /I{B839249A-32F4-404D-A4E8-D9D35E9E9E48}"#).unwrap();
+        assert_eq!(prog, "MsiExec.exe");
+        assert_eq!(args, vec!["/X{B839249A-32F4-404D-A4E8-D9D35E9E9E48}", "/passive", "/norestart"]);
+        // NSIS-uninstaller: /S erachter.
+        let (prog, args) = legacy_command(r#""C:\Users\nino\AppData\Local\Open Planner Studio\uninstall.exe""#).unwrap();
+        assert!(prog.ends_with("uninstall.exe"));
+        assert_eq!(args, vec!["/S"]);
+        // Inno Setup: /VERYSILENT erachter.
+        let (prog, args) = legacy_command(r#""C:\Program Files\App\unins000.exe" /SILENT"#).unwrap();
+        assert!(prog.ends_with("unins000.exe"));
+        assert_eq!(args, vec!["/SILENT", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn arguments_are_quoted_for_the_shell_fallback() {
+        assert_eq!(quote_join(&["/S".into()]), "/S");
+        assert_eq!(
+            quote_join(&["/i".into(), r"C:\Temp\App 1.0_x64_en-US.msi".into()]),
+            r#"/i "C:\Temp\App 1.0_x64_en-US.msi""#
+        );
     }
 }
 

@@ -36,8 +36,22 @@ export function slim(release) {
   };
 }
 
+/**
+ * De nieuwste gepubliceerde release uit een lijst van de API: geen draft, geen
+ * prerelease, op publicatiedatum. We gebruiken bewust niet `releases/latest`:
+ * die volgt de "latest"-markering van GitHub, die achter kan lopen bij de
+ * werkelijk newest gepubliceerde release (bijv. als een nieuwere release eerst
+ * als prerelease/draft publishte) — dan biedt de installer een oude versie aan.
+ */
+export function pickLatest(releases) {
+  const candidates = (releases ?? [])
+    .filter((r) => !r.draft && !r.prerelease)
+    .sort((a, b) => new Date(b.published_at ?? b.created_at) - new Date(a.published_at ?? a.created_at));
+  return candidates[0] ?? null;
+}
+
 async function latest(repo, token) {
-  const resp = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+  const resp = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
     headers: {
       accept: "application/vnd.github+json",
       "user-agent": "OpenAEC-Installer release feed",
@@ -46,7 +60,8 @@ async function latest(repo, token) {
   });
   if (resp.status === 404) return null;
   if (!resp.ok) throw new Error(`${repo}: HTTP ${resp.status}`);
-  return slim(await resp.json());
+  const picked = pickLatest(await resp.json());
+  return picked ? slim(picked) : null;
 }
 
 if (import.meta.url === `file://${process.argv[1].replaceAll("\\", "/").replace(/^(?=[A-Za-z]:)/, "/")}`) {

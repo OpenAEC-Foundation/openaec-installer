@@ -4,6 +4,19 @@ function Assert-Signed([string]$path) {
     $signature = Get-AuthenticodeSignature $path
     Write-Output "$path : $($signature.Status)"
     if ($signature.Status -ne 'Valid') { throw "Invalid signature on $path" }
+    # Zonder RFC3161-timestamp is de handtekening na het verlopen van het
+    # certificaat niets meer waard; elke Windows-binary moet hem dus hebben.
+    if (-not $signature.TimeStamperCertificate) { throw "No RFC3161 timestamp on $path" }
+}
+
+# Elk uitvoerbaar bestand dat de build als los bestand oplevert moet
+# ondertekend zijn: de hoofd-exe, eventuele helper-exe's en de setup zelf.
+# (De NSIS-plugin-dll's in target/release/nsis zitten ingebed in de setup en
+# dragen daarom de handtekening van de setup; als los bestand komen ze niet voor.)
+if (Test-Path 'src-tauri/target/release') {
+    Get-ChildItem 'src-tauri/target/release' -Recurse -Include *.exe | ForEach-Object { Assert-Signed $_.FullName }
+} else {
+    throw 'src-tauri/target/release ontbreekt: geen build om te controleren'
 }
 
 $setups = @(Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe')
