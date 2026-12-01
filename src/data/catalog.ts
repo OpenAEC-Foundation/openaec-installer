@@ -59,6 +59,13 @@ export interface CatalogTool {
    * per-gebruiker-setup kiest, dus die krijgt (nog) geen sleutel.
    */
   pubkey?: string;
+  /**
+   * Expliciete opt-out voor de Authenticode-controle van gedownloade
+   * installatiebestanden op Windows. Alleen voor community-tools wier releases
+   * niet ondertekend zijn. Standaard moet een gedownload `.exe`/`.msi` een
+   * geldige handtekening hebben, of via `pubkey` geverifieerd zijn.
+   */
+  allowUnsigned?: boolean;
   /** Web-app of demo-URL. */
   webUrl?: string;
   /** Productpagina op open-aec.com. */
@@ -137,6 +144,9 @@ export const ALL_TOOLS: CatalogTool[] = [
     repo: "HakanSeven12/OpenCADStudio",
     registryName: "Open CAD Studio",
     exeName: "OpenCADStudio.exe",
+    // De releases van dit community-project zijn niet Authenticode-ondertekend;
+    // de download-URL is gepind op dit repo en landt niet in %TEMP%.
+    allowUnsigned: true,
     webUrl: "https://www.opencadstudio.com/app/",
     siteUrl: "https://open-aec.com/open-cad-studio/",
     description: {
