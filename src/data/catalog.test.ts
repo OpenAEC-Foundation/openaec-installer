@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_TOOLS, CATALOG, DESKTOP_TOOLS, WEB_TOOLS } from "./catalog";
+import { ALL_TOOLS, CATALOG, DESKTOP_TOOLS, WEB_TOOLS, descriptionLang } from "./catalog";
 import { tabbableTools } from "../lib/tabs";
 
 describe("Open Pile Plan Studio", () => {
@@ -37,6 +37,24 @@ describe("verborgen tools", () => {
   it("houdt de ids van alle entries uniek", () => {
     const ids = ALL_TOOLS.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("omschrijvingen", () => {
+  it("heeft voor elke tool een Nederlandse, Engelse en Duitse omschrijving", () => {
+    for (const tool of ALL_TOOLS) {
+      for (const lang of ["nl", "en", "de"] as const) {
+        expect(tool.description[lang]?.trim(), `${tool.id} (${lang})`).toBeTruthy();
+      }
+    }
+  });
+
+  it("kiest de omschrijving bij de interfacetaal, anders Nederlands", () => {
+    expect(descriptionLang("de-DE")).toBe("de");
+    expect(descriptionLang("en-GB")).toBe("en");
+    expect(descriptionLang("nl")).toBe("nl");
+    expect(descriptionLang("es")).toBe("nl");
+    expect(descriptionLang(undefined)).toBe("nl");
   });
 });
 

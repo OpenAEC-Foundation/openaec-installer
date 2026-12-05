@@ -1,0 +1,39 @@
+{
+  "title": "Einstellungen",
+  "resetToDefaults": "Auf Standard zurücksetzen",
+  "resetConfirm": "Sollen wirklich alle Einstellungen auf ihre Standardwerte zurückgesetzt werden?",
+  "tabs": {
+    "general": "Allgemein",
+    "appearance": "Darstellung",
+    "about": "Über"
+  },
+  "general": {
+    "application": "Anwendung",
+    "language": "Sprache"
+  },
+  "appearance": {
+    "theme": "Farbschema",
+    "themeDescription": "Wählen Sie ein Farbschema für die Anwendung.",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "blueprint": "Blaupause",
+    "highContrastDark": "Hoher Kontrast dunkel",
+    "highContrastLight": "Hoher Kontrast hell",
+    "textSize": "Textgröße",
+    "textSizes": {
+      "compact": "Kompakt",
+      "standard": "Standard",
+      "large": "Groß"
+    }
+  },
+  "about": {
+    "appName": "OpenAEC Installer",
+    "version": "Version",
+    "framework": "Framework",
+    "license": "Lizenz",
+    "description": "Zentrale Anlaufstelle für die Open-Source-Bausoftware der OpenAEC Foundation: alle Programme installieren, aktualisieren und starten.",
+    "website": "open-aec.com",
+    "upToDate": "Sie nutzen die neueste Version.",
+    "updateAvailable": "Neue Version verfügbar: v{{version}}"
+  }
+}
