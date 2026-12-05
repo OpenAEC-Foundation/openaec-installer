@@ -1,0 +1,162 @@
+{
+  "appName": "OpenAEC Installer",
+  "subtitle": "Open-Source-Software für das Bauwesen – installieren, aktualisieren und starten",
+  "search": "Programm suchen",
+  "refresh": "Aktualisieren",
+  "refreshing": "Wird aktualisiert...",
+  "ok": "OK",
+  "cancel": "Abbrechen",
+  "save": "Speichern",
+  "close": "Schließen",
+  "preferences": "Einstellungen",
+  "minimize": "Minimieren",
+  "maximize": "Maximieren",
+  "restore": "Wiederherstellen",
+  "sections": {
+    "desktop": "Desktop-Programme",
+    "web": "Web-Tools",
+    "installedGroup": "Installiert",
+    "toInstall": "Noch nicht installiert"
+  },
+  "status": {
+    "notInstalled": "Nicht installiert",
+    "installed": "Installiert",
+    "updateAvailable": "Update verfügbar",
+    "web": "Web-App"
+  },
+  "actions": {
+    "install": "Installieren",
+    "update": "Aktualisieren",
+    "launch": "Starten",
+    "open": "Öffnen",
+    "openWeb": "Im Browser öffnen",
+    "github": "Quellcode auf GitHub",
+    "website": "Website",
+    "downloading": "Wird heruntergeladen...",
+    "starting": "Installationsprogramm wird gestartet...",
+    "cancel": "Abbrechen",
+    "updating": "Wird aktualisiert...",
+    "launchCurrent": "Aktuelle Version starten"
+  },
+  "versions": {
+    "installed": "installiert",
+    "latest": "neueste",
+    "available": "v{{version}} verfügbar",
+    "webtool": "Web-Tool"
+  },
+  "categories": {
+    "calculatie": "Kalkulation",
+    "cad": "CAD",
+    "constructief": "Tragwerk",
+    "geotechniek": "Geotechnik",
+    "bim": "BIM",
+    "planning": "Terminplanung",
+    "documenten": "Dokumente",
+    "ai": "KI",
+    "energie": "Energie",
+    "veld": "Baustelle",
+    "gis": "Geo/GIS"
+  },
+  "statusbar": {
+    "installed": "installiert",
+    "updates": "Update(s) verfügbar",
+    "lastRefresh": "Aktualisiert",
+    "never": "noch nicht aktualisiert"
+  },
+  "community": "Community",
+  "tabs": {
+    "huisstijl": "Hausstil",
+    "catalog": "Katalog",
+    "close": "Tab schließen",
+    "reload": "Neu laden",
+    "openHere": "Webversion in einem Tab öffnen",
+    "openExternal": "Im Browser öffnen",
+    "loading": "wird geladen..."
+  },
+  "selfUpdate": {
+    "available": "Neue Version verfügbar",
+    "description": "Sie nutzen v{{current}} – v{{latest}} des OpenAEC Installers steht bereit.",
+    "update": "Aktualisieren",
+    "notes": "Neuigkeiten",
+    "dismiss": "Später",
+    "started": "Das Installationsprogramm wurde gestartet – folgen Sie den Schritten. Der OpenAEC Installer wird während der Aktualisierung geschlossen; danach können Sie ihn wieder starten.",
+    "restartToApply": "Die neue Version ist installiert – schließen Sie den OpenAEC Installer und starten Sie ihn neu, um sie zu verwenden.",
+    "noInstaller": "Das neueste Release enthält kein Installationsprogramm für dieses Betriebssystem – bitte von Hand über GitHub aktualisieren.",
+    "updating": "Die App wird aktualisiert und startet gleich neu."
+  },
+  "errors": {
+    "no_releases": "Keine Releases gefunden",
+    "rate_limited": "GitHub liefert vorübergehend keine Versionen: Dieses Netzwerk hat das Limit von 60 Anfragen pro Stunde erreicht. Innerhalb einer Stunde geht es wieder.",
+    "rateLimitedUntil": "GitHub liefert vorübergehend keine Versionen: Dieses Netzwerk hat das Limit von 60 Anfragen pro Stunde erreicht. Ab {{time}} geht es wieder.",
+    "network": "Netzwerkfehler beim Abrufen der Releases",
+    "noInstaller": "Das neueste Release enthält kein Installationsprogramm für dieses Betriebssystem",
+    "installFailed": "Die Installation konnte nicht gestartet werden",
+    "updateFailed": "Aktualisierung fehlgeschlagen"
+  },
+  "installerStarted": "Das Installationsprogramm wurde gestartet – folgen Sie den Schritten. Der Status wird danach automatisch aktualisiert.",
+  "installedDone": "Installiert – Sie können das Programm jetzt starten.",
+  "noResults": "Keine Programme gefunden für „{{query}}“.",
+  "update": {
+    "waiting": "Schließen Sie {{name}}, um es zu aktualisieren. Der OpenAEC Installer schließt das Programm nicht selbst, damit keine Arbeit verloren geht.",
+    "done": "Auf v{{version}} aktualisiert.",
+    "doneRelaunched": "Auf v{{version}} aktualisiert und neu gestartet.",
+    "restartRequired": "Auf v{{version}} aktualisiert. Starten Sie Windows neu, um die Aktualisierung abzuschließen.",
+    "noMatchingSetup": "Das neueste Release enthält kein Setup, das zu dieser Installation passt ({{kind}}). Bitte über die Release-Seite auf GitHub aktualisieren.",
+    "alreadyCurrent": "Bereits aktuell (v{{version}}).",
+    "duplicate": "Auf diesem PC {{count}}-mal installiert: {{list}}. Beim Aktualisieren wird jede Kopie aktualisiert; bei Bedarf eine unter Einstellungen > Apps entfernen.",
+    "copyUser": "für diesen Benutzer v{{version}}",
+    "copyMachine": "für alle Benutzer v{{version}}",
+    "doneCopies": "{{count}} Kopien auf v{{version}} aktualisiert.",
+    "renamed": "Beim Aktualisieren ändert sich der Name: {{from}} heißt jetzt {{to}}.",
+    "renamedDone": "Die alte Installation ({{from}}) wurde entfernt; Sie haben jetzt {{to}}."
+  },
+  "hero": {
+    "label": "OpenAEC Installer",
+    "title": "Alle Bausoftware",
+    "titleAccent": "an einem Ort.",
+    "lead": "Die Open-Source-Programme der OpenAEC Foundation entdecken, installieren, aktualisieren und starten.",
+    "updateAll": "Alle aktualisieren ({{count}})",
+    "allCurrent": "Alles ist aktuell",
+    "check": "Nach Updates suchen",
+    "checking": "Wird geprüft…",
+    "tools": "Programme",
+    "installed": "Installiert",
+    "updates": "Updates",
+    "web": "Web-Tools",
+    "newVersion": "Neue Version",
+    "featured": "Empfohlen",
+    "show": "{{name}} anzeigen"
+  },
+  "filters": {
+    "label": "Filter",
+    "all": "Alle",
+    "installed": "Installiert",
+    "updates": "Updates",
+    "A": "Architektur",
+    "E": "Ingenieurwesen",
+    "C": "Bauausführung",
+    "I": "Infrastruktur & Tiefbau"
+  },
+  "catalog": {
+    "desktopLabel": "Desktop-Programme · {{count}}",
+    "desktopTitle": "Auf Ihrem Computer installieren und starten",
+    "desktopText": "Windows-Installationsprogramme und AppImages aus den GitHub-Releases. Die App erkennt, welche Version Sie haben.",
+    "webLabel": "Web-Tools · {{count}}",
+    "webTitle": "Direkt im Browser",
+    "webText": "Keine Installation nötig. Sie öffnen sich in der App oder in Ihrem eigenen Browser.",
+    "noDesktop": "Keine Desktop-Programme für diesen Filter.",
+    "noWeb": "Keine Web-Tools für diesen Filter.",
+    "divider": "Web-Tools"
+  },
+  "stage": {
+    "alpha": "Alpha",
+    "beta": "Beta",
+    "development": "In Entwicklung"
+  },
+  "chips": {
+    "busy": "Läuft",
+    "update": "Update",
+    "web": "Web",
+    "installed": "Installiert"
+  }
+}

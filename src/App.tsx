@@ -10,7 +10,7 @@ import SelfUpdateBanner from "./components/SelfUpdateBanner";
 import TabBar from "./components/TabBar";
 import WebToolView from "./components/WebToolView";
 import HuisstijlView from "./components/huisstijl/HuisstijlView";
-import { CATALOG, DESKTOP_TOOLS, SELF_ID, WEB_TOOLS, type CatalogTool } from "./data/catalog";
+import { CATALOG, DESKTOP_TOOLS, SELF_ID, WEB_TOOLS, descriptionLang, type CatalogTool } from "./data/catalog";
 import {
   cancelUpdate,
   downloadAndRunInstaller,
@@ -459,7 +459,7 @@ function App() {
   }, []);
 
   // Zoeken over naam, omschrijving en categorie.
-  const lang = i18n.language?.startsWith("en") ? "en" : "nl";
+  const lang = descriptionLang(i18n.language);
   const matches = useCallback(
     (tool: CatalogTool) => {
       const q = search.trim().toLowerCase();

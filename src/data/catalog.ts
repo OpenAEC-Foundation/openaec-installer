@@ -27,6 +27,19 @@ export type Category =
   | "veld"
   | "gis";
 
+/** Talen waarin elke tool een omschrijving heeft. */
+export type DescriptionLang = "nl" | "en" | "de";
+
+/**
+ * De taal van de omschrijving bij de interfacetaal. Een interfacetaal zonder
+ * eigen omschrijvingen valt terug op Nederlands, net als de interface zelf.
+ */
+export function descriptionLang(language: string | undefined): DescriptionLang {
+  if (language?.startsWith("en")) return "en";
+  if (language?.startsWith("de")) return "de";
+  return "nl";
+}
+
 export interface CatalogTool {
   id: string;
   name: string;
@@ -74,7 +87,7 @@ export interface CatalogTool {
    * kaartkop en de tabbalk; zonder logo blijft het categorie-icoon staan.
    */
   logo?: string;
-  description: { nl: string; en: string };
+  description: Record<DescriptionLang, string>;
   /**
    * Disciplines van het ecosysteemfilter op open-aec.com: A(rchitecture),
    * E(ngineering), C(onstruction) en I(nfra & GWW), zoals "ECI".
@@ -125,6 +138,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "N in één: de toekomstige everything-app voor BIM. Nu al Viewer, Modeller en BIM Validator in één programma.",
       en: "N in One: the future everything BIM app. Already Viewer, Modeller and BIM Validator in one program.",
+      de: "N in One: die künftige Alles-in-einem-App für BIM. Schon jetzt Viewer, Modeller und BIM Validator in einem Programm.",
     },
   },
   {
@@ -142,6 +156,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Volwaardige 2D- en 3D-CAD in Rust die DWG en DXF leest en schrijft. Communityproject van Hakan Seven.",
       en: "Full 2D and 3D CAD in Rust that reads and writes DWG and DXF. Community project by Hakan Seven.",
+      de: "Vollwertiges 2D- und 3D-CAD in Rust, das DWG und DXF liest und schreibt. Community-Projekt von Hakan Seven.",
     },
     community: true,
   },
@@ -161,6 +176,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "PDF-editor met eigen Rust-engine: annoteren, meten op schaal, formulieren en redigeren. In 39 talen.",
       en: "PDF editor with its own Rust engine: annotate, measure to scale, fill forms and redact. In 39 languages.",
+      de: "PDF-Editor mit eigener Rust-Engine: kommentieren, maßstäblich messen, Formulare ausfüllen und schwärzen. In 39 Sprachen.",
     },
   },
   {
@@ -180,6 +196,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Constructieve handberekeningen met eenheden, formules, tekeningen en IFC-export.",
       en: "Structural hand calculations with units, formulas, drawings and IFC export.",
+      de: "Statische Handrechnungen mit Einheiten, Formeln, Zeichnungen und IFC-Export.",
     },
   },
   {
@@ -200,6 +217,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Planning voor bouw, GWW en civiel: Gantt, kritiek pad, resources en voortgang.",
       en: "Scheduling for construction, infrastructure and civil works: Gantt, critical path, resources and progress.",
+      de: "Terminplanung für Hochbau, Infrastruktur und Tiefbau: Gantt, kritischer Pfad, Ressourcen und Fortschritt.",
     },
   },
   {
@@ -218,6 +236,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Puntenwolken openen, meten en doorsnijden: LAS, LAZ, E57 en complete scanprojecten.",
       en: "Open, measure and section point clouds: LAS, LAZ, E57 and complete scan projects.",
+      de: "Punktwolken öffnen, messen und schneiden: LAS, LAZ, E57 und komplette Scanprojekte.",
     },
   },
   {
@@ -238,6 +257,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Kostenramingen en begrotingen voor bouw, GWW en civiele projecten.",
       en: "Cost estimates and budgets for buildings, infrastructure and civil works.",
+      de: "Kostenschätzungen und Kalkulationen für Hochbau, Infrastruktur und Tiefbau.",
     },
   },
   {
@@ -257,6 +277,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Tekst, rekenblad, presentaties, notities, e-mail en Access-databases op je eigen computer.",
       en: "Documents, spreadsheets, presentations, notes, email and Access databases on your own computer.",
+      de: "Texte, Tabellen, Präsentationen, Notizen, E-Mail und Access-Datenbanken auf dem eigenen Computer.",
     },
   },
   {
@@ -275,6 +296,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Bekijk en analyseer sonderingen (CPT, GEF en BRO-xml) voor fundering en grondwerk.",
       en: "View and analyse cone penetration tests (CPT, GEF and BRO-xml) for foundations and earthworks.",
+      de: "Drucksondierungen (CPT, GEF und BRO-xml) für Gründung und Erdbau ansehen und auswerten.",
     },
   },
   {
@@ -293,6 +315,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Inspectie en oplevering: gebreken op de plattegrond, checklists (NEN 2767) en handtekeningen. Werkt offline.",
       en: "Inspection and handover: defects on the floor plan, checklists (NEN 2767) and signatures. Works offline.",
+      de: "Begehung und Abnahme: Mängel im Grundriss, Checklisten (NEN 2767) und Unterschriften. Funktioniert offline.",
     },
   },
   {
@@ -310,6 +333,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "IFC-viewer voor montage op de bouw: open BIM-modellen snel bekijken op tablet en telefoon.",
       en: "IFC viewer for assembly on site: quickly inspect open BIM models on tablet and phone.",
+      de: "IFC-Viewer für die Montage auf der Baustelle: offene BIM-Modelle schnell auf Tablet und Smartphone ansehen.",
     },
   },
   {
@@ -327,6 +351,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Eenvoudige beeldbewerker: schetsen en markeren, met bewerkbare vectorobjecten en MCP voor AI.",
       en: "Simple image editor: sketch and mark up, with editable vector objects and MCP for AI.",
+      de: "Einfache Bildbearbeitung: skizzieren und markieren, mit bearbeitbaren Vektorobjekten und MCP für KI.",
     },
   },
   {
@@ -344,6 +369,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Modellen samen controleren: IFC-modellen naast elkaar, toetsen aan IDS, botsingen zoeken en issues vastleggen in BCF.",
       en: "Check models together: IFC models side by side, checked against IDS, clashes found and issues recorded in BCF.",
+      de: "Modelle gemeinsam prüfen: IFC-Modelle nebeneinander, gegen IDS prüfen, Kollisionen finden und Issues in BCF festhalten.",
     },
   },
   {
@@ -368,6 +394,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Eigen cloud, account en inlog voor het hele OpenAEC-ecosysteem. Zelf gehost en open.",
       en: "Own cloud, account and sign-in for the whole OpenAEC ecosystem. Self-hosted and open.",
+      de: "Eigene Cloud, eigenes Konto und eigene Anmeldung für das ganze OpenAEC-Ökosystem. Selbst gehostet und offen.",
     },
   },
   {
@@ -384,6 +411,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Lokale spraak-naar-tekst en notulen voor bouwoverleg, zonder cloud.",
       en: "Local speech-to-text and meeting notes for project meetings, without the cloud.",
+      de: "Lokale Spracherkennung und Protokolle für Baubesprechungen, ohne Cloud.",
     },
   },
 
@@ -401,6 +429,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "De everything-app: mail, ERP, uren, offertes, projecten en planning in één tool, op ERPNext.",
       en: "The everything app: mail, ERP, hours, quotes, projects and planning in one tool, on ERPNext.",
+      de: "Die Alles-in-einem-App: Mail, ERP, Stunden, Angebote, Projekte und Planung in einem Programm, auf Basis von ERPNext.",
     },
   },
   {
@@ -419,6 +448,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Vergelijk en optimaliseer paalconfiguraties per belastinglocatie tot een praktisch paalplan.",
       en: "Compare and optimise pile configurations per load location into a practical pile plan.",
+      de: "Pfahlkonfigurationen je Lastpunkt vergleichen und optimieren, bis zu einem praxistauglichen Pfahlplan.",
     },
   },
   {
@@ -435,6 +465,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Energieprestatie volgens NTA 8800: BENG, energielabel en TOjuli, met rapport.",
       en: "Energy performance to NTA 8800: BENG, energy label and summer overheating, with report.",
+      de: "Energieeffizienz nach der niederländischen NTA 8800: BENG, Energielabel und sommerliche Überhitzung (TOjuli), mit Bericht.",
     },
   },
   {
@@ -449,6 +480,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Open CAD-formaat op IFCX, met native alpha, maatvoering en DWG/DXF-uitwisseling via de Format Explorer.",
       en: "Open CAD format using IFCX, with a native alpha, dimensions and DWG/DXF exchange through the Format Explorer.",
+      de: "Offenes CAD-Format auf Basis von IFCX, mit nativer Alpha-Version, Bemaßung und DWG/DXF-Austausch über den Format Explorer.",
     },
   },
   {
@@ -464,6 +496,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Warmteverliesberekening per ruimte volgens NEN 12831: transmissie en ventilatie.",
       en: "Heat loss calculation per room to NEN 12831: transmission and ventilation.",
+      de: "Heizlastberechnung je Raum nach NEN 12831: Transmission und Lüftung.",
     },
   },
   {
@@ -479,6 +512,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     description: {
       nl: "Oude bouwkundige boeken ingescand en doorzoekbaar, voor onderzoek en restauratie.",
       en: "Old building books scanned and searchable, for research and restoration.",
+      de: "Alte bautechnische Bücher, eingescannt und durchsuchbar, für Forschung und Restaurierung.",
     },
   },
 ];

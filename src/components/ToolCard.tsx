@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { CatalogTool } from "../data/catalog";
+import { descriptionLang, type CatalogTool } from "../data/catalog";
 import type { DownloadProgress, InstalledTool, ReleaseInfo, UpdatePhase } from "../lib/api";
 import { allCopies, oldestVersion, type ToolStatus } from "../lib/status";
 import B2Icon, { GitHubMark } from "./B2Icon";
@@ -161,7 +161,7 @@ export default function ToolCard(props: ToolCardProps) {
   const { tool, status, installed, release, progress, busy, error, note, phase, onLaunch, onOpenTab } = props;
   const { t, i18n } = useTranslation();
   const [previewFailed, setPreviewFailed] = useState(false);
-  const lang = i18n.language?.startsWith("en") ? "en" : "nl";
+  const lang = descriptionLang(i18n.language);
   const update = status === "update_available";
   const renamedFrom = installed?.legacyName ?? installed?.copies?.find((c) => c.legacyName)?.legacyName ?? null;
   const waiting = phase === "waiting";
