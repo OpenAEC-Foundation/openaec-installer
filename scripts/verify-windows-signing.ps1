@@ -10,14 +10,18 @@ function Assert-Signed([string]$path) {
 }
 
 # Elk uitvoerbaar bestand dat de build als los bestand oplevert moet
-# ondertekend zijn: de hoofd-exe, eventuele helper-exe's en de setup zelf.
+# ondertekend zijn: de hoofd-exe en eventuele helper-exe's (bovenin
+# target/release, waar ook de Azure-ondertekenstap kijkt) en alles in bundle/.
+# Niet recursief door heel target/release: build/ en deps/ bevatten Cargo's
+# tussenproducten (build_script_build.exe e.d.), die nooit worden uitgeleverd.
 # (De NSIS-plugin-dll's in target/release/nsis zitten ingebed in de setup en
 # dragen daarom de handtekening van de setup; als los bestand komen ze niet voor.)
-if (Test-Path 'src-tauri/target/release') {
-    Get-ChildItem 'src-tauri/target/release' -Recurse -Include *.exe | ForEach-Object { Assert-Signed $_.FullName }
-} else {
+if (-not (Test-Path 'src-tauri/target/release')) {
     throw 'src-tauri/target/release ontbreekt: geen build om te controleren'
 }
+$shipped = @(Get-ChildItem 'src-tauri/target/release/*.exe') + @(Get-ChildItem 'src-tauri/target/release/bundle' -Recurse -Include *.exe)
+if (-not ($shipped | Where-Object Name -eq 'openaec-installer.exe')) { throw 'openaec-installer.exe ontbreekt in target/release' }
+$shipped | ForEach-Object { Assert-Signed $_.FullName }
 
 $setups = @(Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe')
 $packages = @(Get-ChildItem 'src-tauri/target/release/bundle/msi/*.msi')
