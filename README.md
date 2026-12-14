@@ -103,7 +103,7 @@ git tag v2026.47.0
 git push origin v2026.47.0
 ```
 
-De [release-workflow](.github/workflows/release.yml) weigert een tag die niet bij de versie past, bouwt daarna de installers voor Windows, macOS en Linux, ondertekent ze (Windows via Azure Trusted Signing, macOS met notarisatie bij Apple), controleert de handtekeningen en publiceert de GitHub-release. De controle (`scripts/verify-windows-signing.ps1`) eist van elk uitvoerbaar bestand dat de build oplevert — setup, MSI, hoofd-exe, helper-exe's én de uninstaller die een stille installatie wegschrijft — een geldige Authenticode-handtekening **met RFC3161-timestamp**; bij een ongeldige of ontbrekende handtekening faalt de build en verschijnt er geen release.
+De [release-workflow](.github/workflows/release.yml) weigert een tag die niet bij de versie past, bouwt daarna de installers voor Windows, macOS en Linux, ondertekent ze (Windows via Azure Trusted Signing, macOS met notarisatie bij Apple), controleert de handtekeningen en publiceert de GitHub-release. De controle (`scripts/verify-windows-signing.ps1`) eist van de setup, de MSI en elk uitvoerbaar bestand dat die installeren — hoofd-exe, helper-exe's en de uninstaller, gecontroleerd na een stille installatie en een administratieve MSI-extractie — een geldige Authenticode-handtekening **met RFC3161-timestamp**; bij een ongeldige of ontbrekende handtekening faalt de build en verschijnt er geen release.
 
 ## Huisstijl
 
