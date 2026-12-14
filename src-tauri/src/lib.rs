@@ -1,3 +1,4 @@
+mod authenticode;
 mod github;
 mod huisstijl;
 mod installer;
@@ -20,20 +21,25 @@ async fn get_latest_releases(repos: Vec<github::RepoRef>) -> Vec<github::Release
     github::fetch_all(repos).await
 }
 
-/// Download een installer-asset naar temp en installeer hem op de manier die
-/// bij het platform past (Windows: setup starten; Linux: AppImage plaatsen).
-/// Met `pubkey` moet `signature` kloppen, anders wordt er niets geïnstalleerd.
+/// Download een installer-asset naar de app-map en installeer hem op de manier
+/// die bij het platform past (Windows: setup starten; Linux: AppImage plaatsen).
+/// Met `pubkey` moet `signature` kloppen, anders wordt er niets geïnstalleerd;
+/// op Windows moet het `.exe`/`.msi` ook een geldige Authenticode-handtekening
+/// hebben (zie `authenticode.rs`).
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn download_and_run_installer(
     app: tauri::AppHandle,
     id: String,
+    repo: String,
     url: String,
     file_name: String,
     display_name: Option<String>,
     signature: Option<String>,
     pubkey: Option<String>,
+    allow_unsigned: bool,
 ) -> Result<installer::InstallOutcome, String> {
-    installer::download_and_run(app, id, url, file_name, display_name, signature, pubkey).await
+    installer::download_and_run(app, id, repo, url, file_name, display_name, signature, pubkey, allow_unsigned).await
 }
 
 /// Werk een geïnstalleerde tool stil bij met dezelfde soort setup (`kind`),
@@ -44,16 +50,18 @@ async fn download_and_run_installer(
 async fn update_tool(
     app: tauri::AppHandle,
     id: String,
+    repo: String,
     url: String,
     file_name: String,
     display_name: Option<String>,
     signature: Option<String>,
     pubkey: Option<String>,
+    allow_unsigned: bool,
     kind: String,
     exe_path: Option<String>,
     legacy_uninstall: Option<String>,
 ) -> Result<installer::UpdateOutcome, String> {
-    installer::update(app, id, url, file_name, display_name, signature, pubkey, kind, exe_path, legacy_uninstall).await
+    installer::update(app, id, repo, url, file_name, display_name, signature, pubkey, allow_unsigned, kind, exe_path, legacy_uninstall).await
 }
 
 /// Stop het wachten tot een tool gesloten is.

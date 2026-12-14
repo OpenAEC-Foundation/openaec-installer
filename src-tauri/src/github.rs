@@ -11,6 +11,15 @@
 //! een aanvraag per tool raakte een kantoor met een paar gebruikers die snel
 //! op.
 //!
+//! Nergens wordt de "latest"-markering van GitHub (`/releases/latest`) gevolgd:
+//! die kan achterlopen bij de werkelijk nieuwste gepubliceerde release (een
+//! release die eerst als prerelease/draft publishte, verplaatst de markering
+//! niet), waardoor de installer een oude versie zou aanbieden (zoals in
+//! open-planner-studio#1021). Het releasebestand en de API-route kiezen daarom
+//! de nieuwste gepubliceerde release op publicatiedatum (`pick_latest_published`),
+//! en bij een tool met sleutel wint het releasebestand boven een ouder
+//! `latest.json`.
+//!
 //! Op de API-route wordt de versie uit de naam van het installer-asset geparst
 //! in plaats van uit de tag: bij sommige repo's (bijv. monty-ifc-viewer v1.0.1)
 //! wijkt de tag af van de daadwerkelijke bestandsversie. Welk asset gekozen
@@ -144,18 +153,50 @@ pub async fn fetch_all(repos: Vec<RepoRef>) -> Vec<ReleaseInfo> {
 }
 
 async fn fetch_one(client: reqwest::Client, repo: RepoRef, feed: Option<&Feed>) -> ReleaseInfo {
+    let feed_release = feed.and_then(|f| f.release(&repo));
     if repo.pubkey.is_some() {
         if let Ok(Some(manifest)) = crate::manifest::fetch(&client, &repo.owner, &repo.repo).await {
             if let Some(entry) = crate::manifest::pick(&manifest) {
+                // `latest.json` volgt de "latest"-markering van GitHub, die achter
+                // kan lopen (dan biedt de installer een oude versie aan, zoals in
+                // open-planner-studio#1021). Het releasebestand kiest wél de
+                // nieuwste gepubliceerde release: als die nieuwer is dan het
+                // manifest, wint het feedbestand. De `.sig` naast het asset haalt
+                // de installer daarna alsnog op bij het installeren.
+                if let Some(Some(release)) = feed_release {
+                    if release_is_newer(release, manifest.pub_date.as_deref()) {
+                        return from_release(repo, release, "feed");
+                    }
+                }
                 return from_manifest(&repo, &manifest, entry);
             }
         }
     }
-    match feed.and_then(|f| f.release(&repo)) {
+    match feed_release {
         Some(Some(release)) => from_release(repo, release, "feed"),
         Some(None) => error_info(repo.id, "no_releases".into()),
         None => fetch_api(client, repo).await,
     }
+}
+
+/// Is deze release uit het feedbestand nieuwer dan `date` (RFC3339, bijv. de
+/// `pub_date` van latest.json)? GitHub levert beide als "...Z", dus
+/// lexicografisch vergelijken volstaat. Zonder datum in een van beide: nee.
+
+fn release_is_newer(release: &serde_json::Value, date: Option<&str>) -> bool {
+    match (release["published_at"].as_str(), date) {
+        (Some(published), Some(other)) => published > other,
+        _ => false,
+    }
+}
+
+/// De nieuwste gepubliceerde release uit een lijst van de API: geen draft, geen
+/// prerelease, op publicatiedatum (niet op API-volgorde).
+fn pick_latest_published(json: &serde_json::Value) -> Option<&serde_json::Value> {
+    json.as_array()?
+        .iter()
+        .filter(|r| !r["draft"].as_bool().unwrap_or(false) && !r["prerelease"].as_bool().unwrap_or(false))
+        .max_by_key(|r| r["published_at"].as_str().unwrap_or_default().to_string())
 }
 
 fn from_manifest(
@@ -193,8 +234,12 @@ fn from_manifest(
 }
 
 async fn fetch_api(client: reqwest::Client, repo: RepoRef) -> ReleaseInfo {
+    // Niet /releases/latest: die volgt de "latest"-markering van GitHub, die
+    // achter kan lopen bij de nieuwste gepubliceerde release. Lijst in plaats
+    // daarvan de releases en kies de nieuwste gepubliceerde (zie
+    // `pick_latest_published`).
     let url = format!(
-        "https://api.github.com/repos/{}/{}/releases/latest",
+        "https://api.github.com/repos/{}/{}/releases?per_page=10",
         repo.owner, repo.repo
     );
     let resp = match client.get(&url).send().await {
@@ -224,7 +269,10 @@ async fn fetch_api(client: reqwest::Client, repo: RepoRef) -> ReleaseInfo {
         Ok(v) => v,
         Err(e) => return error_info(repo.id, format!("json: {e}")),
     };
-    from_release(repo, &json, "api")
+    match pick_latest_published(&json) {
+        Some(release) => from_release(repo, release, "api"),
+        None => error_info(repo.id, "no_releases".into()),
+    }
 }
 
 /// Een release in de vorm van de GitHub API, uit de API of uit het releasebestand.
@@ -563,6 +611,40 @@ mod tests {
 
         assert!(feed.fresh(1000 + FEED_MAX_AGE_SECS));
         assert!(!feed.fresh(1001 + FEED_MAX_AGE_SECS));
+    }
+
+    #[test]
+    fn picks_the_newest_published_release_from_the_api_list() {
+        // Geen /releases/latest (de "latest"-markering kan achterlopen): kies
+        // zelf de nieuwste gepubliceerde release, prereleases en drafts niet mee.
+        let list = serde_json::json!([
+            { "tag_name": "v2026.48.0", "draft": false, "prerelease": false, "published_at": "2026-11-23T08:41:23Z" },
+            { "tag_name": "v2026.49.0-rc", "draft": false, "prerelease": true, "published_at": "2026-11-28T09:00:00Z" },
+            { "tag_name": "v2026.49.0", "draft": true, "prerelease": false, "published_at": "2026-11-29T09:00:00Z" },
+            { "tag_name": "v2026.44.0", "draft": false, "prerelease": false, "published_at": "2026-10-31T11:41:03Z" }
+        ]);
+        assert_eq!(pick_latest_published(&list).unwrap()["tag_name"], "v2026.48.0");
+        // Sorteert op publicatiedatum, niet op API-volgorde.
+        let out_of_order = serde_json::json!([
+            { "tag_name": "v-old", "draft": false, "prerelease": false, "published_at": "2026-10-31T11:41:03Z", "created_at": "2026-11-20T00:00:00Z" },
+            { "tag_name": "v-new", "draft": false, "prerelease": false, "published_at": "2026-11-17T04:29:30Z", "created_at": "2026-11-01T00:00:00Z" }
+        ]);
+        assert_eq!(pick_latest_published(&out_of_order).unwrap()["tag_name"], "v-new");
+        assert!(pick_latest_published(&serde_json::json!([])).is_none());
+        assert!(pick_latest_published(&serde_json::json!({})).is_none());
+        assert!(pick_latest_published(&serde_json::json!([{ "tag_name": "v1", "draft": true }])).is_none());
+    }
+
+    #[test]
+    fn feed_wins_over_a_stale_manifest() {
+        // latest.json volgt de "latest"-markering van GitHub; als die achterloopt
+        // (zoals bij open-planner-studio in #1021), is de feed-release nieuwer.
+        let release = serde_json::json!({ "tag_name": "v2026.47.0", "published_at": "2026-11-17T04:29:30Z" });
+        assert!(release_is_newer(&release, Some("2026-10-31T11:41:03Z")));
+        assert!(!release_is_newer(&release, Some("2026-11-23T08:41:23Z")));
+        assert!(!release_is_newer(&release, None));
+        // Zonder published_at in het feedbestand wint het manifest.
+        assert!(!release_is_newer(&serde_json::json!({ "tag_name": "v1" }), Some("2026-01-01T00:00:00Z")));
     }
 
     #[test]

@@ -62,9 +62,14 @@ De laatste release en het juiste installer-asset voor het platform (Windows: `-s
 Levert de release van een tool een ondertekende `latest.json` (Tauri: `bundle.createUpdaterArtifacts` plus de secrets `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)`), zet dan zijn publieke sleutel als `pubkey` in de catalogus. Die is gelijk aan `plugins.updater.pubkey` in de `tauri.conf.json` van de tool. De installer:
 
 - leest eerst `releases/latest/download/latest.json`; dat is een gewone download en telt niet mee voor de API-limiet van 60 per uur;
-- valt terug op de GitHub API als die ontbreekt of geen bruikbaar bestand voor het platform heeft, en haalt dan de `.sig` naast het asset op;
+- het releasebestand (`releases.json`, elk kwartier ververst) wint als het een nieuwere gepubliceerde release kent dan de `latest.json` — de "latest"-markering van GitHub kan achterlopen, waardoor de installer anders een oude versie zou aanbieden;
+- valt terug op de GitHub API als die ontbreekt of geen bruikbaar bestand voor het platform heeft, en haalt dan de `.sig` naast het asset op; ook de API-route list releases en kiest de nieuwste gepubliceerde, niet `/releases/latest`;
 - controleert de handtekening tijdens het downloaden en start niets als die ontbreekt of niet klopt;
 - pakt een `.nsis.zip` (het oudere updateformaat) na de controle uit tot de setup.
+
+### Downloads en controles vóór het starten (Windows)
+
+De installer downloadt alleen release-assets van de eigen GitHub-repository van een tool (`https://github.com/<owner>/<repo>/releases/…`) naar zijn eigen app-map (`%LOCALAPPDATA%\OpenAEC\installer\downloads`) — nooit naar `%TEMP%`, waar virusscanners een gedownloade en gestarte exe als downloader zien (o.a. `Trojan:Win32/Suschil!rfn`). Vóór het starten moet een gedownload `.exe`/`.msi` een geldige Authenticode-handtekening hebben (WinVerifyTrust); een ongetekend bestand wordt alleen doorgelaten als de minisign-controle met `pubkey` klopt, of als de catalogus de tool expliciet `allowUnsigned: true` geeft (community-tools zonder ondertekening, zoals Open CAD Studio). Een bestand met een ongeldige handtekening wordt altijd geweigerd en verwijderd. Setups worden direct via CreateProcess gestart, met argumenten als aparte waarden; alleen als een setup om beheerdersrechten vraagt (os error 740) valt de installer terug op de Windows-shell voor de UAC-prompt.
 
 ### Bijwerken
 
@@ -98,7 +103,7 @@ git tag v2026.47.0
 git push origin v2026.47.0
 ```
 
-De [release-workflow](.github/workflows/release.yml) weigert een tag die niet bij de versie past, bouwt daarna de installers voor Windows, macOS en Linux, ondertekent ze (Windows via Azure Trusted Signing, macOS met notarisatie bij Apple), controleert de handtekeningen en publiceert de GitHub-release.
+De [release-workflow](.github/workflows/release.yml) weigert een tag die niet bij de versie past, bouwt daarna de installers voor Windows, macOS en Linux, ondertekent ze (Windows via Azure Trusted Signing, macOS met notarisatie bij Apple), controleert de handtekeningen en publiceert de GitHub-release. De controle (`scripts/verify-windows-signing.ps1`) eist van elk uitvoerbaar bestand dat de build oplevert — setup, MSI, hoofd-exe, helper-exe's én de uninstaller die een stille installatie wegschrijft — een geldige Authenticode-handtekening **met RFC3161-timestamp**; bij een ongeldige of ontbrekende handtekening faalt de build en verschijnt er geen release.
 
 ## Huisstijl
 

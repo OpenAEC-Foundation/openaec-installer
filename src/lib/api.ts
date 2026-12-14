@@ -140,19 +140,23 @@ export async function getSelfRelease(): Promise<ReleaseInfo | null> {
 
 export async function downloadAndRunInstaller(
   id: string,
+  repo: string,
   url: string,
   fileName: string,
   displayName?: string,
-  verify?: { signature?: string | null; pubkey?: string | null },
+  verify?: { signature?: string | null; pubkey?: string | null; allowUnsigned?: boolean | null },
 ): Promise<InstallOutcome> {
   return invoke<InstallOutcome>("download_and_run_installer", {
     id,
+    repo,
     url,
     fileName,
     displayName: displayName ?? null,
-    // Met een sleutel weigert de backend te installeren zonder kloppende handtekening.
+    // Met een sleutel weigert de backend te installeren zonder kloppende handtekening;
+    // op Windows ook zonder geldige Authenticode-handtekening (tenzij allowUnsigned).
     signature: verify?.signature ?? null,
     pubkey: verify?.pubkey ?? null,
+    allowUnsigned: verify?.allowUnsigned ?? false,
   });
 }
 
@@ -163,19 +167,23 @@ export async function downloadAndRunInstaller(
  */
 export async function updateTool(args: {
   id: string;
+  repo: string;
   variant: ReleaseVariant;
   displayName: string;
   pubkey?: string | null;
+  allowUnsigned?: boolean | null;
   exePath?: string | null;
   legacyUninstall?: string | null;
 }): Promise<UpdateOutcome> {
   return invoke<UpdateOutcome>("update_tool", {
     id: args.id,
+    repo: args.repo,
     url: args.variant.assetUrl,
     fileName: args.variant.assetName,
     displayName: args.displayName,
     signature: args.variant.signature,
     pubkey: args.pubkey ?? null,
+    allowUnsigned: args.allowUnsigned ?? false,
     kind: args.variant.kind,
     exePath: args.exePath ?? null,
     legacyUninstall: args.legacyUninstall ?? null,
