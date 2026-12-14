@@ -9,14 +9,14 @@ function Assert-Signed([string]$path) {
     if (-not $signature.TimeStamperCertificate) { throw "No RFC3161 timestamp on $path" }
 }
 
-# Elk uitvoerbaar bestand dat de build als los bestand oplevert moet
-# ondertekend zijn: de hoofd-exe, eventuele helper-exe's en de setup zelf.
-# (De NSIS-plugin-dll's in target/release/nsis zitten ingebed in de setup en
-# dragen daarom de handtekening van de setup; als los bestand komen ze niet voor.)
-if (Test-Path 'src-tauri/target/release') {
-    Get-ChildItem 'src-tauri/target/release' -Recurse -Include *.exe | ForEach-Object { Assert-Signed $_.FullName }
-} else {
-    throw 'src-tauri/target/release ontbreekt: geen build om te controleren'
+# Gecontroleerd wordt wat gebruikers krijgen: de setup, de MSI en elk
+# uitvoerbaar bestand dat die twee installeren (hoofd-exe, helper-exe's,
+# uninstaller). Niet de losse bestanden in target/release: build/ en deps/
+# bevatten Cargo's tussenproducten, en de bundler laat de hoofd-exe daar na het
+# patchen per pakkettype ongetekend achter; geen van die bestanden wordt
+# uitgeleverd.
+function Assert-AllSigned([string]$dir) {
+    Get-ChildItem $dir -Recurse -Include *.exe | ForEach-Object { Assert-Signed $_.FullName }
 }
 
 $setups = @(Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe')
@@ -33,8 +33,10 @@ try {
         throw 'Silent installation timed out'
     }
     if ($installer.ExitCode -ne 0) { throw "Installer exited with $($installer.ExitCode)" }
-    Assert-Signed (Join-Path $installDir 'openaec-installer.exe')
-    Assert-Signed (Join-Path $installDir 'uninstall.exe')
+    foreach ($name in 'openaec-installer.exe', 'uninstall.exe') {
+        if (-not (Test-Path (Join-Path $installDir $name))) { throw "$name ontbreekt na de installatie" }
+    }
+    Assert-AllSigned $installDir
 } finally {
     $uninstaller = Join-Path $installDir 'uninstall.exe'
     if (Test-Path $uninstaller) { Start-Process $uninstaller -ArgumentList '/S' -Wait }
@@ -46,7 +48,7 @@ try {
     if ($extract.ExitCode -ne 0) { throw "MSI extraction exited with $($extract.ExitCode)" }
     $executables = @(Get-ChildItem $extractDir -Recurse -Filter openaec-installer.exe)
     if ($executables.Count -ne 1) { throw 'Expected one application executable in the MSI' }
-    Assert-Signed $executables[0].FullName
+    Assert-AllSigned $extractDir
 } finally {
     Remove-Item $extractDir -Recurse -Force -ErrorAction SilentlyContinue
 }
