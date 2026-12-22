@@ -29,7 +29,7 @@ export default function WebToolView({ tool, hidden }: WebToolViewProps) {
   const url = tool.webUrl!;
   // A new document URL avoids a stale cached page after an Installer upgrade.
   const src = tool.id === "open-heatloss-studio"
-    ? url + "?installerSave=1&reload=" + reloadKey
+    ? url + "?installerSave=2&reload=" + reloadKey
     : url;
 
   const reload = () => {

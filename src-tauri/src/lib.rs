@@ -109,6 +109,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(heatloss::Targets::default())
         .invoke_handler(tauri::generate_handler![
+            heatloss::heatloss_open,
             heatloss::heatloss_save,
             get_installed_tools,
             get_latest_releases,
