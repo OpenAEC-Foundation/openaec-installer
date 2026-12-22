@@ -1,5 +1,6 @@
 mod authenticode;
 mod github;
+mod heatloss;
 mod huisstijl;
 mod installer;
 mod launch;
@@ -106,7 +107,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
+        .manage(heatloss::Targets::default())
         .invoke_handler(tauri::generate_handler![
+            heatloss::heatloss_save,
             get_installed_tools,
             get_latest_releases,
             download_and_run_installer,
