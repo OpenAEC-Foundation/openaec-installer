@@ -2482,6 +2482,8 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-plugin-store",
+ "tempfile",
+ "uuid",
  "windows-sys 0.59.0",
  "winreg",
  "zip",

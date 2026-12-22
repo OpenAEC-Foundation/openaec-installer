@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { connectHeatloss } from "../heatlossSave";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { CatalogTool } from "../data/catalog";
@@ -23,7 +24,13 @@ export default function WebToolView({ tool, hidden }: WebToolViewProps) {
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
 
+  const disconnect = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => disconnect.current?.(), []);
   const url = tool.webUrl!;
+  // A new document URL avoids a stale cached page after an Installer upgrade.
+  const src = tool.id === "open-heatloss-studio"
+    ? url + "?installerSave=1&reload=" + reloadKey
+    : url;
 
   const reload = () => {
     setLoading(true);
@@ -51,9 +58,13 @@ export default function WebToolView({ tool, hidden }: WebToolViewProps) {
       <iframe
         key={reloadKey}
         className="webtool-frame"
-        src={url}
+        src={src}
         title={tool.name}
-        onLoad={() => setLoading(false)}
+        onLoad={(event) => {
+          disconnect.current?.();
+          disconnect.current = connectHeatloss(event.currentTarget, tool.id);
+          setLoading(false);
+        }}
         allow="clipboard-read; clipboard-write; fullscreen"
       />
     </div>
