@@ -27,7 +27,15 @@ test("only the Heatloss frame gets a channel and each tab retains its own target
   expect(await save("1", true)).toEqual({ name: null });
   await save("1", false);
   expect(vi.mocked(invoke).mock.calls.map(([, args]) => (args as {token: string}).token))
-    .toEqual([null, null, "A", "A"]);
+    .toEqual(["1", "2", "1", "1"]);
+  vi.mocked(invoke).mockResolvedValueOnce({ id: "3", name: "three", json: "{}" });
+  const result = await new Promise(resolve => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = e => { port1.close(); resolve(e.data); };
+    port.postMessage({ action: "open" }, [port2]);
+  });
+  expect(result).toEqual({ opened: { id: "3", name: "three", json: "{}" } });
+  expect(invoke).toHaveBeenLastCalledWith("heatloss_open");
   port.close();
   close?.();
 });
