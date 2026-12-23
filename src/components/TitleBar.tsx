@@ -8,6 +8,7 @@ import "./TitleBar.css";
 interface TitleBarProps {
   active: string;
   updateCount: number;
+  showAi: boolean;
   search: string;
   onSelect: (id: string) => void;
   onSearch: (text: string) => void;
@@ -15,7 +16,7 @@ interface TitleBarProps {
 }
 
 /** De bovenbalk: logo, onderdelen, zoeken, instellingen en de vensterknoppen. */
-function TitleBar({ active, updateCount, search, onSelect, onSearch, onSettings }: TitleBarProps) {
+function TitleBar({ active, updateCount, showAi, search, onSelect, onSearch, onSettings }: TitleBarProps) {
   const { t } = useTranslation();
   const [isMaximized, setIsMaximized] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -86,7 +87,7 @@ function TitleBar({ active, updateCount, search, onSelect, onSearch, onSettings 
       <nav className="bar-group titlebar-nav" aria-label={t("nav.label")}>
         {[
           { id: CATALOG_TAB, label: t("nav.apps") },
-          { id: AI_TAB, label: t("ai.nav") },
+          ...(showAi ? [{ id: AI_TAB, label: t("ai.nav") }] : []),
           { id: HUISSTIJL_TAB, label: t("tabs.huisstijl") },
         ].map(({ id, label }) => (
           <button key={id} aria-current={active === id ? "page" : undefined} onClick={() => onSelect(id)}>

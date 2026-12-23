@@ -151,6 +151,7 @@
     "apps": "Apps die AI mag gebruiken",
     "unsupported": "Werkt nog niet met AI",
     "allow": "AI mag {{name}} gebruiken",
-    "noApps": "Er is nog geen app geïnstalleerd."
+    "noApps": "Er is nog geen app geïnstalleerd.",
+    "afterUpdate": "Start je AI-programma na het bijwerken opnieuw, dan werkt OpenAEC daar weer."
   }
 }

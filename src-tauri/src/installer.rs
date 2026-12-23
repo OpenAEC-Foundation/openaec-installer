@@ -323,6 +323,12 @@ fn uninstall_all(query: &crate::registry::ToolQuery) -> Result<(), String> {
     let Some(tool) = found.first() else {
         return Err("De tool is niet geïnstalleerd.".into());
     };
+    // Zonder bekend programma is niet te zien of de tool openstaat. Windows
+    // Installer (MSI) bewaakt dat zelf; een andere uninstaller laat dan half werk achter.
+    let blind = |exe: &Option<String>, kind: Option<&str>| exe.is_none() && kind != Some("msi");
+    if blind(&tool.exe_path, tool.kind) || tool.copies.iter().any(|c| blind(&c.exe_path, c.kind)) {
+        return Err("De installer kan niet zien of deze tool openstaat. Verwijder hem via Instellingen > Apps.".into());
+    }
     let exes: Vec<String> = std::iter::once(&tool.exe_path).chain(tool.copies.iter().map(|c| &c.exe_path)).flatten().cloned().collect();
     let _pause = crate::ai::pause(&query.id, &exes);
     if exes.iter().any(|exe| is_running(exe)) {
@@ -728,6 +734,10 @@ pub fn launch(exe_path: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         cmd.current_dir(parent);
     }
+    // Los van de installer: een app die op de uitvoer van een gesloten programma
+    // schrijft, kan daarop vastlopen.
+    let null = std::process::Stdio::null;
+    cmd.stdin(null()).stdout(null()).stderr(null());
     cmd.spawn().map_err(|e| format!("starten: {e}"))?;
     Ok(())
 }

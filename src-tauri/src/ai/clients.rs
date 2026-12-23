@@ -77,9 +77,17 @@ fn claude_desktop_windows(roaming: Option<PathBuf>, local: Option<PathBuf>) -> P
 /// Het programma dat een AI moet starten. In een AppImage is dat het bestand zelf:
 /// het pad van het draaiende programma verdwijnt zodra de installer sluit.
 pub fn server_command() -> Result<PathBuf, String> {
-    match std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file()) {
-        Some(path) => Ok(path),
-        None => std::env::current_exe().map_err(|e| format!("eigen pad: {e}")),
+    let exe = std::env::current_exe().map_err(|e| format!("eigen pad: {e}"))?;
+    let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    Ok(server_path(exe, var("APPIMAGE").filter(|p| p.is_file()), var("APPDIR")))
+}
+
+/// APPIMAGE telt alleen als dit programma uit die AppImage komt: een app die de
+/// installer start, geeft zijn eigen APPIMAGE door.
+fn server_path(exe: PathBuf, appimage: Option<PathBuf>, appdir: Option<PathBuf>) -> PathBuf {
+    match (appimage, appdir) {
+        (Some(appimage), Some(appdir)) if exe.starts_with(&appdir) => appimage,
+        _ => exe,
     }
 }
 
@@ -218,6 +226,13 @@ mod tests {
         assert_eq!(read(&path).unwrap()["mcpServers"][KEY]["command"], "/opt/twee");
         change(&path, None).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn only_trusts_its_own_appimage() {
+        let path = |exe: &str| server_path(exe.into(), Some("/apps/x.AppImage".into()), Some("/tmp/.mount_x".into()));
+        assert_eq!(path("/tmp/.mount_x/usr/bin/openaec-installer"), Path::new("/apps/x.AppImage"));
+        assert_eq!(path("/usr/bin/openaec-installer"), Path::new("/usr/bin/openaec-installer"));
     }
 
     #[test]

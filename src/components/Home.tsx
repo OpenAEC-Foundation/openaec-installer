@@ -18,6 +18,7 @@ const visit = (url: string) => () => void openUrl(url).catch(() => {});
 interface HomeProps {
   hidden: boolean;
   tools: Tools;
+  aiConnected: boolean;
   /** De zoektekst uit de bovenbalk. */
   search: string;
   onResetSearch: () => void;
@@ -28,7 +29,7 @@ interface HomeProps {
  * De apps in blokken: bovenaan wat er op de computer staat, daaronder wat je
  * kunt installeren met de meest volwassen tool eerst, en dan de webtools.
  */
-export default function Home({ hidden, tools, search, onResetSearch, onOpenTab }: HomeProps) {
+export default function Home({ hidden, tools, aiConnected, search, onResetSearch, onOpenTab }: HomeProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith("en") ? "en" : "nl";
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
@@ -114,6 +115,7 @@ export default function Home({ hidden, tools, search, onResetSearch, onOpenTab }
             pageUrl={self.release?.pageUrl}
             canInstall={!!self.release?.assetUrl}
             {...self.state}
+            aiConnected={aiConnected}
             onUpdate={self.update}
             onDismiss={() => setBannerClosed(true)}
           />

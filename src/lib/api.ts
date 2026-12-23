@@ -244,6 +244,8 @@ export async function quitInstaller(): Promise<void> {
 
 /** Verbinden met AI: één verbinding voor alle apps (src-tauri/src/ai). */
 export interface AiStatus {
+  /** Onwaar in de snap: die is afgesloten van andere programma's. */
+  available: boolean;
   enabled: boolean;
   apps: { id: string; allowed: boolean; supported: boolean }[];
   clients: { id: string; name: string; connected: boolean }[];

@@ -64,6 +64,7 @@ function App() {
       <TitleBar
         active={tabs.active}
         updateCount={tools.updateCount}
+        showAi={ai.status?.available !== false}
         search={search}
         onSelect={select}
         onSearch={(text) => {
@@ -98,7 +99,7 @@ function App() {
         </nav>
       )}
 
-      <Home hidden={tabs.active !== CATALOG_TAB} tools={tools} search={search} onResetSearch={() => setSearch("")} onOpenTab={handleOpenTab} />
+      <Home hidden={tabs.active !== CATALOG_TAB} tools={tools} aiConnected={!!ai.status?.enabled && ai.status.clients.some((c) => c.connected)} search={search} onResetSearch={() => setSearch("")} onOpenTab={handleOpenTab} />
       <AiView hidden={tabs.active !== AI_TAB} ai={ai} />
       <HuisstijlView hidden={tabs.active !== HUISSTIJL_TAB} />
 

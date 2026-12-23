@@ -12,6 +12,8 @@ interface SelfUpdateBannerProps {
   progress?: DownloadProgress;
   error?: string;
   note?: string;
+  /** Er is een AI-programma verbonden; dat verliest OpenAEC tijdens het bijwerken. */
+  aiConnected?: boolean;
   onUpdate: () => void;
   onDismiss: () => void;
 }
@@ -30,6 +32,7 @@ export default function SelfUpdateBanner({
   progress,
   error,
   note,
+  aiConnected,
   onUpdate,
   onDismiss,
 }: SelfUpdateBannerProps) {
@@ -55,6 +58,7 @@ export default function SelfUpdateBanner({
         <p className="self-update-title">{t("selfUpdate.available")}</p>
         <p className="self-update-text">
           {t("selfUpdate.description", { current: currentVersion, latest: latestVersion })}
+          {aiConnected && ` ${t("ai.afterUpdate")}`}
         </p>
 
         {downloading && (
@@ -88,7 +92,7 @@ export default function SelfUpdateBanner({
           </button>
         )}
         {canInstall && (
-          <button className="oa-site-button oa-site-button--primary oa-site-button--small" disabled={busy} onClick={onUpdate}>
+          <button className="oa-button oa-button--primary" disabled={busy} onClick={onUpdate}>
             {busy ? t("actions.downloading") : t("selfUpdate.update")}
           </button>
         )}

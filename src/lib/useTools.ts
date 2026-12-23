@@ -475,11 +475,15 @@ export function useTools() {
 
   // Alles bijwerken: een voor een, zodat elke update zo nodig kan wachten tot de
   // gebruiker die app sluit.
+  // Tijdens Alles bijwerken kan de gebruiker een tool verwijderen of zelf
+  // bijwerken. Kijk dus per tool hoe het er dan voor staat, niet bij de klik.
+  const now = useRef({ hasUpdate, busy, handleInstall });
+  now.current = { hasUpdate, busy, handleInstall };
   const handleUpdateAll = useCallback(async () => {
-    for (const tool of DESKTOP_TOOLS.filter(hasUpdate)) {
-      await handleInstall(tool);
+    for (const tool of DESKTOP_TOOLS.filter(now.current.hasUpdate)) {
+      if (now.current.hasUpdate(tool) && !now.current.busy[tool.id]) await now.current.handleInstall(tool);
     }
-  }, [hasUpdate, handleInstall]);
+  }, []);
 
   const stateOf = useCallback(
     (tool: CatalogTool): ToolState => ({

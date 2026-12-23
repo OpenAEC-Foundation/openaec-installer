@@ -32,7 +32,9 @@ struct Gateway {
 
 /// Draait tot het AI-programma de verbinding sluit.
 pub fn serve() {
-    let gateway = Arc::new(Gateway::new(Settings::load));
+    #[cfg(windows)]
+    keep_pipes_private();
+    let gateway = Arc::new(Gateway::new(|| Settings::load().unwrap_or_default()));
     let output = Arc::new(Mutex::new(std::io::stdout()));
     let watcher = gateway.clone();
     std::thread::spawn(move || loop {
@@ -60,6 +62,20 @@ pub fn serve() {
     gateway.close();
 }
 
+/// Op Windows erft elk programma dat de server start ook de pijpen naar het
+/// AI-programma. Een app die openblijft, houdt die dan vast.
+#[cfg(windows)]
+fn keep_pipes_private() {
+    use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT};
+    use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE};
+    for id in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        // SAFETY: alleen een vlag op de eigen handles; een ongeldige handle geeft een fout terug.
+        unsafe {
+            SetHandleInformation(GetStdHandle(id), HANDLE_FLAG_INHERIT, 0);
+        }
+    }
+}
+
 impl Gateway {
     fn new(settings: impl Fn() -> Settings + Send + Sync + 'static) -> Self {
         Self { settings: Box::new(settings), links: Mutex::default() }
@@ -67,7 +83,12 @@ impl Gateway {
 
     /// Sluit wat voor een AI gestart is.
     fn close(&self) {
-        self.links.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let links = std::mem::take(&mut *self.links.lock().unwrap_or_else(|e| e.into_inner()));
+        // Tegelijk, zodat het AI-programma niet per app hoeft te wachten.
+        let closing: Vec<_> = links.into_values().map(|link| std::thread::spawn(move || drop(link))).collect();
+        for thread in closing {
+            let _ = thread.join();
+        }
     }
 
     /// Sluit de verbinding met apps waar een AI niet (meer) bij mag, of die net
@@ -78,7 +99,12 @@ impl Gateway {
             return;
         }
         let settings = (self.settings)();
-        links.retain(|id, _| settings.allowed().any(|a| a.id == *id) && !settings.paused.contains(id));
+        let keep = |id: &String| settings.allowed().any(|a| a.id == *id) && !settings.paused.contains(id);
+        let gone: Vec<String> = links.keys().filter(|id| !keep(id)).cloned().collect();
+        let closing: Vec<Link> = gone.iter().filter_map(|id| links.remove(id)).collect();
+        // Sluiten kan even duren; ondertussen kan een andere app gewoon door.
+        drop(links);
+        drop(closing);
     }
 
     /// Antwoord op één bericht; `None` bij een melding.

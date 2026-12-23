@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 
 /// Zo lang mag een tool doen over starten.
 const START: Duration = Duration::from_secs(45);
+/// Zo lang krijgt een server zonder venster om zelf te stoppen.
+const STOP: Duration = Duration::from_secs(2);
 /// Zo lang mag één opdracht duren: een groot model openen of een pdf maken kost tijd.
 const CALL: Duration = Duration::from_secs(600);
 
@@ -24,6 +26,8 @@ const CALL: Duration = Duration::from_secs(600);
 pub enum Reach {
     /// De app zelf, met dit argument.
     Stdio(&'static str),
+    /// Ook zo, maar dit is het venster van de app zelf.
+    Window(&'static str),
     /// Een eigen programma naast de app.
     Beside(&'static str),
     /// De open app luistert op een poort.
@@ -40,7 +44,7 @@ pub enum Endpoint {
 pub fn reach(id: &str) -> Option<Reach> {
     Some(match id {
         "open-cad-studio" | "open-pointcloud-studio" | "open-geotechniek-studio" => Reach::Stdio("--mcp"),
-        "open-office-studio" => Reach::Stdio("--mcp-stdio"),
+        "open-office-studio" => Reach::Window("--mcp-stdio"),
         // In de AppImage zit dit programma erin, waar niets van buiten bij kan.
         "open-bim-suite" if cfg!(windows) => Reach::Beside("open-3d-viewer-mcp.exe"),
         "open-planner-studio" => Reach::Http(Endpoint::Planner),
@@ -48,6 +52,14 @@ pub fn reach(id: &str) -> Option<Reach> {
         "open-pdf-studio" => Reach::Http(Endpoint::Pdf),
         _ => return None,
     })
+}
+
+/// De programma's van een tool die voor een AI kunnen draaien, naast de app zelf.
+pub fn beside(id: &str, exe: &str) -> Option<String> {
+    match reach(id) {
+        Some(Reach::Beside(program)) => Some(Path::new(exe).with_file_name(program).to_string_lossy().into_owned()),
+        _ => None,
+    }
 }
 
 /// Waar een open app luistert.
@@ -113,15 +125,30 @@ pub struct Connection {
 }
 
 enum Line {
-    Stdio { child: Child, input: ChildStdin, output: Receiver<Value> },
+    /// `window`: deze server is het venster van de app zelf.
+    Stdio { child: Child, input: Option<ChildStdin>, window: bool, output: Receiver<Value> },
     Http { client: reqwest::blocking::Client, url: String, token: Option<String>, session: Option<String> },
 }
 
+/// Sluit de verbinding. Elke server hoort te stoppen als zijn invoer sluit. Een
+/// server zonder venster die dat niet doet, wordt beëindigd. Een app met een eigen
+/// venster nooit: daar kan de gebruiker onbewaard werk in hebben, en de app vraagt
+/// zelf of dat bewaard moet worden.
 impl Drop for Connection {
     fn drop(&mut self) {
-        if let Line::Stdio { child, .. } = &mut self.line {
-            let _ = child.kill();
-            let _ = child.wait();
+        if let Line::Stdio { child, input, window, .. } = &mut self.line {
+            drop(input.take());
+            let until = Instant::now() + STOP;
+            while !*window && Instant::now() < until {
+                if !matches!(child.try_wait(), Ok(None)) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            if !*window {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
         }
     }
 }
@@ -130,8 +157,16 @@ impl Connection {
     pub fn open(app: &App) -> Result<Self, String> {
         let name = &app.name;
         let line = match reach(&app.id).ok_or_else(|| format!("{name} has no AI connection yet."))? {
-            Reach::Stdio(argument) => stdio(Command::new(&app.exe).arg(argument), name)?,
-            Reach::Beside(program) => stdio(&mut Command::new(app.exe.with_file_name(program)), name)?,
+            Reach::Stdio(argument) => stdio(Command::new(&app.exe).arg(argument), name, false)?,
+            Reach::Window(argument) => {
+                // De app draait maar één keer: een tweede start geeft alleen een
+                // seintje aan het open venster en stopt.
+                if crate::installer::is_running(&app.exe.to_string_lossy()) {
+                    return Err(format!("{name} is already open, and an AI can only work in it when the AI opens it. Ask the user to save their work and close {name}, then try again."));
+                }
+                stdio(Command::new(&app.exe).arg(argument), name, true)?
+            }
+            Reach::Beside(program) => stdio(&mut Command::new(app.exe.with_file_name(program)), name, false)?,
             Reach::Http(endpoint) => http(app, endpoint)?,
         };
         let mut connection = Self { line, next: 0, lost: false };
@@ -177,7 +212,7 @@ impl Connection {
         self.lost = true;
         let mut answer = match &mut self.line {
             Line::Stdio { input, output, .. } => {
-                writeln!(input, "{message}").and_then(|_| input.flush()).map_err(|_| "The app closed the connection.")?;
+                send(input, &message)?;
                 let until = Instant::now() + limit;
                 loop {
                     match output.recv_timeout(until.saturating_duration_since(Instant::now())) {
@@ -201,7 +236,7 @@ impl Connection {
     fn notify(&mut self, method: &str) -> Result<(), String> {
         let message = json!({ "jsonrpc": "2.0", "method": method });
         match &mut self.line {
-            Line::Stdio { input, .. } => writeln!(input, "{message}").and_then(|_| input.flush()).map_err(|_| "The app closed the connection.".into()),
+            Line::Stdio { input, .. } => send(input, &message),
             Line::Http { .. } => self.post(&message, START).map(|_| ()),
         }
     }
@@ -243,7 +278,11 @@ fn answer_in(text: &str, id: &Value) -> Option<Value> {
         .find(|value| value["id"] == *id)
 }
 
-fn stdio(command: &mut Command, name: &str) -> Result<Line, String> {
+fn send(input: &mut Option<ChildStdin>, message: &Value) -> Result<(), String> {
+    input.as_mut().and_then(|input| writeln!(input, "{message}").and_then(|_| input.flush()).ok()).ok_or_else(|| "The app closed the connection.".into())
+}
+
+fn stdio(command: &mut Command, name: &str, window: bool) -> Result<Line, String> {
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     {
@@ -262,13 +301,13 @@ fn stdio(command: &mut Command, name: &str) -> Result<Line, String> {
             let Ok(line) = line else { break };
             // Een app kan ook gewone tekst op stdout zetten; die telt niet mee.
             if let Ok(value) = serde_json::from_str(&line) {
-                if send.send(value).is_err() {
-                    break;
-                }
+                // Blijf lezen, ook als niemand meer luistert: een app die op een
+                // gesloten uitvoer schrijft, kan daarop vastlopen.
+                let _ = send.send(value);
             }
         }
     });
-    Ok(Line::Stdio { child, input, output: receive })
+    Ok(Line::Stdio { child, input: Some(input), window, output: receive })
 }
 
 /// Zoek de open app. Staat hij dicht, dan start hij eerst.

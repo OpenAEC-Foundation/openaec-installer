@@ -151,6 +151,7 @@
     "apps": "Apps AI may use",
     "unsupported": "Does not work with AI yet",
     "allow": "AI may use {{name}}",
-    "noApps": "No app is installed yet."
+    "noApps": "No app is installed yet.",
+    "afterUpdate": "Restart your AI program after the update, and OpenAEC works there again."
   }
 }

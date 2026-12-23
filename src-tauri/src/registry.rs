@@ -119,9 +119,9 @@ pub fn scan(queries: &[ToolQuery]) -> Vec<InstalledTool> {
             let version = sub.get_value::<String, _>("DisplayVersion").ok();
             let display_icon = sub.get_value::<String, _>("DisplayIcon").ok();
             let install_location = sub.get_value::<String, _>("InstallLocation").ok();
-            let exe_path = resolve_exe(query, display_icon, install_location);
-            let windows_installer = sub.get_value::<u32, _>("WindowsInstaller").ok();
             let uninstall = sub.get_value::<String, _>("UninstallString").ok();
+            let exe_path = resolve_exe(query, display_icon, install_location, uninstall.as_deref());
+            let windows_installer = sub.get_value::<u32, _>("WindowsInstaller").ok();
             // Inno Setup zet een eigen sleutel `<AppId>_is1` met "Inno Setup: App Path".
             let inno = key_name.to_ascii_lowercase().ends_with("_is1")
                 || sub.get_value::<String, _>("Inno Setup: App Path").is_ok();
@@ -171,12 +171,24 @@ fn install_kind(windows_installer: Option<u32>, uninstall_string: Option<&str>, 
     }
 }
 
-/// Bepaal het exe-pad: DisplayIcon → InstallLocation + exe-naam → bekende mappen.
+/// De map van een uninstaller; bij msiexec is er geen.
+#[cfg(windows)]
+fn uninstaller_dir(uninstall_string: &str) -> Option<std::path::PathBuf> {
+    let text = uninstall_string.trim();
+    let program = match text.strip_prefix('"') {
+        Some(rest) => rest.split('"').next()?,
+        None => &text[..text.to_ascii_lowercase().find(".exe")? + 4],
+    };
+    std::path::Path::new(program).parent().filter(|dir| dir.is_absolute()).map(|dir| dir.to_path_buf())
+}
+
+/// Bepaal het exe-pad: DisplayIcon → InstallLocation + exe-naam → map van de uninstaller → bekende mappen.
 #[cfg(windows)]
 fn resolve_exe(
     query: &ToolQuery,
     display_icon: Option<String>,
     install_location: Option<String>,
+    uninstall_string: Option<&str>,
 ) -> Option<String> {
     use std::path::{Path, PathBuf};
 
@@ -209,6 +221,15 @@ fn resolve_exe(
             if candidate.exists() {
                 return Some(candidate.to_string_lossy().into_owned());
             }
+        }
+    }
+
+    // De uninstaller van NSIS en Inno staat naast de app. Open BIM Suite meldt
+    // verder nergens waar hij staat.
+    if let Some(dir) = uninstall_string.and_then(uninstaller_dir) {
+        let candidate = dir.join(exe_name);
+        if candidate.exists() {
+            return Some(candidate.to_string_lossy().into_owned());
         }
     }
 
@@ -251,6 +272,14 @@ pub fn scan(_queries: &[ToolQuery]) -> Vec<InstalledTool> {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_folder_of_an_uninstaller() {
+        let dir = std::path::Path::new(r"C:\Users\a b\Open 3D Viewer Studio");
+        assert_eq!(uninstaller_dir(r#""C:\Users\a b\Open 3D Viewer Studio\uninstall.exe" /x"#).as_deref(), Some(dir));
+        assert_eq!(uninstaller_dir(r"C:\Users\a b\Open 3D Viewer Studio\uninstall.exe /x").as_deref(), Some(dir));
+        assert_eq!(uninstaller_dir("MsiExec.exe /X{B839249A}"), None);
+    }
 
     #[test]
     fn recognises_msi_and_nsis_installations() {

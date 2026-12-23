@@ -54,13 +54,19 @@ impl Settings {
         crate::launch::state_dir().map(|d| d.join("ai.json"))
     }
 
-    pub fn load() -> Self {
-        Self::path().map(|p| Self::load_from(&p)).unwrap_or_default()
+    pub fn load() -> Result<Self, String> {
+        Self::path().map_or_else(|| Ok(Self::default()), |p| Self::load_from(&p))
     }
 
-    /// Ontbreekt het bestand of is het stuk, dan staat AI uit.
-    fn load_from(path: &Path) -> Self {
-        std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    /// Ontbreekt het bestand of is het stuk, dan staat AI uit. Is het er wel maar
+    /// nu niet te lezen, dan is dat een fout: anders zou de volgende wijziging de
+    /// keuzes van de gebruiker wissen.
+    fn load_from(path: &Path) -> Result<Self, String> {
+        match std::fs::read(path) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(format!("{} is niet te lezen ({e})", path.display())),
+        }
     }
 
     fn save(&self) -> Result<(), String> {
@@ -73,7 +79,7 @@ impl Settings {
     fn change(change: impl FnOnce(&mut Self)) -> Result<Self, String> {
         static ONE: Mutex<()> = Mutex::new(());
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-        let before = Self::load();
+        let before = Self::load()?;
         let mut settings = before.clone();
         change(&mut settings);
         if settings != before {
@@ -92,6 +98,8 @@ impl Settings {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
+    /// Een snap is afgesloten van andere programma's: daar werkt AI niet.
+    available: bool,
     enabled: bool,
     apps: Vec<AppStatus>,
     clients: Vec<clients::ClientStatus>,
@@ -111,6 +119,7 @@ pub struct AppStatus {
 fn status(settings: &Settings) -> Result<Status, String> {
     let server = clients::server_command()?;
     Ok(Status {
+        available: !std::env::var_os("SNAP").is_some_and(|snap| server.starts_with(snap)),
         enabled: settings.enabled,
         apps: settings
             .apps
@@ -167,7 +176,7 @@ pub fn ai_allow_app(id: String, allowed: bool) -> Result<Status, String> {
 
 #[tauri::command]
 pub fn ai_connect(client: String, on: bool) -> Result<Status, String> {
-    let settings = Settings::load();
+    let settings = Settings::load()?;
     if on && !settings.enabled {
         return Err("Zet AI eerst aan.".into());
     }
@@ -190,11 +199,12 @@ impl Drop for Pause {
 /// Wacht kort tot het deel dat voor de AI draaide, gesloten is. Staat de app ook
 /// gewoon open, dan blijft hij dat.
 pub fn pause(id: &str, exes: &[String]) -> Pause {
-    if !Settings::load().enabled || Settings::change(|s| s.paused.push(id.into())).is_err() {
+    if !Settings::load().is_ok_and(|s| s.enabled) || Settings::change(|s| s.paused.push(id.into())).is_err() {
         return Pause(None);
     }
-    let until = Instant::now() + 2 * gateway::WATCH + Duration::from_secs(1);
-    while Instant::now() < until && exes.iter().any(|e| crate::installer::is_running(e)) {
+    let programs: Vec<String> = exes.iter().cloned().chain(exes.iter().filter_map(|e| apps::beside(id, e))).collect();
+    let until = Instant::now() + 2 * gateway::WATCH + Duration::from_secs(3);
+    while Instant::now() < until && programs.iter().any(|e| crate::installer::is_running(e)) {
         std::thread::sleep(Duration::from_millis(200));
     }
     Pause(Some(id.into()))
@@ -220,8 +230,10 @@ mod tests {
     fn a_broken_file_gives_no_access() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("ai.json");
-        assert!(!Settings::load_from(&path).enabled);
+        assert!(!Settings::load_from(&path).unwrap().enabled);
         std::fs::write(&path, br#"{"enabled": true, "blocked": ["#).unwrap();
-        assert_eq!(Settings::load_from(&path), Settings::default());
+        assert_eq!(Settings::load_from(&path).unwrap(), Settings::default());
+        // Niet te lezen (hier: een map) is geen leeg bestand.
+        assert!(Settings::load_from(dir.path()).is_err());
     }
 }
