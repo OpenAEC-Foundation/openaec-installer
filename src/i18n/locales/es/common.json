@@ -1,0 +1,162 @@
+{
+  "appName": "OpenAEC Installer",
+  "subtitle": "Software de código abierto para la construcción: instalar, actualizar y abrir",
+  "search": "Buscar una herramienta",
+  "refresh": "Actualizar",
+  "refreshing": "Actualizando...",
+  "ok": "Aceptar",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "close": "Cerrar",
+  "preferences": "Configuración",
+  "minimize": "Minimizar",
+  "maximize": "Maximizar",
+  "restore": "Restaurar",
+  "sections": {
+    "desktop": "Aplicaciones de escritorio",
+    "web": "Herramientas web",
+    "installedGroup": "Instaladas",
+    "toInstall": "Aún no instaladas"
+  },
+  "status": {
+    "notInstalled": "No instalada",
+    "installed": "Instalada",
+    "updateAvailable": "Actualización disponible",
+    "web": "Aplicación web"
+  },
+  "actions": {
+    "install": "Instalar",
+    "update": "Actualizar",
+    "launch": "Abrir",
+    "open": "Abrir",
+    "openWeb": "Abrir en el navegador",
+    "github": "Código fuente en GitHub",
+    "website": "Sitio web",
+    "downloading": "Descargando...",
+    "starting": "Iniciando el instalador...",
+    "cancel": "Cancelar",
+    "updating": "Actualizando...",
+    "launchCurrent": "Abrir la versión actual"
+  },
+  "versions": {
+    "installed": "instalada",
+    "latest": "más reciente",
+    "available": "v{{version}} disponible",
+    "webtool": "herramienta web"
+  },
+  "categories": {
+    "calculatie": "Presupuestos",
+    "cad": "CAD",
+    "constructief": "Estructuras",
+    "geotechniek": "Geotecnia",
+    "bim": "BIM",
+    "planning": "Programación",
+    "documenten": "Documentos",
+    "ai": "IA",
+    "energie": "Energía",
+    "veld": "Campo",
+    "gis": "Geo/SIG"
+  },
+  "statusbar": {
+    "installed": "instaladas",
+    "updates": "actualización(es) disponible(s)",
+    "lastRefresh": "Actualizado",
+    "never": "aún no actualizado"
+  },
+  "community": "Comunidad",
+  "tabs": {
+    "huisstijl": "Estilo corporativo",
+    "catalog": "Catálogo",
+    "close": "Cerrar pestaña",
+    "reload": "Recargar",
+    "openHere": "Abrir la versión web en una pestaña",
+    "openExternal": "Abrir en el navegador",
+    "loading": "cargando..."
+  },
+  "selfUpdate": {
+    "available": "Nueva versión disponible",
+    "description": "Tiene la v{{current}}: la v{{latest}} de OpenAEC Installer está lista.",
+    "update": "Actualizar",
+    "notes": "Novedades",
+    "dismiss": "Más tarde",
+    "started": "El instalador se ha iniciado: siga sus pasos. OpenAEC Installer se cierra durante la actualización; puede volver a abrirlo después.",
+    "restartToApply": "La nueva versión se ha instalado: cierre OpenAEC Installer y vuelva a abrirlo para usar la actualización.",
+    "noInstaller": "La última versión no tiene instalador para este sistema operativo: actualice manualmente desde GitHub.",
+    "updating": "La aplicación se está actualizando y se abrirá de nuevo en breve."
+  },
+  "errors": {
+    "no_releases": "No se encontraron versiones",
+    "rate_limited": "GitHub no está enviando versiones temporalmente: esta red alcanzó el límite de 60 solicitudes por hora. Volverá a funcionar antes de una hora.",
+    "rateLimitedUntil": "GitHub no está enviando versiones temporalmente: esta red alcanzó el límite de 60 solicitudes por hora. Volverá a funcionar a partir de las {{time}}.",
+    "network": "Error de red al consultar las versiones",
+    "noInstaller": "La última versión no tiene instalador para este sistema operativo",
+    "installFailed": "No se pudo iniciar la instalación",
+    "updateFailed": "La actualización falló"
+  },
+  "installerStarted": "El instalador se ha iniciado: siga sus pasos. El estado se actualizará automáticamente después.",
+  "installedDone": "Instalada: ya puede abrir la herramienta.",
+  "noResults": "No se encontraron herramientas para “{{query}}”.",
+  "update": {
+    "waiting": "Cierre {{name}} para actualizar. OpenAEC Installer no cierra la aplicación por su cuenta, así que no se pierde ningún trabajo.",
+    "done": "Actualizado a v{{version}}.",
+    "doneRelaunched": "Actualizado a v{{version}} y reiniciado.",
+    "restartRequired": "Actualizado a v{{version}}. Reinicie Windows para terminar.",
+    "noMatchingSetup": "La última versión no tiene un instalador que corresponda a esta instalación ({{kind}}). Actualice desde la página de versiones en GitHub.",
+    "alreadyCurrent": "Ya está actualizado (v{{version}}).",
+    "duplicate": "Instalado {{count}} veces en este equipo: {{list}}. Actualizar actualiza todas las copias; si quiere, quite una en Configuración > Aplicaciones.",
+    "copyUser": "para este usuario v{{version}}",
+    "copyMachine": "para todos los usuarios v{{version}}",
+    "doneCopies": "{{count}} copias actualizadas a v{{version}}.",
+    "renamed": "La actualización cambia el nombre: {{from}} ahora se llama {{to}}.",
+    "renamedDone": "Se eliminó la instalación anterior ({{from}}); ahora tiene {{to}}."
+  },
+  "hero": {
+    "label": "OpenAEC Installer",
+    "title": "Todo el software de construcción,",
+    "titleAccent": "en un solo lugar.",
+    "lead": "Descubra, instale, actualice y abra las herramientas de código abierto de la OpenAEC Foundation.",
+    "updateAll": "Actualizar todo ({{count}})",
+    "allCurrent": "Todo está actualizado",
+    "check": "Buscar actualizaciones",
+    "checking": "Buscando…",
+    "tools": "Herramientas",
+    "installed": "Instaladas",
+    "updates": "Actualizaciones",
+    "web": "Herramientas web",
+    "newVersion": "Nueva versión",
+    "featured": "Destacada",
+    "show": "Mostrar {{name}}"
+  },
+  "filters": {
+    "label": "Filtro",
+    "all": "Todas",
+    "installed": "Instaladas",
+    "updates": "Actualizaciones",
+    "A": "Arquitectura",
+    "E": "Ingeniería",
+    "C": "Construcción",
+    "I": "Infraestructura y obra civil"
+  },
+  "catalog": {
+    "desktopLabel": "Aplicaciones de escritorio · {{count}}",
+    "desktopTitle": "Instalar y abrir en su equipo",
+    "desktopText": "Instaladores de Windows y AppImages desde GitHub Releases. La aplicación sabe qué versión tiene usted.",
+    "webLabel": "Herramientas web · {{count}}",
+    "webTitle": "Directamente en su navegador",
+    "webText": "No necesitan instalación. Se abren en la aplicación o en su propio navegador.",
+    "noDesktop": "No hay aplicaciones de escritorio para este filtro.",
+    "noWeb": "No hay herramientas web para este filtro.",
+    "divider": "Herramientas web"
+  },
+  "stage": {
+    "alpha": "Alfa",
+    "beta": "Beta",
+    "development": "En desarrollo"
+  },
+  "chips": {
+    "busy": "En curso",
+    "update": "Actualizar",
+    "web": "Web",
+    "installed": "Instalada"
+  }
+}

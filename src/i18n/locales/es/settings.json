@@ -1,0 +1,39 @@
+{
+  "title": "Configuración",
+  "resetToDefaults": "Restablecer valores predeterminados",
+  "resetConfirm": "¿Seguro que quiere restablecer toda la configuración a sus valores predeterminados?",
+  "tabs": {
+    "general": "General",
+    "appearance": "Apariencia",
+    "about": "Acerca de"
+  },
+  "general": {
+    "application": "Aplicación",
+    "language": "Idioma"
+  },
+  "appearance": {
+    "theme": "Tema",
+    "themeDescription": "Elija un tema de color para la aplicación.",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "blueprint": "Plano azul",
+    "highContrastDark": "Alto contraste oscuro",
+    "highContrastLight": "Alto contraste claro",
+    "textSize": "Tamaño del texto",
+    "textSizes": {
+      "compact": "Compacto",
+      "standard": "Estándar",
+      "large": "Grande"
+    }
+  },
+  "about": {
+    "appName": "OpenAEC Installer",
+    "version": "Versión",
+    "framework": "Framework",
+    "license": "Licencia",
+    "description": "Centro de software de construcción de código abierto de la OpenAEC Foundation: instale, actualice y abra todas las herramientas.",
+    "website": "open-aec.com",
+    "upToDate": "Tiene la versión más reciente.",
+    "updateAvailable": "Nueva versión disponible: v{{version}}"
+  }
+}

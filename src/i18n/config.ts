@@ -11,11 +11,16 @@ import enHuisstijl from "./locales/en/huisstijl.json";
 import nlCommon from "./locales/nl/common.json";
 import nlSettings from "./locales/nl/settings.json";
 import nlHuisstijl from "./locales/nl/huisstijl.json";
+// Spanish
+import esCommon from "./locales/es/common.json";
+import esSettings from "./locales/es/settings.json";
+import esHuisstijl from "./locales/es/huisstijl.json";
 
 export const LANGUAGES = [
   { code: "auto", name: "Auto-detect" },
   { code: "nl", name: "Nederlands" },
   { code: "en", name: "English" },
+  { code: "es", name: "Español" },
 ];
 
 const ns = ["common", "settings", "huisstijl"];
@@ -27,6 +32,7 @@ i18next
     resources: {
       en: { common: enCommon, settings: enSettings, huisstijl: enHuisstijl },
       nl: { common: nlCommon, settings: nlSettings, huisstijl: nlHuisstijl },
+      es: { common: esCommon, settings: esSettings, huisstijl: esHuisstijl },
     },
     ns,
     defaultNS: "common",
