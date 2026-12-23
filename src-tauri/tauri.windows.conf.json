@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": [
+          "ifcx"
+        ],
+        "name": "OpenAEC.IFCX",
+        "description": "IFCX",
+        "role": "Viewer"
+      }
+    ]
+  }
+}

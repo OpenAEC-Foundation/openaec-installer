@@ -38,6 +38,11 @@
     "updating": "Updating...",
     "launchCurrent": "Launch current version"
   },
+  "openFile": {
+    "title": "Open with",
+    "none": "No installed app opens this file yet. Install one first, such as Open Planner Studio or Open Calc Studio, and then open the file again.",
+    "outdated": "Update this app first"
+  },
   "versions": {
     "installed": "installed",
     "latest": "latest",

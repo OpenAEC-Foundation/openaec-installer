@@ -1,0 +1,62 @@
+.open-file {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.open-file p {
+  margin: 0;
+}
+
+.open-file-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.open-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.open-file-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-dialog-border);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open-file-tool > span:nth-child(2) {
+  flex: 1;
+}
+
+.open-file-tool:hover:not(:disabled) {
+  border-color: var(--oa-accent);
+}
+
+.open-file-tool:focus-visible {
+  outline: 2px solid var(--oa-focus);
+  outline-offset: 2px;
+}
+
+.open-file-tool:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.open-file-error {
+  color: var(--oa-error);
+}

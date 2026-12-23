@@ -9,6 +9,7 @@ import B2Icon from "./components/B2Icon";
 import SelfUpdateBanner from "./components/SelfUpdateBanner";
 import TabBar from "./components/TabBar";
 import WebToolView from "./components/WebToolView";
+import OpenFileDialog from "./components/OpenFileDialog";
 import HuisstijlView from "./components/huisstijl/HuisstijlView";
 import { CATALOG, DESKTOP_TOOLS, SELF_ID, SELF_REPO, WEB_TOOLS, type CatalogTool } from "./data/catalog";
 import {
@@ -31,6 +32,7 @@ import {
   type UpdatePhase,
 } from "./lib/api";
 import { compareVersions, deriveStatus, outdatedCopies, pickUpdateVariant } from "./lib/status";
+import { ifcxOpeners } from "./lib/openFile";
 import {
   CATALOG_TAB,
   EMPTY_TABS,
@@ -125,6 +127,11 @@ function App() {
   // installaties bekend zijn.
   const [pendingUpdate, setPendingUpdate] = useState<string | null>(null);
   const [scanned, setScanned] = useState(false);
+  // `.ifcx`-bestanden waarop de gebruiker dubbelklikte; het eerste staat in de keuze.
+  const [filesToOpen, setFilesToOpen] = useState<string[]>([]);
+  const [openError, setOpenError] = useState<string | null>(null);
+  // Alleen gestart voor een bestand: na de keuze gaat de installer weer dicht.
+  const startedForFileRef = useRef(false);
   const refreshingRef = useRef(false);
   // Een klik op de tabs vóór de opstart-load mag niet overschreven worden.
   const tabsTouchedRef = useRef(false);
@@ -231,6 +238,11 @@ function App() {
         }
         void showWindow();
         if (request?.update) setPendingUpdate(request.update);
+        if (request?.open) {
+          const path = request.open;
+          startedForFileRef.current = true;
+          setFilesToOpen((files) => [...files, path]);
+        }
         refresh(Boolean(request?.update));
       });
   }, [refresh, fetchReleases]);
@@ -247,6 +259,10 @@ function App() {
             refresh(true);
           } else if (request?.check) {
             refresh(true);
+          } else if (request?.open) {
+            const path = request.open;
+            setFilesToOpen((files) => [...files, path]);
+            void showWindow();
           }
         })
         .catch(() => {});
@@ -431,6 +447,29 @@ function App() {
     },
     [installed],
   );
+
+  // ── Een `.ifcx` openen ──
+  const openers = useMemo(() => ifcxOpeners(DESKTOP_TOOLS, installed), [installed]);
+
+  const handleCloseFile = useCallback(() => {
+    setOpenError(null);
+    setFilesToOpen((files) => files.slice(1));
+  }, []);
+
+  const handleOpenFile = async (tool: CatalogTool) => {
+    const exe = installed[tool.id]?.exePath;
+    if (!exe) return;
+    try {
+      await launchTool(exe, filesToOpen[0]);
+    } catch (e) {
+      setOpenError(String(e));
+      return;
+    }
+    if (startedForFileRef.current && filesToOpen.length === 1 && Object.keys(busy).length === 0) {
+      await quitInstaller().catch(() => {});
+    }
+    handleCloseFile();
+  };
 
   // ── Tabbladen ──
   const updateTabs = useCallback((next: TabState) => {
@@ -707,6 +746,16 @@ function App() {
         if (!tool?.webUrl) return null;
         return <WebToolView key={id} tool={tool} hidden={tabs.active !== id} />;
       })}
+
+      {filesToOpen.length > 0 && scanned && (
+        <OpenFileDialog
+          path={filesToOpen[0]}
+          openers={openers}
+          error={openError}
+          onChoose={(tool) => void handleOpenFile(tool)}
+          onClose={handleCloseFile}
+        />
+      )}
 
       <SettingsDialog
         open={settingsOpen}

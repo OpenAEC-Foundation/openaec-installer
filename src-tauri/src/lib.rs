@@ -71,14 +71,19 @@ fn cancel_update(id: String) {
     installer::cancel(&id)
 }
 
-/// Start een geïnstalleerde tool.
+/// Start een geïnstalleerde tool, eventueel met een bestand om te openen.
 #[tauri::command]
-fn launch_tool(exe_path: String) -> Result<(), String> {
-    installer::launch(&exe_path)
+fn launch_tool(exe_path: String, file: Option<String>) -> Result<(), String> {
+    if let Some(file) = &file {
+        if !std::path::Path::new(file).is_file() {
+            return Err(format!("Bestand niet gevonden: {file}"));
+        }
+    }
+    installer::launch(&exe_path, file.as_deref())
 }
 
-/// De opdracht waarmee de installer gestart is (`--update <id>`, `--check`), of
-/// een opdracht die een tweede start heeft doorgegeven.
+/// De opdracht waarmee de installer gestart is (`--update <id>`, `--check` of
+/// een `.ifcx`-bestand), of een opdracht die een tweede start heeft doorgegeven.
 #[tauri::command]
 fn take_launch_request() -> Option<launch::LaunchRequest> {
     launch::take()
@@ -103,6 +108,8 @@ pub fn run() {
         return;
     }
     launch::set_startup(request);
+    #[cfg(target_os = "linux")]
+    linux::register_ifcx();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::default().build())

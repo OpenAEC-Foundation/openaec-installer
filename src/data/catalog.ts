@@ -66,6 +66,12 @@ export interface CatalogTool {
    * geldige handtekening hebben, of via `pubkey` geverifieerd zijn.
    */
   allowUnsigned?: boolean;
+  /**
+   * Eerste versie die een `.ifcx`-bestand opent waarvan hij het pad bij het
+   * starten krijgt. Alleen met dit veld staat de tool in de keuze na een
+   * dubbelklik op een `.ifcx`. Zet het er pas in als de uitgebrachte versie dat kan.
+   */
+  opensIfcxSince?: string;
   /** Web-app of demo-URL. */
   webUrl?: string;
   /** Productpagina op open-aec.com. */
@@ -127,6 +133,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     registryName: "Open BIM Suite",
     legacyNames: ["Open 3D Viewer Studio"],
     exeName: "open-3d-viewer.exe",
+    opensIfcxSince: "2026.49.1",
     webUrl: "https://open-3d-viewer.open-aec.com/?product=modeller",
     siteUrl: "https://open-aec.com/open-bim-suite/",
     description: {
@@ -144,6 +151,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     repo: "HakanSeven12/OpenCADStudio",
     registryName: "Open CAD Studio",
     exeName: "OpenCADStudio.exe",
+    opensIfcxSince: "2026.45",
     // De releases van dit community-project zijn niet Authenticode-ondertekend;
     // de download-URL is gepind op dit repo en landt niet in %TEMP%.
     allowUnsigned: true,
@@ -203,6 +211,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     repo: "OpenAEC-Foundation/open-planner-studio",
     registryName: "Open Planner Studio",
     exeName: "open-planner-studio.exe",
+    opensIfcxSince: "2026.52.0",
     pubkey:
       "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4QUM4RjA4QTg3QzkwQ0QKUldUTmtIeW9DSStzS0RyRytOY0VQNVBqREY2cm5NakpIMlBnb2ZIVm8rWE12YmI0aTYyUlI0MnMK",
     webUrl: "https://open-planner-studio.open-aec.com/",
@@ -243,6 +252,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     // Deze tool zet mainBinaryName in tauri.conf.json, waardoor de binary niet
     // de Cargo-naam (open-calc-studio) krijgt maar de productnaam.
     exeName: "Open Calc Studio.exe",
+    opensIfcxSince: "2026.46.0",
     webUrl: "https://open-calc-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-calc-studio/",
     description: {
@@ -263,6 +273,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     assetPrefix: "Open.Office.Studio_",
     registryName: "Open Office Studio",
     exeName: "open-office-studio.exe",
+    opensIfcxSince: "2026.49.3",
     siteUrl: "https://open-aec.com/open-office-studio/",
     description: {
       nl: "Tekst, rekenblad, presentaties, notities, e-mail en Access-databases op je eigen computer.",
@@ -333,6 +344,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     // De setup registreert zich onder de productnaam uit tauri.conf.json.
     registryName: "OpenAEC Paint Studio",
     exeName: "openaec-paint-studio.exe",
+    opensIfcxSince: "2026.43.2",
     siteUrl: "https://open-aec.com/open-paint-studio/",
     description: {
       nl: "Eenvoudige beeldbewerker: schetsen en markeren, met bewerkbare vectorobjecten en MCP voor AI.",
@@ -424,6 +436,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     repo: "OpenAEC-Foundation/pile-plan-studio",
     registryName: "Open Pile Plan Studio",
     exeName: "pile-plan-studio.exe",
+    opensIfcxSince: "2026.47.0",
     webUrl: "https://pile-plan-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-pile-plan-studio/",
     description: {

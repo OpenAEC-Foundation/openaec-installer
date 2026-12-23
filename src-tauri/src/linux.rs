@@ -174,8 +174,87 @@ pub fn self_update(downloaded: &Path) -> Result<(), String> {
     move_file(downloaded, Path::new(&current))
 }
 
+const IFCX_DESKTOP: &str = "openaec-installer-ifcx.desktop";
+
+/// Het bestandstype `.ifcx`. Zonder dit is een `.ifcx` voor de bestandsbeheerder
+/// gewoon JSON.
+const IFCX_MIME: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ifcx">
+    <comment>IFCX</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.ifcx" weight="60"/>
+  </mime-type>
+</mime-info>
+"#;
+
+/// Laat een dubbelklik op een `.ifcx` de installer openen. Dit gebeurt bij het
+/// starten, omdat een AppImage geen installatie heeft. Alleen de eerste keer wordt
+/// de installer het standaardprogramma: kiest de gebruiker daarna iets anders,
+/// dan blijft dat zo.
+pub fn register_ifcx() {
+    // Een ontwikkelversie en de snap (die mag hier niet schrijven) doen niet mee.
+    if cfg!(debug_assertions) || std::env::var_os("SNAP").is_some() {
+        return;
+    }
+    let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok());
+    let (Some(data), Some(exe)) = (data_home(), exe) else { return };
+    std::thread::spawn(move || {
+        let Ok(Some(first)) = write_ifcx_files(&data, &exe) else { return };
+        let run = |program: &str, args: &[&std::ffi::OsStr]| {
+            let _ = std::process::Command::new(program)
+                .args(args)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        };
+        run("update-mime-database", &[data.join("mime").as_os_str()]);
+        run("update-desktop-database", &[data.join("applications").as_os_str()]);
+        if first {
+            run("xdg-mime", &["default".as_ref(), IFCX_DESKTOP.as_ref(), "application/x-ifcx".as_ref()]);
+        }
+    });
+}
+
+/// Schrijf het bestandstype en de koppeling. `None`: alles stond er al zo.
+/// `Some(true)`: de koppeling is nieuw.
+fn write_ifcx_files(data_home: &Path, exe: &Path) -> std::io::Result<Option<bool>> {
+    let desktop = data_home.join("applications").join(IFCX_DESKTOP);
+    let first = !desktop.exists();
+    let files = [
+        (data_home.join("mime/packages/openaec-ifcx.xml"), IFCX_MIME.to_string()),
+        (desktop, ifcx_desktop_entry(exe)),
+    ];
+    let mut changed = false;
+    for (path, text) in files {
+        if std::fs::read_to_string(&path).is_ok_and(|old| old == text) {
+            continue;
+        }
+        std::fs::create_dir_all(path.parent().unwrap_or(data_home))?;
+        std::fs::write(&path, text)?;
+        changed = true;
+    }
+    Ok(changed.then_some(first))
+}
+
+fn ifcx_desktop_entry(exe: &Path) -> String {
+    // In een aangehaalde Exec-waarde zijn deze tekens bijzonder, en `%` altijd.
+    let mut quoted = String::new();
+    for c in exe.to_string_lossy().chars() {
+        match c {
+            '"' | '`' | '$' => quoted.extend(['\\', '\\', c]),
+            '\\' => quoted.push_str(r"\\\\"),
+            '%' => quoted.push_str("%%"),
+            _ => quoted.push(c),
+        }
+    }
+    format!(
+        "[Desktop Entry]\nType=Application\nName=OpenAEC Installer\nExec=\"{quoted}\" %f\nIcon=openaec-installer\nTerminal=false\nNoDisplay=true\nMimeType=application/x-ifcx;\n"
+    )
+}
+
 /// Start een geïnstalleerde AppImage als losstaand programma.
-pub fn launch(exe_path: &str) -> Result<(), String> {
+pub fn launch(exe_path: &str, file: Option<&str>) -> Result<(), String> {
     let path = Path::new(exe_path);
     if !path
         .extension()
@@ -186,6 +265,7 @@ pub fn launch(exe_path: &str) -> Result<(), String> {
         return Err("Programma niet gevonden.".into());
     }
     let mut cmd = std::process::Command::new(path);
+    cmd.args(file);
     if let Some(parent) = path.parent() {
         cmd.current_dir(parent);
     }
@@ -231,6 +311,37 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
         tmp
+    }
+
+    #[test]
+    fn ifcx_files_are_written_once_and_follow_the_installer() {
+        let tmp = temp_home("ifcx");
+        assert_eq!(write_ifcx_files(&tmp, Path::new("/opt/a b/Installer.AppImage")).unwrap(), Some(true));
+        assert_eq!(write_ifcx_files(&tmp, Path::new("/opt/a b/Installer.AppImage")).unwrap(), None);
+        // Verhuisde de AppImage, dan volgt de koppeling, zonder opnieuw de standaard te worden.
+        assert_eq!(write_ifcx_files(&tmp, Path::new("/opt/100%/Installer.AppImage")).unwrap(), Some(false));
+        let entry = std::fs::read_to_string(tmp.join("applications").join(IFCX_DESKTOP)).unwrap();
+        assert!(entry.contains("Exec=\"/opt/100%%/Installer.AppImage\" %f\n"), "{entry}");
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    #[test]
+    fn launch_passes_the_file_as_one_argument() {
+        let tmp = temp_home("launch");
+        let app = tmp.join("Tool.AppImage");
+        std::fs::write(&app, "#!/bin/sh\nprintf '%s|' \"$#\" \"$1\" > out.tmp && mv out.tmp out\n").unwrap();
+        make_executable(&app).unwrap();
+        let file = tmp.join("Mijn plan & $x.ifcx");
+        launch(app.to_str().unwrap(), file.to_str()).unwrap();
+        let out = tmp.join("out");
+        for _ in 0..200 {
+            if out.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(std::fs::read_to_string(out).unwrap(), format!("1|{}|", file.display()));
+        std::fs::remove_dir_all(&tmp).unwrap();
     }
 
     fn apps_root(home: &Path) -> PathBuf {

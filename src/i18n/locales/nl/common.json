@@ -38,6 +38,11 @@
     "updating": "Bijwerken...",
     "launchCurrent": "Huidige versie starten"
   },
+  "openFile": {
+    "title": "Openen met",
+    "none": "Er is nog geen app geïnstalleerd die dit bestand opent. Installeer er eerst een, bijvoorbeeld Open Planner Studio of Open Calc Studio, en open het bestand dan opnieuw.",
+    "outdated": "Werk deze app eerst bij"
+  },
   "versions": {
     "installed": "geïnstalleerd",
     "latest": "laatste",

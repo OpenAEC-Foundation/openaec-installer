@@ -2,17 +2,19 @@
 //!
 //! - `--update <id>` opent de installer en werkt die tool meteen bij. Apps roepen
 //!   dit aan via de knop Bijwerken (`openaec_ui::design::update::open_installer`).
+//! - `<bestand>.ifcx` (een dubbelklik in de verkenner) laat de gebruiker kiezen
+//!   met welke tool het bestand opengaat.
 //! - `--check` kijkt zonder venster of er updates zijn, schrijft het
 //!   statusbestand en sluit af.
 //! - Er draait maar één installer tegelijk. Een tweede start geeft zijn opdracht
-//!   door aan de eerste (via `opdracht.json`) en haalt dat venster naar voren.
+//!   door aan de eerste (via een `opdracht-*.json`) en haalt dat venster naar voren.
 //! - Na elke controle schrijft de installer `updates.json`: per tool de nieuwste
 //!   versie en de releasepagina. Apps lezen dat bij het starten
 //!   (`openaec_ui::design::update::check_installed`).
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -24,6 +26,9 @@ pub struct LaunchRequest {
     pub update: Option<String>,
     /// Alleen controleren, statusbestand schrijven en afsluiten.
     pub check: bool,
+    /// Laat de gebruiker kiezen met welke tool dit `.ifcx`-bestand opengaat.
+    #[serde(default)]
+    pub open: Option<String>,
 }
 
 impl LaunchRequest {
@@ -34,6 +39,7 @@ impl LaunchRequest {
             match arg.as_str() {
                 "--update" => request.update = args.next_if(|id| !id.starts_with("--")),
                 "--check" => request.check = true,
+                path if is_ifcx(path) => request.open = absolute(path),
                 _ => {}
             }
         }
@@ -41,8 +47,18 @@ impl LaunchRequest {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.update.is_none() && !self.check
+        self.update.is_none() && !self.check && self.open.is_none()
     }
+}
+
+fn is_ifcx(arg: &str) -> bool {
+    !arg.starts_with('-') && Path::new(arg).extension().is_some_and(|e| e.eq_ignore_ascii_case("ifcx"))
+}
+
+/// Een relatief pad geldt vanaf de werkmap van deze start, niet van de installer
+/// die de opdracht misschien overneemt of van de tool die het bestand opent.
+fn absolute(path: &str) -> Option<String> {
+    std::path::absolute(path).ok()?.into_os_string().into_string().ok()
 }
 
 /// De opdracht van deze start, één keer op te halen door de frontend.
@@ -68,8 +84,40 @@ pub fn state_dir() -> Option<PathBuf> {
     base.map(|b| b.join("installer"))
 }
 
-fn forwarded_path() -> Option<PathBuf> {
-    state_dir().map(|d| d.join("opdracht.json"))
+/// Doorgegeven opdrachten, de oudste eerst. Elke opdracht heeft een eigen
+/// bestand: wie drie bestanden tegelijk opent, start de installer drie keer.
+fn forwarded_in(dir: &Path) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("opdracht-") && n.ends_with(".json"))
+        })
+        .collect();
+    paths.sort();
+    paths
+}
+
+fn take_forwarded_in(dir: &Path) -> Option<LaunchRequest> {
+    forwarded_in(dir).into_iter().find_map(|path| {
+        let text = std::fs::read_to_string(&path).ok()?;
+        let _ = std::fs::remove_file(&path);
+        serde_json::from_str::<LaunchRequest>(&text).ok().filter(|r| !r.is_empty())
+    })
+}
+
+fn forward_in(dir: &Path, request: &LaunchRequest) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let millis = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let name = format!("opdracht-{millis:015}-{}", uuid::Uuid::new_v4());
+    // Eerst een andere naam: de draaiende installer leest zo nooit een half bestand.
+    let temporary = dir.join(format!("{name}.tmp"));
+    std::fs::write(&temporary, serde_json::to_string(request)?)?;
+    std::fs::rename(&temporary, dir.join(format!("{name}.json")))
 }
 
 /// De opdracht van deze start (eenmalig), anders een doorgegeven opdracht van
@@ -80,10 +128,7 @@ pub fn take() -> Option<LaunchRequest> {
             return Some(request);
         }
     }
-    let path = forwarded_path()?;
-    let text = std::fs::read_to_string(&path).ok()?;
-    let _ = std::fs::remove_file(&path);
-    serde_json::from_str::<LaunchRequest>(&text).ok().filter(|r| !r.is_empty())
+    take_forwarded_in(&state_dir()?)
 }
 
 /// Geef een opdracht door aan de installer die al draait.
@@ -91,13 +136,8 @@ pub fn forward(request: &LaunchRequest) {
     if request.is_empty() {
         return;
     }
-    if let Some(path) = forwarded_path() {
-        if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        if let Ok(json) = serde_json::to_string(request) {
-            let _ = std::fs::write(path, json);
-        }
+    if let Some(dir) = state_dir() {
+        let _ = forward_in(&dir, request);
     }
 }
 
@@ -193,7 +233,36 @@ mod tests {
         assert_eq!(args(&["--update", "open-calc-studio"]).update.as_deref(), Some("open-calc-studio"));
         assert!(args(&["--check"]).check);
         assert_eq!(args(&["--update"]).update, None);
-        assert_eq!(args(&["--update", "--check"]), LaunchRequest { update: None, check: true });
+        assert_eq!(args(&["--update", "--check"]), LaunchRequest { check: true, ..Default::default() });
+    }
+
+    #[test]
+    fn an_ifcx_path_asks_for_a_tool() {
+        let dir = std::env::temp_dir();
+        let path = dir.join("Mijn project & plan.IFCX");
+        let path = path.to_str().unwrap();
+        assert_eq!(args(&[path]).open.as_deref(), Some(path));
+        assert!(!args(&[path]).is_empty());
+        // Een relatief pad krijgt de werkmap van deze start.
+        let here = std::env::current_dir().unwrap().join("plan.ifcx");
+        assert_eq!(args(&["plan.ifcx"]).open.as_deref(), here.to_str());
+        assert_eq!(args(&["model.ifc"]).open, None);
+        assert_eq!(args(&["--x.ifcx"]).open, None);
+    }
+
+    #[test]
+    fn every_forwarded_request_arrives_once() {
+        let dir = std::env::temp_dir().join(format!("openaec-launch-{}", uuid::Uuid::new_v4()));
+        let mut sent: Vec<String> = (0..3).map(|n| format!("/p/{n}.ifcx")).collect();
+        for path in &sent {
+            forward_in(&dir, &LaunchRequest { open: Some(path.clone()), ..Default::default() }).unwrap();
+        }
+        let mut received: Vec<String> = std::iter::from_fn(|| take_forwarded_in(&dir)).filter_map(|r| r.open).collect();
+        sent.sort();
+        received.sort();
+        assert_eq!(received, sent);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

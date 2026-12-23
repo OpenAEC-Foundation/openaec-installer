@@ -302,7 +302,7 @@ pub async fn update(
     };
 
     // De oude exe bestaat na het opruimen niet meer: dan niet herstarten.
-    let relaunched = was_running && !removed_legacy && exe.as_deref().is_some_and(|p| launch(p).is_ok());
+    let relaunched = was_running && !removed_legacy && exe.as_deref().is_some_and(|p| launch(p, None).is_ok());
     Ok(UpdateOutcome { mode: "updated", relaunched, restart_required, removed_legacy })
 }
 
@@ -655,7 +655,7 @@ fn run_installer(
 
 /// Start een geïnstalleerde tool.
 #[cfg(windows)]
-pub fn launch(exe_path: &str) -> Result<(), String> {
+pub fn launch(exe_path: &str, file: Option<&str>) -> Result<(), String> {
     let path = std::path::Path::new(exe_path);
     if !path
         .extension()
@@ -666,6 +666,7 @@ pub fn launch(exe_path: &str) -> Result<(), String> {
         return Err("Programma niet gevonden.".into());
     }
     let mut cmd = std::process::Command::new(path);
+    cmd.args(file);
     if let Some(parent) = path.parent() {
         cmd.current_dir(parent);
     }
@@ -674,12 +675,12 @@ pub fn launch(exe_path: &str) -> Result<(), String> {
 }
 
 #[cfg(target_os = "linux")]
-pub fn launch(exe_path: &str) -> Result<(), String> {
-    crate::linux::launch(exe_path)
+pub fn launch(exe_path: &str, file: Option<&str>) -> Result<(), String> {
+    crate::linux::launch(exe_path, file)
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
-pub fn launch(_exe_path: &str) -> Result<(), String> {
+pub fn launch(_exe_path: &str, _file: Option<&str>) -> Result<(), String> {
     Err("Starten wordt op dit platform nog niet ondersteund.".into())
 }
 

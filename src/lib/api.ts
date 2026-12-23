@@ -198,8 +198,8 @@ export function onUpdatePhase(handler: (p: UpdatePhase) => void): Promise<Unlist
   return listen<UpdatePhase>("update-phase", (e) => handler(e.payload));
 }
 
-export async function launchTool(exePath: string): Promise<void> {
-  return invoke("launch_tool", { exePath });
+export async function launchTool(exePath: string, file?: string): Promise<void> {
+  return invoke("launch_tool", { exePath, file });
 }
 
 export function onDownloadProgress(
@@ -208,10 +208,12 @@ export function onDownloadProgress(
   return listen<DownloadProgress>("download-progress", (e) => handler(e.payload));
 }
 
-/** De opdracht waarmee de installer gestart is: `--update <id>` of `--check`. */
+/** De opdracht waarmee de installer gestart is: `--update <id>`, `--check` of een `.ifcx`-bestand. */
 export interface LaunchRequest {
   update: string | null;
   check: boolean;
+  /** Pad van een `.ifcx` waarvoor de gebruiker een tool kiest. */
+  open: string | null;
 }
 
 /** Eenmalig de opdracht van deze start, daarna doorgegeven opdrachten van een tweede start. */
