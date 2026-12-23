@@ -1,143 +1,165 @@
-/* Websitetegel van installervoorstel E. De tegel zelf (.oa-site-card), de knoppen,
-   chips en ronde knoppen komen uit openaec-components.css; hier alleen de opbouw. */
-
-.tool-card {
-  min-width: 0;
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
+  list-style: none;
 }
 
-.tool-preview {
-  display: block;
+.tool-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  background: var(--oa-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-medium);
+}
+
+.tool-card > .tool-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.tool-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   width: 100%;
-  padding: 0;
+  min-width: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--oa-radius-small);
   background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.tool-preview:disabled {
-  cursor: default;
+.tool-main:hover .tool-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.tool-preview:focus-visible {
+.tool-main:focus-visible {
   outline: 2px solid var(--oa-focus);
-  outline-offset: 2px;
-}
-
-/* Zonder schermafbeelding: het categorie-icoon op een zacht amberverloop, even hoog. */
-.tool-preview-empty {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 640 / 304;
-  border-radius: 8px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--oa-accent) 12%, transparent), color-mix(in srgb, var(--oa-accent) 3%, transparent));
-}
-
-[data-oa-theme^="high-contrast"] .tool-preview-empty {
-  background: var(--oa-panel);
+  outline-offset: 4px;
 }
 
 .tool-logo {
-  flex: none;
-}
-
-.tool-logo .oa-icon {
-  --icon-accent: currentColor;
-}
-
-.tool-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.tool-titles {
   display: grid;
-  gap: 6px;
+  place-items: center;
+  flex: none;
+  color: var(--oa-text-secondary);
+}
+
+.tool-logo img {
+  display: block;
+  object-fit: contain;
+  border-radius: 20%;
+}
+
+.tool-text {
+  flex: 1;
+  display: grid;
+  gap: 4px;
   min-width: 0;
 }
 
 .tool-name {
-  margin: 0;
-  font: 700 16px / 1.25 var(--oa-font-heading);
-  letter-spacing: var(--oa-letter-spacing-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--oa-weight-semibold) 15px / 1.4 var(--oa-font-body);
+}
+
+/* Ruimte voor de knop met drie puntjes. */
+.tool-main .tool-name {
+  padding-right: 26px;
+}
+
+.tool-tagline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--oa-text-secondary);
+}
+
+.tool-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--oa-text-secondary);
+  white-space: nowrap;
+}
+
+.tool-meta b {
+  font-weight: var(--oa-weight-semibold);
   color: var(--oa-text);
 }
 
-.tool-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+.tool-version {
+  font-family: var(--oa-font-numbers);
+  font-variant-numeric: tabular-nums;
 }
 
-.tool-desc {
-  margin: 0;
-  min-height: 3.9em;
-  font: 13px / 1.5 var(--oa-font-body);
-  color: var(--oa-text-secondary);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.version-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.version-line .oa-icon {
-  width: 12px;
-  height: 12px;
-}
-
-.version-check {
-  display: inline-flex;
-  color: var(--oa-success);
-  --icon-accent: var(--oa-success);
-}
-
-.version-latest {
+.tool-version b {
+  font-weight: var(--oa-weight-regular);
   color: var(--oa-accent-text);
 }
 
-.tool-note,
-.tool-error,
-.tool-hint {
-  margin: 0;
+.tool-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  min-height: 36px;
+}
+
+.tool-foot > .tool-version {
   font-size: 12px;
-  line-height: 1.45;
-}
-
-.tool-note {
   color: var(--oa-text-secondary);
 }
 
-.tool-error {
-  color: var(--oa-error);
+.tool-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
 }
 
-.tool-hint {
-  color: var(--oa-text-secondary);
-  font-style: italic;
+.tool-buttons .oa-button {
+  justify-content: center;
+  height: 36px;
+  min-width: 80px;
+  font-weight: var(--oa-weight-medium);
 }
 
-.tool-actions {
-  min-height: 40px;
-}
-
-.tool-actions-gap {
+/* Op een geïnstalleerde app vullen de knoppen de hele breedte. */
+.tool-buttons--wide {
   flex: 1;
+}
+
+.tool-buttons--wide > * {
+  flex: 1 1 0;
 }
 
 .tool-progress {
   display: grid;
-  gap: 5px;
-  width: 160px;
+  gap: 6px;
+  min-width: 176px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--oa-text-secondary);
 }
 
-.tool-progress .oa-progress > .indeterminate {
+.oa-progress > .indeterminate {
   width: 35%;
   animation: tool-progress-slide 1.2s ease-in-out infinite;
 }
@@ -147,7 +169,14 @@
   to { transform: translateX(300%); }
 }
 
-.tool-progress-label {
-  font: 11px / 1.3 var(--oa-font-body);
+.tool-message {
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--oa-text-secondary);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.tool-message--error {
+  color: var(--oa-error);
 }

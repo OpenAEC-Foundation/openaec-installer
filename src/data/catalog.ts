@@ -8,8 +8,8 @@
  *   via de eigen beheerde AppImage-map.
  * - `web`-tools draaien in de browser en worden als snelkoppeling geopend.
  *
- * Welke tools erin staan, de volgorde, de namen en de omschrijvingen komen van
- * https://open-aec.com/ (zie ALL_TOOLS).
+ * Welke tools erin staan, de namen en de omschrijvingen komen van
+ * https://open-aec.com/ (zie ALL_TOOLS); de volgorde is die van MATURITY.
  */
 
 export type ToolKind = "desktop" | "web";
@@ -72,25 +72,21 @@ export interface CatalogTool {
   siteUrl?: string;
   /**
    * Lokaal gebundelde previewafbeelding (van open-aec.com), pad onder /previews/.
-   * Ontbreekt als er geen screenshot beschikbaar is → dan valt de kaart terug op
-   * het categorie-icoon.
+   * Staat in het detailvenster van de tool.
    */
   preview?: string;
   /**
-   * Eigen logo van de tool, pad onder /logos/. Vervangt het categorie-icoon in de
-   * kaartkop en de tabbalk; zonder logo blijft het categorie-icoon staan.
+   * App-pictogram van de tool, pad onder /logos/ (hetzelfde als op open-aec.com).
+   * Zonder logo toont de app het categorie-icoon.
    */
   logo?: string;
+  /** Een paar woorden voor op het blok; de hele omschrijving staat in de details. */
+  tagline: { nl: string; en: string };
   description: { nl: string; en: string };
-  /**
-   * Disciplines van het ecosysteemfilter op open-aec.com: A(rchitecture),
-   * E(ngineering), C(onstruction) en I(nfra & GWW), zoals "ECI".
-   */
-  disciplines?: string;
   /** Fase op open-aec.com, als die er is (gelezen 2026-10-22). */
   stage?: "alpha" | "beta" | "development";
-  /** Community-project buiten de OpenAEC-Foundation org. */
-  community?: boolean;
+  /** De maker, als dat niet OpenAEC is. */
+  author?: string;
   /**
    * Tijdelijk uit de app gehouden: de tool verdwijnt uit het overzicht, uit de
    * registerscan en uit de release-check; weghalen van deze vlag zet de tool in
@@ -104,8 +100,8 @@ export interface CatalogTool {
  * Alle entries, inclusief verborgen. Gebruik CATALOG tenzij je bewust ook de verborgen tools nodig hebt.
  *
  * Alleen tools die op https://open-aec.com/ staan, in de volgorde van het
- * ecosysteemoverzicht daar (gelezen 2026-11-19). Namen, omschrijvingen,
- * disciplines en schermafbeeldingen komen van de website. Kaarten zonder iets
+ * ecosysteemoverzicht daar (gelezen 2026-11-19). Namen, omschrijvingen
+ * en schermafbeeldingen komen van de website. Kaarten zonder iets
  * om te installeren of te openen (alleen "binnenkort", een standaard of een
  * uitbreiding op een andere tool) en tools die de website als "retired"
  * markeert, staan er niet in.
@@ -117,11 +113,11 @@ export const ALL_TOOLS: CatalogTool[] = [
     // en BIM Validator bevat. De setup houdt de map en de uninstall-sleutel van
     // de oude naam aan; alleen de DisplayName is nieuw.
     id: "open-bim-suite",
+    logo: "/logos/open-bim-suite.svg",
     name: "Open BIM Suite",
     preview: "/previews/open-bim-suite.jpg",
     kind: "desktop",
     category: "bim",
-    disciplines: "AEC",
     stage: "development",
     repo: "OpenAEC-Foundation/open-bim-suite",
     registryName: "Open BIM Suite",
@@ -129,6 +125,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     exeName: "open-3d-viewer.exe",
     webUrl: "https://open-3d-viewer.open-aec.com/?product=modeller",
     siteUrl: "https://open-aec.com/open-bim-suite/",
+    tagline: { nl: "BIM bekijken, maken en controleren", en: "View, build and check BIM" },
     description: {
       nl: "N in één: de toekomstige everything-app voor BIM. Nu al Viewer, Modeller en BIM Validator in één programma.",
       en: "N in One: the future everything BIM app. Already Viewer, Modeller and BIM Validator in one program.",
@@ -136,11 +133,11 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-cad-studio",
+    logo: "/logos/open-cad-studio.svg",
     name: "Open CAD Studio",
     preview: "/previews/open-cad-studio.jpg",
     kind: "desktop",
     category: "cad",
-    disciplines: "AEC",
     repo: "HakanSeven12/OpenCADStudio",
     registryName: "Open CAD Studio",
     exeName: "OpenCADStudio.exe",
@@ -149,25 +146,27 @@ export const ALL_TOOLS: CatalogTool[] = [
     allowUnsigned: true,
     webUrl: "https://www.opencadstudio.com/app/",
     siteUrl: "https://open-aec.com/open-cad-studio/",
+    tagline: { nl: "2D- en 3D-tekenen in DWG", en: "2D and 3D drawing in DWG" },
     description: {
       nl: "Volwaardige 2D- en 3D-CAD in Rust die DWG en DXF leest en schrijft. Communityproject van Hakan Seven.",
       en: "Full 2D and 3D CAD in Rust that reads and writes DWG and DXF. Community project by Hakan Seven.",
     },
-    community: true,
+    author: "Hakan Seven",
   },
   {
     id: "open-pdf-studio",
+    logo: "/logos/open-pdf-studio.png",
     name: "Open PDF Studio",
     preview: "/previews/open-pdf-studio.jpg",
     kind: "desktop",
     category: "documenten",
-    disciplines: "AECI",
     stage: "beta",
     repo: "OpenAEC-Foundation/open-pdf-studio",
     registryName: "Open PDF Studio",
     exeName: "open-pdf-studio.exe",
     webUrl: "https://open-pdf-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-pdf-studio/",
+    tagline: { nl: "PDF bewerken en meten", en: "Edit and measure PDFs" },
     description: {
       nl: "PDF-editor met eigen Rust-engine: annoteren, meten op schaal, formulieren en redigeren. In 39 talen.",
       en: "PDF editor with its own Rust engine: annotate, measure to scale, fill forms and redact. In 39 languages.",
@@ -175,11 +174,11 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-calculations-studio",
+    logo: "/logos/open-calculations-studio.png",
     name: "Open CalcSheet Studio",
     preview: "/previews/open-calculations-studio.jpg",
     kind: "desktop",
     category: "constructief",
-    disciplines: "EI",
     stage: "beta",
     repo: "OpenAEC-Foundation/Open-CalcSheet-Studio",
     registryName: "Open CalcSheet Studio",
@@ -187,6 +186,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     exeName: "open-calcsheet-studio.exe",
     webUrl: "https://open-calculations-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-calcsheet-studio/",
+    tagline: { nl: "Constructieve berekeningen", en: "Structural calculations" },
     description: {
       nl: "Constructieve handberekeningen met eenheden, formules, tekeningen en IFC-export.",
       en: "Structural hand calculations with units, formulas, drawings and IFC export.",
@@ -194,11 +194,11 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-planner-studio",
+    logo: "/logos/open-planner-studio.png",
     name: "Open Planner Studio",
     preview: "/previews/open-planner-studio.jpg",
     kind: "desktop",
     category: "planning",
-    disciplines: "ACI",
     stage: "beta",
     repo: "OpenAEC-Foundation/open-planner-studio",
     registryName: "Open Planner Studio",
@@ -207,6 +207,7 @@ export const ALL_TOOLS: CatalogTool[] = [
       "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4QUM4RjA4QTg3QzkwQ0QKUldUTmtIeW9DSStzS0RyRytOY0VQNVBqREY2cm5NakpIMlBnb2ZIVm8rWE12YmI0aTYyUlI0MnMK",
     webUrl: "https://open-planner-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-planner-studio/",
+    tagline: { nl: "Planning en Gantt", en: "Planning and Gantt" },
     description: {
       nl: "Planning voor bouw, GWW en civiel: Gantt, kritiek pad, resources en voortgang.",
       en: "Scheduling for construction, infrastructure and civil works: Gantt, critical path, resources and progress.",
@@ -214,17 +215,18 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-pointcloud-studio",
+    logo: "/logos/open-pointcloud-studio.png",
     name: "Open Pointcloud Studio",
     preview: "/previews/open-pointcloud-studio.jpg",
     kind: "desktop",
     category: "bim",
-    disciplines: "ECI",
     stage: "beta",
     repo: "OpenAEC-Foundation/open-pointcloud-studio",
     registryName: "Open Pointcloud Studio",
     exeName: "open-pointcloud-studio.exe",
     webUrl: "https://open-pointcloud-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-pointcloud-studio/",
+    tagline: { nl: "Puntenwolken en scans", en: "Point clouds and scans" },
     description: {
       nl: "Puntenwolken openen, meten en doorsnijden: LAS, LAZ, E57 en complete scanprojecten.",
       en: "Open, measure and section point clouds: LAS, LAZ, E57 and complete scan projects.",
@@ -232,11 +234,11 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-calc-studio",
+    logo: "/logos/open-calc-studio.png",
     name: "Open Calc Studio",
     preview: "/previews/open-calc-studio.jpg",
     kind: "desktop",
     category: "calculatie",
-    disciplines: "CI",
     stage: "beta",
     repo: "OpenAEC-Foundation/open-calc-studio",
     registryName: "Open Calc Studio",
@@ -245,6 +247,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     exeName: "Open Calc Studio.exe",
     webUrl: "https://open-calc-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-calc-studio/",
+    tagline: { nl: "Begroten en ramen", en: "Cost estimating" },
     description: {
       nl: "Kostenramingen en begrotingen voor bouw, GWW en civiele projecten.",
       en: "Cost estimates and budgets for buildings, infrastructure and civil works.",
@@ -254,6 +257,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     // De release bevat ook de losse apps (Writer, Spreadsheet, …); de installer
     // neemt de setup van Open Office Studio zelf.
     id: "open-office-studio",
+    logo: "/logos/open-office-studio.png",
     name: "Open Office Studio",
     preview: "/previews/open-office-studio.jpg",
     kind: "desktop",
@@ -264,6 +268,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     registryName: "Open Office Studio",
     exeName: "open-office-studio.exe",
     siteUrl: "https://open-aec.com/open-office-studio/",
+    tagline: { nl: "Tekst, rekenblad en mail", en: "Documents, sheets and mail" },
     description: {
       nl: "Tekst, rekenblad, presentaties, notities, e-mail en Access-databases op je eigen computer.",
       en: "Documents, spreadsheets, presentations, notes, email and Access databases on your own computer.",
@@ -271,17 +276,18 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-geotechniek-studio",
+    logo: "/logos/open-geotechniek-studio.png",
     name: "Open Geotechniek Studio",
     preview: "/previews/open-geotechniek-studio.jpg",
     kind: "desktop",
     category: "geotechniek",
-    disciplines: "EI",
     stage: "beta",
     repo: "OpenAEC-Foundation/open-geotechniek-studio",
     registryName: "Open Geotechniek Studio",
     exeName: "open-geotechniek-studio.exe",
     webUrl: "https://open-geotechniek-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-geotechniek-studio/",
+    tagline: { nl: "Sonderingen en grondonderzoek", en: "CPTs and soil data" },
     description: {
       nl: "Bekijk en analyseer sonderingen (CPT, GEF en BRO-xml) voor fundering en grondwerk.",
       en: "View and analyse cone penetration tests (CPT, GEF and BRO-xml) for foundations and earthworks.",
@@ -289,17 +295,18 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-field-studio",
+    logo: "/logos/open-field-studio.png",
     name: "Open Field Studio",
     preview: "/previews/open-field-studio.jpg",
     kind: "desktop",
     category: "veld",
-    disciplines: "C",
     stage: "beta",
     repo: "OpenAEC-Foundation/Open-Field-Studio",
     registryName: "Open Field Studio",
     exeName: "open-field-studio.exe",
     webUrl: "https://open-field-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-field-studio/",
+    tagline: { nl: "Inspectie en oplevering", en: "Inspection and handover" },
     description: {
       nl: "Inspectie en oplevering: gebreken op de plattegrond, checklists (NEN 2767) en handtekeningen. Werkt offline.",
       en: "Inspection and handover: defects on the floor plan, checklists (NEN 2767) and signatures. Works offline.",
@@ -307,16 +314,17 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "monty-ifc-viewer",
+    logo: "/logos/monty-ifc-viewer.png",
     name: "Monty IFC Viewer",
     preview: "/previews/monty-ifc-viewer.jpg",
     kind: "desktop",
     category: "bim",
-    disciplines: "C",
     repo: "OpenAEC-Foundation/monty-ifc-viewer",
     registryName: "Monty IFC Viewer",
     exeName: "monty-ifc-viewer.exe",
     webUrl: "https://monty-ifc-viewer.open-aec.com/",
     siteUrl: "https://open-aec.com/monty-ifc-viewer/",
+    tagline: { nl: "IFC bekijken op de bouw", en: "View IFC on site" },
     description: {
       nl: "IFC-viewer voor montage op de bouw: open BIM-modellen snel bekijken op tablet en telefoon.",
       en: "IFC viewer for assembly on site: quickly inspect open BIM models on tablet and phone.",
@@ -324,6 +332,7 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-paint-studio",
+    logo: "/logos/open-paint-studio.png",
     name: "Open Paint Studio",
     preview: "/previews/open-paint-studio.jpg",
     kind: "desktop",
@@ -334,6 +343,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     registryName: "OpenAEC Paint Studio",
     exeName: "openaec-paint-studio.exe",
     siteUrl: "https://open-aec.com/open-paint-studio/",
+    tagline: { nl: "Beelden bewerken en schetsen", en: "Edit images and sketch" },
     description: {
       nl: "Eenvoudige beeldbewerker: schetsen en markeren, met bewerkbare vectorobjecten en MCP voor AI.",
       en: "Simple image editor: sketch and mark up, with editable vector objects and MCP for AI.",
@@ -341,16 +351,17 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-bim-validator",
+    logo: "/logos/open-bim-validator.svg",
     name: "Open BIM Validator",
     preview: "/previews/open-bim-validator.jpg",
     kind: "desktop",
     category: "bim",
-    disciplines: "AECI",
     repo: "OpenAEC-Foundation/OpenAEC-BIM-validator",
     // De setup registreert zich onder de productnaam uit tauri.conf.json.
     registryName: "BIM Validator",
     exeName: "openaec-bim-validator.exe",
     siteUrl: "https://open-aec.com/open-bim-validator/",
+    tagline: { nl: "BIM-modellen controleren", en: "Check BIM models" },
     description: {
       nl: "Modellen samen controleren: IFC-modellen naast elkaar, toetsen aan IDS, botsingen zoeken en issues vastleggen in BCF.",
       en: "Check models together: IFC models side by side, checked against IDS, clashes found and issues recorded in BCF.",
@@ -363,11 +374,11 @@ export const ALL_TOOLS: CatalogTool[] = [
     // In het register heet hij "OpenAEC Desktop App"; hier de naam van de kaart op
     // de website.
     id: "openaec-cloud-desktop",
+    logo: "/logos/openaec-cloud-desktop.svg",
     name: "OpenAEC SuperCloud",
     preview: "/previews/openaec-cloud-desktop.jpg",
     kind: "desktop",
     category: "documenten",
-    disciplines: "AECI",
     stage: "development",
     repo: "OpenAEC-Foundation/openaec-cloud-desktop",
     registryName: "OpenAEC Desktop App",
@@ -375,6 +386,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     pubkey:
       "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1Nzg3M0JEQzQxRTNBQjQKUldTME9oN0V2WE40OWZRMCs3eHNSQkxhTEhuOHp1Q0s4dWdOKzJaQXFmK3NQdFJyMCtVTjhDSU8K",
     siteUrl: "https://open-aec.com/openaec-cloud/",
+    tagline: { nl: "Je eigen cloud", en: "Your own cloud" },
     description: {
       nl: "Eigen cloud, account en inlog voor het hele OpenAEC-ecosysteem. Zelf gehost en open.",
       en: "Own cloud, account and sign-in for the whole OpenAEC ecosystem. Self-hosted and open.",
@@ -382,6 +394,7 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-speech-studio",
+    logo: "/logos/open-speech-studio.png",
     name: "Open Speech Studio",
     preview: "/previews/open-speech-studio.jpg",
     kind: "desktop",
@@ -391,6 +404,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     registryName: "Open Speech Studio",
     exeName: "open-speech-studio.exe",
     siteUrl: "https://open-aec.com/open-speech-studio/",
+    tagline: { nl: "Spraak naar tekst en notulen", en: "Speech to text and minutes" },
     description: {
       nl: "Lokale spraak-naar-tekst en notulen voor bouwoverleg, zonder cloud.",
       en: "Local speech-to-text and meeting notes for project meetings, without the cloud.",
@@ -404,10 +418,10 @@ export const ALL_TOOLS: CatalogTool[] = [
     preview: "/previews/y-app.jpg",
     kind: "web",
     category: "planning",
-    disciplines: "AECI",
     stage: "beta",
     webUrl: "https://y-app.impertio.app",
     siteUrl: "https://open-aec.com/y-app/",
+    tagline: { nl: "Mail, uren en projecten", en: "Mail, hours and projects" },
     description: {
       nl: "De everything-app: mail, ERP, uren, offertes, projecten en planning in één tool, op ERPNext.",
       en: "The everything app: mail, ERP, hours, quotes, projects and planning in one tool, on ERPNext.",
@@ -415,17 +429,18 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "pile-plan-studio",
+    logo: "/logos/pile-plan-studio.png",
     name: "Open Pile Plan Studio",
     preview: "/previews/pile-plan-studio.jpg",
     kind: "desktop",
     category: "constructief",
-    disciplines: "EI",
     stage: "beta",
     repo: "OpenAEC-Foundation/pile-plan-studio",
     registryName: "Open Pile Plan Studio",
     exeName: "pile-plan-studio.exe",
     webUrl: "https://pile-plan-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-pile-plan-studio/",
+    tagline: { nl: "Palenplannen", en: "Pile plans" },
     description: {
       nl: "Vergelijk en optimaliseer paalconfiguraties per belastinglocatie tot een praktisch paalplan.",
       en: "Compare and optimise pile configurations per load location into a practical pile plan.",
@@ -433,15 +448,15 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-energy-studio",
+    logo: "/logos/open-energy-studio.png",
     name: "Open Energy Studio",
     preview: "/previews/open-energy-studio.jpg",
-    logo: "/logos/open-energy-studio.png",
     kind: "web",
     category: "energie",
-    disciplines: "E",
     stage: "beta",
     webUrl: "https://open-energy-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-energy-studio/",
+    tagline: { nl: "Energieprestatie en label", en: "Energy performance and label" },
     description: {
       nl: "Energieprestatie volgens NTA 8800: BENG, energielabel en TOjuli, met rapport.",
       en: "Energy performance to NTA 8800: BENG, energy label and summer overheating, with report.",
@@ -449,6 +464,7 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "ifccad",
+    logo: "/logos/ifccad.svg",
     name: "IFCCAD",
     preview: "/previews/ifccad.jpg",
     kind: "web",
@@ -456,6 +472,7 @@ export const ALL_TOOLS: CatalogTool[] = [
     stage: "development",
     webUrl: "https://ifccad-explorer.open-aec.com/",
     siteUrl: "https://open-aec.com/ifccad/",
+    tagline: { nl: "CAD-formaat op IFCX", en: "CAD format on IFCX" },
     description: {
       nl: "Open CAD-formaat op IFCX, met native alpha, maatvoering en DWG/DXF-uitwisseling via de Format Explorer.",
       en: "Open CAD format using IFCX, with a native alpha, dimensions and DWG/DXF exchange through the Format Explorer.",
@@ -463,14 +480,15 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-heatloss-studio",
+    logo: "/logos/open-heatloss-studio.png",
     name: "Open Heatloss Studio",
     preview: "/previews/open-heatloss-studio.jpg",
     kind: "web",
     category: "energie",
-    disciplines: "E",
     stage: "alpha",
     webUrl: "https://open-heatloss-studio.open-aec.com/",
     siteUrl: "https://open-aec.com/open-heatloss-studio/",
+    tagline: { nl: "Warmteverlies per ruimte", en: "Heat loss per room" },
     description: {
       nl: "Warmteverliesberekening per ruimte volgens NEN 12831: transmissie en ventilatie.",
       en: "Heat loss calculation per room to NEN 12831: transmission and ventilation.",
@@ -478,14 +496,15 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
   {
     id: "open-books",
+    logo: "/logos/open-books.svg",
     name: "Open Books Studio",
     preview: "/previews/open-books.jpg",
     kind: "web",
     category: "documenten",
-    disciplines: "A",
     stage: "development",
     webUrl: "https://open-books.open-aec.com/",
     siteUrl: "https://open-aec.com/open-books/",
+    tagline: { nl: "Oude bouwkundige boeken", en: "Historic building books" },
     description: {
       nl: "Oude bouwkundige boeken ingescand en doorzoekbaar, voor onderzoek en restauratie.",
       en: "Old building books scanned and searchable, for research and restoration.",
@@ -493,8 +512,47 @@ export const ALL_TOOLS: CatalogTool[] = [
   },
 ];
 
-/** De zichtbare catalogus: alles wat niet tijdelijk verborgen is. */
-export const CATALOG: CatalogTool[] = ALL_TOOLS.filter((t) => !t.hidden);
+/**
+ * De volgorde in de app: de meest volwassen tool bovenaan.
+ *
+ * Eerst de fase (geen fase of beta, dan alpha, dan in ontwikkeling), daarbinnen
+ * hoe lang de tool al wordt uitgebracht, hoe vaak hij is gedownload en hoeveel
+ * meldingen er zijn opgelost (cijfers van GitHub, 2026-12-23). Open CAD Studio,
+ * Open PDF Studio en Open Planner Studio steken daar ver bovenuit. Monty en
+ * Open BIM Validator hebben geen fase, maar wel maar drie releases; zij staan
+ * daarom na de beta's. Een nieuwe tool krijgt hier een plek; een test bewaakt dat.
+ */
+export const MATURITY: readonly string[] = [
+  "open-cad-studio",
+  "open-pdf-studio",
+  "open-planner-studio",
+  "open-calc-studio",
+  "open-pointcloud-studio",
+  "open-calculations-studio",
+  "open-geotechniek-studio",
+  "pile-plan-studio",
+  "open-field-studio",
+  "open-speech-studio",
+  "monty-ifc-viewer",
+  "open-bim-validator",
+  "open-office-studio",
+  "open-paint-studio",
+  "open-bim-suite",
+  "openaec-cloud-desktop",
+  "y-app",
+  "open-energy-studio",
+  "open-heatloss-studio",
+  "ifccad",
+  "open-books",
+];
+
+const maturityOf = (tool: CatalogTool) => {
+  const at = MATURITY.indexOf(tool.id);
+  return at === -1 ? MATURITY.length : at;
+};
+
+/** De zichtbare catalogus op volwassenheid, zonder wat tijdelijk verborgen is. */
+export const CATALOG: CatalogTool[] = ALL_TOOLS.filter((t) => !t.hidden).sort((a, b) => maturityOf(a) - maturityOf(b));
 
 export const DESKTOP_TOOLS = CATALOG.filter((t) => t.kind === "desktop");
 export const WEB_TOOLS = CATALOG.filter((t) => t.kind === "web");

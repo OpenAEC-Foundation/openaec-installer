@@ -1,3 +1,4 @@
+mod ai;
 mod authenticode;
 mod github;
 mod heatloss;
@@ -77,6 +78,12 @@ fn launch_tool(exe_path: String) -> Result<(), String> {
     installer::launch(&exe_path)
 }
 
+/// Verwijder een geïnstalleerde tool.
+#[tauri::command]
+async fn uninstall_tool(query: registry::ToolQuery) -> Result<(), String> {
+    installer::uninstall(query).await
+}
+
 /// De opdracht waarmee de installer gestart is (`--update <id>`, `--check`), of
 /// een opdracht die een tweede start heeft doorgegeven.
 #[tauri::command]
@@ -98,6 +105,10 @@ fn quit(app: tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Zo start een AI-programma de installer: zonder venster, als MCP-server.
+    if std::env::args().nth(1).as_deref() == Some(ai::ARGUMENT) {
+        return ai::serve();
+    }
     let request = launch::LaunchRequest::from_args(std::env::args());
     if !launch::claim_single_instance(&request) {
         return;
@@ -117,6 +128,11 @@ pub fn run() {
             update_tool,
             cancel_update,
             launch_tool,
+            uninstall_tool,
+            ai::ai_status,
+            ai::ai_enable,
+            ai::ai_allow_app,
+            ai::ai_connect,
             take_launch_request,
             write_update_status,
             quit,

@@ -81,6 +81,7 @@ fn scan_in(root: &Path, queries: &[ToolQuery]) -> Vec<InstalledTool> {
                 copies: Vec::new(),
                 legacy_name: None,
                 legacy_uninstall: None,
+                uninstall: None,
             })
         })
         .collect()
@@ -141,6 +142,34 @@ fn install_appimage_in(
     // installatie niet laten mislukken.
     let _ = write_desktop_entry(data_home, id, display_name, &target);
     Ok(())
+}
+
+/// Verwijder een tool: de AppImage en zijn snelkoppeling. Bestanden en
+/// instellingen van de gebruiker staan ergens anders en blijven staan.
+pub fn uninstall(id: &str) -> Result<(), String> {
+    uninstall_in(&data_home().ok_or("thuismap niet gevonden")?, id)
+}
+
+fn uninstall_in(data_home: &Path, id: &str) -> Result<(), String> {
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("Onbekende tool.".into());
+    }
+    let dir = data_home.join("openaec-installer").join("apps").join(id);
+    std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let _ = std::fs::remove_file(data_home.join("applications").join(format!("openaec-{id}.desktop")));
+    Ok(())
+}
+
+/// Draait deze AppImage? Het proces dat het bestand opent, blijft staan zolang de
+/// app openstaat.
+pub fn is_running(exe_path: &str) -> bool {
+    let Ok(wanted) = Path::new(exe_path).canonicalize() else {
+        return false;
+    };
+    let Ok(processes) = std::fs::read_dir("/proc") else {
+        return false;
+    };
+    processes.flatten().any(|p| std::fs::read_link(p.path().join("exe")).is_ok_and(|exe| exe == wanted))
 }
 
 /// Schrijf `~/.local/share/applications/openaec-<id>.desktop`, zodat de tool
@@ -267,6 +296,12 @@ mod tests {
     }
 
     #[test]
+    fn sees_a_running_program() {
+        assert!(is_running(&std::env::current_exe().unwrap().to_string_lossy()));
+        assert!(!is_running("/bin/does-not-exist"));
+    }
+
+    #[test]
     fn install_scan_and_update_roundtrip() {
         // Eigen datamap zodat de test nooit in de echte gebruikersmap schrijft.
         let tmp = temp_home("roundtrip");
@@ -297,8 +332,15 @@ mod tests {
 
         // Snelkoppeling wijst naar de nieuwe versie.
         let desktop = tmp.join("applications/openaec-open-2d-studio.desktop");
-        let entry = std::fs::read_to_string(desktop).unwrap();
+        let entry = std::fs::read_to_string(&desktop).unwrap();
         assert!(entry.contains("0.36.0"));
+
+        // Verwijderen haalt de tool en de snelkoppeling weg, en alleen die.
+        assert!(uninstall_in(&tmp, "../apps").is_err());
+        assert!(uninstall_in(&tmp, "").is_err());
+        uninstall_in(&tmp, "open-2d-studio").unwrap();
+        assert!(scan_in(&apps_root(&tmp), &queries).is_empty());
+        assert!(!desktop.exists() && apps_root(&tmp).is_dir());
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

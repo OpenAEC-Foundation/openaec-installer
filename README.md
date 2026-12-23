@@ -7,21 +7,22 @@
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-D97706)](#downloaden)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/license-CC%20BY--SA%204.0-D97706)](LICENSE)
 
-De centrale hub voor de open source bouwsoftware van de [OpenAEC Foundation](https://open-aec.com/): één plek om alle tools te ontdekken, te installeren, bij te werken en te starten, en om de huisstijl van je bedrijf te maken. Niet te verwarren met de [OpenAEC Desktop App](https://github.com/OpenAEC-Foundation/openaec-cloud-desktop), de sync-client van de OpenAEC SuperCloud.
+De centrale hub voor de open source bouwsoftware van de [OpenAEC Foundation](https://open-aec.com/): één plek om alle tools te ontdekken, te installeren, bij te werken en te starten, om AI ermee te laten werken en om de huisstijl van je bedrijf te maken. Niet te verwarren met de [OpenAEC Desktop App](https://github.com/OpenAEC-Foundation/openaec-cloud-desktop), de sync-client van de OpenAEC SuperCloud.
 
 ## Functies
 
 - **Huisstijlmaker**: begin met de voorbeeldhuisstijl, pas alles in `brand.yaml` aan (naam, kleuren, lettertypen, logo's, kop- en voettekst, tekststijlen, briefpapier), bekijk een voorbeeld en sla het op als nieuwe huisstijl. Rapporten uit elke OpenAEC-tool op de computer gebruiken hem daarna. Zie [docs/huisstijl.md](docs/huisstijl.md)
-- **Catalogus** van alle OpenAEC-tools met omschrijving en categorie — desktop-apps én webtools
+- **Eén AI-verbinding**: zet AI aan in de tab AI en verbind Claude, Cursor of LM Studio met één klik. Het AI-programma krijgt één MCP-server, "OpenAEC", die alle geïnstalleerde apps bereikt. Je kiest zelf welke apps mogen. Zie [Eén AI-verbinding](#eén-ai-verbinding)
+- **Alle apps in blokken**: eerst wat er geïnstalleerd is, dan wat je kunt installeren met de meest volwassen app voorop, dan de webtools
 - **Installatiedetectie**: ziet welke tools al geïnstalleerd zijn en welke versie (Windows: via het register; Linux: via de beheerde AppImage-map)
 - **Updatedetectie**: vergelijkt de geïnstalleerde versie met de laatste GitHub-release; tools met een publieke sleutel worden via hun `latest.json` gecontroleerd en alleen geïnstalleerd als de handtekening klopt
 - **Eén klik installeren of bijwerken**: downloadt de officiële installer van GitHub Releases en start hem
-- **Starten** van geïnstalleerde tools
+- **Openen en verwijderen** van geïnstalleerde tools; bestanden en instellingen blijven staan
 - **Webtools in tabbladen**: webtools (en de webversies van desktop-tools) draaien in tabs binnen de app zelf; open tabs worden onthouden en behouden hun staat bij wisselen. Openen in de externe browser blijft mogelijk
 - **Werkt zichzelf bij**: de app controleert ook zijn eigen versie en meldt het wanneer er een nieuwe versie is — bijwerken kan met één klik vanuit de app
 - **Ontwerp 0.4 van [OpenAEC-Blueprint](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint)**, voorstel E: het donkere vlak en de tegels van open-aec.com, met filterpillen op status en discipline (Architecture, Engineering, Construction, Infra & GWW), een uitgelichte tool en Alles bijwerken. Tokens, fonts, websitestijl en B2-iconen komen uit het webpakket van Blueprint (`node scripts/sync-openaec.mjs <pad naar OpenAEC-Blueprint>`). Vijf thema's (Licht, Donker, Blueprint, High contrast donker en licht), drie tekstgroottes en een tweetalige interface (NL/EN)
 
-> Installeren, bijwerken en starten werkt op Windows (via de officiële installers) en Linux (via AppImages, zonder beheerdersrechten — inclusief menu-snelkoppeling). De catalogus en websnelkoppelingen werken op alle platformen; macOS-installatie volgt nog.
+> Installeren, bijwerken, starten en verwijderen werkt op Windows (via de officiële installers) en Linux (via AppImages, zonder beheerdersrechten — inclusief menu-snelkoppeling). De catalogus en websnelkoppelingen werken op alle platformen; macOS-installatie volgt nog.
 
 ## Downloaden
 
@@ -48,14 +49,20 @@ cd src-tauri && cargo test   # backend-tests
 
 ### Een tool toevoegen aan de catalogus
 
-De catalogus volgt [open-aec.com](https://open-aec.com/): alleen tools die in het ecosysteemoverzicht van de website staan, in dezelfde volgorde, met de naam, omschrijving en schermafbeelding van de website. Een tool die de website als "retired" markeert of niet meer toont, gaat uit de catalogus. Kaarten zonder iets om te installeren of te openen (alleen "binnenkort", een standaard of een uitbreiding op een andere tool) staan er niet in.
+De catalogus volgt [open-aec.com](https://open-aec.com/): alleen tools die in het ecosysteemoverzicht van de website staan, met de naam, omschrijving en schermafbeelding van de website. Een tool die de website als "retired" markeert of niet meer toont, gaat uit de catalogus. Kaarten zonder iets om te installeren of te openen (alleen "binnenkort", een standaard of een uitbreiding op een andere tool) staan er niet in.
 
-Voeg een entry toe aan [`src/data/catalog.ts`](src/data/catalog.ts), op de plek die de tool op de website heeft:
+Voeg een entry toe aan [`src/data/catalog.ts`](src/data/catalog.ts), met zijn app-pictogram in `public/logos/` en een korte `tagline` voor op het blok. Zet het id ook in `MATURITY`: die lijst bepaalt de volgorde (eerst de fase, dan leeftijd en gebruik).
 
 - `kind: "desktop"` — met `repo` (GitHub `owner/naam`), `registryName` (DisplayName in de Windows Uninstall-registersleutel, meestal gelijk aan de productnaam) en `exeName` als fallback. Levert de release de setups van meerdere apps (zoals Open Office Studio), zet dan `assetPrefix` op het begin van de bestandsnaam van de juiste setup
 - `kind: "web"` — met alleen een `webUrl`
 
 De laatste release en het juiste installer-asset voor het platform (Windows: `-setup.exe`/`.msi`, Linux: `.AppImage`) worden automatisch via de GitHub API opgehaald.
+
+### Eén AI-verbinding
+
+Een AI-programma start de installer zonder venster, met `--mcp` ([`src-tauri/src/ai`](src-tauri/src/ai)). Die MCP-server heeft drie tools: `openaec_apps` (welke apps mogen), `openaec_tools` (wat een app kan) en `openaec_call` (een opdracht uitvoeren). Hij geeft opdrachten door aan de MCP-server van de app zelf en start die als dat nodig is. De keuzes staan in `ai.json` in de map van de installer en gelden meteen.
+
+Hoe elke app te bereiken is, staat in `reach` in [`apps.rs`](src-tauri/src/ai/apps.rs). Een app die daar niet in staat, toont "Werkt nog niet met AI". Krijgt een app een MCP-server, voeg hem dan daar toe.
 
 ### Ondertekende updates
 

@@ -6,13 +6,16 @@
 import { CATALOG, type CatalogTool } from "../data/catalog";
 
 export const CATALOG_TAB = "catalog";
-/** De huisstijlmaker: een vaste tab naast de catalogus. */
+/** De huisstijlmaker: een vast onderdeel naast de apps. */
 export const HUISSTIJL_TAB = "huisstijl";
+/** Verbinden met AI: ook een vast onderdeel. */
+export const AI_TAB = "ai";
+const FIXED = [CATALOG_TAB, HUISSTIJL_TAB, AI_TAB];
 
 export interface TabState {
   /** Tool-ids van de geopende webtabs, in tabvolgorde. */
   open: string[];
-  /** CATALOG_TAB, HUISSTIJL_TAB of een tool-id uit `open`. */
+  /** Een vast onderdeel of een tool-id uit `open`. */
   active: string;
 }
 
@@ -50,7 +53,7 @@ export function closeTab(state: TabState, id: string): TabState {
 export function restoreTabs(saved: Partial<TabState> | null): TabState {
   const openable = new Set(tabbableTools().map((t) => t.id));
   const open = (saved?.open ?? []).filter((id) => openable.has(id));
-  const active = saved?.active && (open.includes(saved.active) || saved.active === HUISSTIJL_TAB) ? saved.active : CATALOG_TAB;
+  const active = saved?.active && (open.includes(saved.active) || FIXED.includes(saved.active)) ? saved.active : CATALOG_TAB;
   return { open, active };
 }
 

@@ -1,0 +1,227 @@
+//! Eén AI-verbinding voor alle tools (openaec-installer#54).
+//!
+//! De gebruiker zet AI hier één keer aan. Een AI-programma (Claude, Cursor, …)
+//! krijgt dan één MCP-server, "OpenAEC": deze installer zelf, gestart met
+//! `--mcp`. Die server (`gateway.rs`) zoekt bij elke vraag op welke tools er
+//! geïnstalleerd zijn en geeft de vraag door aan de MCP-server van die tool
+//! (`apps.rs`). `clients.rs` zet de verbinding in de instellingen van het
+//! AI-programma en haalt haar weer weg.
+//!
+//! De keuzes staan in `ai.json` in de map van de installer. De server leest dat
+//! bestand bij elke vraag opnieuw, dus uitzetten werkt meteen, en een tool die
+//! net geïnstalleerd is hoort er meteen bij. Is het bestand stuk, dan mag een AI
+//! nergens bij: er kan in gestaan hebben dat het niet mocht.
+
+mod apps;
+mod clients;
+mod gateway;
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, Once};
+use std::time::{Duration, Instant};
+
+pub use gateway::serve;
+
+/// Zo start een AI-programma de server.
+pub const ARGUMENT: &str = "--mcp";
+
+/// Een geïnstalleerde tool, zoals de laatste scan hem vond.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct App {
+    pub id: String,
+    pub name: String,
+    pub exe: PathBuf,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    pub enabled: bool,
+    /// Tools waar een AI niet bij mag.
+    #[serde(default)]
+    pub blocked: Vec<String>,
+    #[serde(default)]
+    pub apps: Vec<App>,
+    /// Tools die net bijgewerkt of verwijderd worden. De server sluit wat hij
+    /// ervan gestart heeft; anders wacht de installer op een app die de gebruiker
+    /// nergens ziet openstaan.
+    #[serde(default)]
+    pub paused: Vec<String>,
+}
+
+impl Settings {
+    fn path() -> Option<PathBuf> {
+        crate::launch::state_dir().map(|d| d.join("ai.json"))
+    }
+
+    pub fn load() -> Self {
+        Self::path().map(|p| Self::load_from(&p)).unwrap_or_default()
+    }
+
+    /// Ontbreekt het bestand of is het stuk, dan staat AI uit.
+    fn load_from(path: &Path) -> Self {
+        std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+
+    fn save(&self) -> Result<(), String> {
+        let path = Self::path().ok_or("geen map voor de instellingen")?;
+        let json = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
+        clients::write_atomic(&path, &json)
+    }
+
+    /// Wijzig de keuzes. Eén tegelijk: elke knop leest en schrijft hetzelfde bestand.
+    fn change(change: impl FnOnce(&mut Self)) -> Result<Self, String> {
+        static ONE: Mutex<()> = Mutex::new(());
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let before = Self::load();
+        let mut settings = before.clone();
+        change(&mut settings);
+        if settings != before {
+            settings.save()?;
+        }
+        Ok(settings)
+    }
+
+    /// De tools waar een AI nu bij mag.
+    pub fn allowed(&self) -> impl Iterator<Item = &App> {
+        self.apps.iter().filter(|a| self.enabled && !self.blocked.contains(&a.id))
+    }
+}
+
+/// Wat het scherm "Verbinden met AI" toont.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    enabled: bool,
+    apps: Vec<AppStatus>,
+    clients: Vec<clients::ClientStatus>,
+    /// Om zelf in een ander AI-programma te plakken.
+    config: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppStatus {
+    id: String,
+    allowed: bool,
+    /// Kan een AI deze tool op dit systeem bereiken?
+    supported: bool,
+}
+
+fn status(settings: &Settings) -> Result<Status, String> {
+    let server = clients::server_command()?;
+    Ok(Status {
+        enabled: settings.enabled,
+        apps: settings
+            .apps
+            .iter()
+            .map(|a| AppStatus { id: a.id.clone(), allowed: !settings.blocked.contains(&a.id), supported: apps::reach(&a.id).is_some() })
+            .collect(),
+        clients: clients::all(),
+        config: clients::config_text(&server),
+    })
+}
+
+/// De tools die de scan vond. Schrijft ze op voor de server en houdt de
+/// verbinding in de AI-programma's bij: na een update kan de installer ergens
+/// anders staan (de naam van een AppImage bevat de versie).
+#[tauri::command]
+pub fn ai_status(apps: Vec<App>) -> Result<Status, String> {
+    // Een pauze van een vorige keer telt niet meer: toen is de installer gestopt
+    // terwijl hij een tool bijwerkte.
+    static START: Once = Once::new();
+    let mut fresh = false;
+    START.call_once(|| fresh = true);
+    let settings = Settings::change(|s| {
+        s.apps = apps;
+        if fresh {
+            s.paused.clear();
+        }
+    })?;
+    if settings.enabled {
+        clients::refresh(&clients::server_command()?);
+    }
+    status(&settings)
+}
+
+/// Zet AI aan of uit. Uit haalt ook de verbinding uit elk AI-programma.
+#[tauri::command]
+pub fn ai_enable(on: bool) -> Result<Status, String> {
+    let settings = Settings::change(|s| s.enabled = on)?;
+    if !on {
+        clients::disconnect_all()?;
+    }
+    status(&settings)
+}
+
+#[tauri::command]
+pub fn ai_allow_app(id: String, allowed: bool) -> Result<Status, String> {
+    let settings = Settings::change(|s| {
+        s.blocked.retain(|b| *b != id);
+        if !allowed {
+            s.blocked.push(id);
+        }
+    })?;
+    status(&settings)
+}
+
+#[tauri::command]
+pub fn ai_connect(client: String, on: bool) -> Result<Status, String> {
+    let settings = Settings::load();
+    if on && !settings.enabled {
+        return Err("Zet AI eerst aan.".into());
+    }
+    clients::connect(&client, on, &clients::server_command()?)?;
+    status(&settings)
+}
+
+/// Zolang dit bestaat, gebruikt een AI de tool niet.
+pub struct Pause(Option<String>);
+
+impl Drop for Pause {
+    fn drop(&mut self) {
+        if let Some(id) = &self.0 {
+            let _ = Settings::change(|s| s.paused.retain(|p| p != id));
+        }
+    }
+}
+
+/// Laat een AI de tool loslaten, zodat hij bij te werken of te verwijderen is.
+/// Wacht kort tot het deel dat voor de AI draaide, gesloten is. Staat de app ook
+/// gewoon open, dan blijft hij dat.
+pub fn pause(id: &str, exes: &[String]) -> Pause {
+    if !Settings::load().enabled || Settings::change(|s| s.paused.push(id.into())).is_err() {
+        return Pause(None);
+    }
+    let until = Instant::now() + 2 * gateway::WATCH + Duration::from_secs(1);
+    while Instant::now() < until && exes.iter().any(|e| crate::installer::is_running(e)) {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    Pause(Some(id.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app(id: &str) -> App {
+        App { id: id.into(), name: id.into(), exe: "/x".into() }
+    }
+
+    #[test]
+    fn off_or_blocked_means_no_access() {
+        let mut settings = Settings { enabled: true, blocked: vec!["b".into()], apps: vec![app("a"), app("b")], ..Settings::default() };
+        assert_eq!(settings.allowed().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["a"]);
+        settings.enabled = false;
+        assert_eq!(settings.allowed().count(), 0);
+    }
+
+    #[test]
+    fn a_broken_file_gives_no_access() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ai.json");
+        assert!(!Settings::load_from(&path).enabled);
+        std::fs::write(&path, br#"{"enabled": true, "blocked": ["#).unwrap();
+        assert_eq!(Settings::load_from(&path), Settings::default());
+    }
+}

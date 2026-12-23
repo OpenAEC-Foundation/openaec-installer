@@ -3,7 +3,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { DESKTOP_TOOLS, SELF_ID, SELF_REPO } from "../data/catalog";
+import { DESKTOP_TOOLS, SELF_ID, SELF_REPO, type CatalogTool } from "../data/catalog";
 
 export interface InstalledTool {
   id: string;
@@ -103,14 +103,20 @@ export interface DownloadProgress {
   done: boolean;
 }
 
+const toolQuery = (t: CatalogTool) => ({
+  id: t.id,
+  displayName: t.registryName ?? t.name,
+  exeName: t.exeName ?? null,
+  legacyNames: t.legacyNames ?? [],
+});
+
 export async function getInstalledTools(): Promise<InstalledTool[]> {
-  const queries = DESKTOP_TOOLS.map((t) => ({
-    id: t.id,
-    displayName: t.registryName ?? t.name,
-    exeName: t.exeName ?? null,
-    legacyNames: t.legacyNames ?? [],
-  }));
-  return invoke<InstalledTool[]>("get_installed_tools", { queries });
+  return invoke<InstalledTool[]>("get_installed_tools", { queries: DESKTOP_TOOLS.map(toolQuery) });
+}
+
+/** Verwijder alle installaties van een tool; de backend zoekt zelf op hoe. */
+export async function uninstallTool(tool: CatalogTool): Promise<void> {
+  await invoke("uninstall_tool", { query: toolQuery(tool) });
 }
 
 export async function getLatestReleases(): Promise<ReleaseInfo[]> {
@@ -234,4 +240,30 @@ export async function writeUpdateStatus(releases: ReleaseInfo[]): Promise<void> 
 /** Sluit de installer (na `--check`). */
 export async function quitInstaller(): Promise<void> {
   await invoke("quit");
+}
+
+/** Verbinden met AI: één verbinding voor alle apps (src-tauri/src/ai). */
+export interface AiStatus {
+  enabled: boolean;
+  apps: { id: string; allowed: boolean; supported: boolean }[];
+  clients: { id: string; name: string; connected: boolean }[];
+  /** De instelling om zelf in een ander AI-programma te plakken. */
+  config: string;
+}
+
+/** Geef door welke apps er staan, en lees hoe AI is ingesteld. */
+export function getAiStatus(apps: { id: string; name: string; exe: string }[]): Promise<AiStatus> {
+  return invoke("ai_status", { apps });
+}
+
+export function setAiEnabled(on: boolean): Promise<AiStatus> {
+  return invoke("ai_enable", { on });
+}
+
+export function setAiApp(id: string, allowed: boolean): Promise<AiStatus> {
+  return invoke("ai_allow_app", { id, allowed });
+}
+
+export function setAiClient(client: string, on: boolean): Promise<AiStatus> {
+  return invoke("ai_connect", { client, on });
 }

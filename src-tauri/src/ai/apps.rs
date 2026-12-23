@@ -1,0 +1,385 @@
+//! Hoe een AI bij elke tool komt, en de verbinding ermee.
+//!
+//! Een tool heeft een eigen MCP-server in een van twee vormen: hij praat over
+//! stdin en stdout als je hem met een argument start, of de open app luistert op
+//! deze computer (127.0.0.1). Gelezen in de code van de releases van december
+//! 2026. Een tool die hier niet staat, kan een AI nog niet bereiken: Open Calc
+//! Studio heeft er Node voor nodig, Open Pile Plan Studio schrijft zijn sleutel
+//! nergens op, en de andere hebben geen MCP-server in de app.
+
+use super::App;
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
+
+/// Zo lang mag een tool doen over starten.
+const START: Duration = Duration::from_secs(45);
+/// Zo lang mag één opdracht duren: een groot model openen of een pdf maken kost tijd.
+const CALL: Duration = Duration::from_secs(600);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Reach {
+    /// De app zelf, met dit argument.
+    Stdio(&'static str),
+    /// Een eigen programma naast de app.
+    Beside(&'static str),
+    /// De open app luistert op een poort.
+    Http(Endpoint),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Endpoint {
+    Planner,
+    CalcSheet,
+    Pdf,
+}
+
+pub fn reach(id: &str) -> Option<Reach> {
+    Some(match id {
+        "open-cad-studio" | "open-pointcloud-studio" | "open-geotechniek-studio" => Reach::Stdio("--mcp"),
+        "open-office-studio" => Reach::Stdio("--mcp-stdio"),
+        // In de AppImage zit dit programma erin, waar niets van buiten bij kan.
+        "open-bim-suite" if cfg!(windows) => Reach::Beside("open-3d-viewer-mcp.exe"),
+        "open-planner-studio" => Reach::Http(Endpoint::Planner),
+        "open-calculations-studio" => Reach::Http(Endpoint::CalcSheet),
+        "open-pdf-studio" => Reach::Http(Endpoint::Pdf),
+        _ => return None,
+    })
+}
+
+/// Waar een open app luistert.
+#[derive(Debug, PartialEq)]
+struct Address {
+    port: u16,
+    token: Option<String>,
+}
+
+impl Endpoint {
+    fn find(self) -> Option<Address> {
+        self.find_in(&data_dir()?)
+    }
+
+    fn find_in(self, data: &Path) -> Option<Address> {
+        let read = |path: PathBuf| std::fs::read(path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+        let port = |v: &Value| v.as_u64().and_then(|p| u16::try_from(p).ok()).filter(|p| *p != 0);
+        match self {
+            // Bestaat alleen als de app openstaat met de AI-modus aan.
+            Self::Planner => {
+                let file = read(data.join("org.openaec.planner/mcp/runtime.json"))?;
+                Some(Address { port: port(&file["port"])?, token: Some(file["token"].as_str()?.into()) })
+            }
+            Self::CalcSheet => {
+                let file = read(data.join("studio.openstructuralcalculation.app/preferences.json"))?;
+                if file["mcpAan"] == false {
+                    return None;
+                }
+                Some(Address { port: port(&file["mcpPoort"]).unwrap_or(3879), token: Some(file["mcpToken"].as_str()?.into()) })
+            }
+            Self::Pdf => Some(Address { port: 9223, token: None }),
+        }
+    }
+
+    /// Wat de gebruiker kan doen als de app openstaat maar niet antwoordt.
+    fn hint(self) -> &'static str {
+        match self {
+            Self::Planner => "Ask the user to turn on AI mode in the settings of Open Planner Studio.",
+            Self::CalcSheet => "Ask the user to turn on the server under Settings > API and AI assistant in Open CalcSheet Studio.",
+            Self::Pdf => "Ask the user to turn on the AI connection in the settings of Open PDF Studio.",
+        }
+    }
+}
+
+/// De map waar Tauri-apps hun gegevens bewaren.
+fn data_dir() -> Option<PathBuf> {
+    let var = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
+    if cfg!(windows) {
+        var("APPDATA")
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|h| h.join("Library/Application Support"))
+    } else {
+        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))
+    }
+}
+
+/// Een open verbinding met de MCP-server van een tool.
+pub struct Connection {
+    line: Line,
+    next: u64,
+    /// Er ging iets mis met de verbinding zelf; de volgende vraag maakt een nieuwe.
+    lost: bool,
+}
+
+enum Line {
+    Stdio { child: Child, input: ChildStdin, output: Receiver<Value> },
+    Http { client: reqwest::blocking::Client, url: String, token: Option<String>, session: Option<String> },
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        if let Line::Stdio { child, .. } = &mut self.line {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+impl Connection {
+    pub fn open(app: &App) -> Result<Self, String> {
+        let name = &app.name;
+        let line = match reach(&app.id).ok_or_else(|| format!("{name} has no AI connection yet."))? {
+            Reach::Stdio(argument) => stdio(Command::new(&app.exe).arg(argument), name)?,
+            Reach::Beside(program) => stdio(&mut Command::new(app.exe.with_file_name(program)), name)?,
+            Reach::Http(endpoint) => http(app, endpoint)?,
+        };
+        let mut connection = Self { line, next: 0, lost: false };
+        let hello = json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "openaec-installer", "version": env!("CARGO_PKG_VERSION") } });
+        connection.request("initialize", hello, START).map_err(|e| format!("{name} did not answer: {e} It may be too old; ask the user to update it in the OpenAEC Installer."))?;
+        connection.notify("notifications/initialized")?;
+        Ok(connection)
+    }
+
+    /// Is de app er nog? Een open app op een poort kan intussen gesloten zijn, of
+    /// opnieuw gestart met een andere sleutel.
+    pub fn alive(&mut self) -> bool {
+        match &mut self.line {
+            Line::Stdio { child, .. } => matches!(child.try_wait(), Ok(None)) && !self.lost,
+            Line::Http { .. } => !self.lost,
+        }
+    }
+
+    /// Alle tools van de app, ook als hij ze in delen geeft.
+    pub fn tools(&mut self) -> Result<Vec<Value>, String> {
+        let mut tools = Vec::new();
+        let mut params = json!({});
+        loop {
+            let mut page = self.request("tools/list", params, START)?;
+            if let Value::Array(list) = page["tools"].take() {
+                tools.extend(list);
+            }
+            match page["nextCursor"].as_str() {
+                Some(cursor) if tools.len() < 5000 => params = json!({ "cursor": cursor }),
+                _ => return Ok(tools),
+            }
+        }
+    }
+
+    pub fn call(&mut self, tool: &str, arguments: &Value) -> Result<Value, String> {
+        self.request("tools/call", json!({ "name": tool, "arguments": arguments }), CALL)
+    }
+
+    fn request(&mut self, method: &str, params: Value, limit: Duration) -> Result<Value, String> {
+        self.next += 1;
+        let message = json!({ "jsonrpc": "2.0", "id": self.next, "method": method, "params": params });
+        // Tot er een antwoord is, telt de verbinding als verbroken.
+        self.lost = true;
+        let mut answer = match &mut self.line {
+            Line::Stdio { input, output, .. } => {
+                writeln!(input, "{message}").and_then(|_| input.flush()).map_err(|_| "The app closed the connection.")?;
+                let until = Instant::now() + limit;
+                loop {
+                    match output.recv_timeout(until.saturating_duration_since(Instant::now())) {
+                        Ok(answer) if answer["id"] == self.next => break answer,
+                        // Een melding, of een antwoord op iets van eerder.
+                        Ok(_) => {}
+                        Err(RecvTimeoutError::Timeout) => return Err(format!("No answer within {} seconds.", limit.as_secs())),
+                        Err(RecvTimeoutError::Disconnected) => return Err("The app closed the connection.".into()),
+                    }
+                }
+            }
+            Line::Http { .. } => self.post(&message, limit)?.ok_or("The app gave an empty answer.")?,
+        };
+        self.lost = false;
+        if let Some(error) = answer.get("error") {
+            return Err(error["message"].as_str().map(String::from).unwrap_or_else(|| error.to_string()));
+        }
+        Ok(answer["result"].take())
+    }
+
+    fn notify(&mut self, method: &str) -> Result<(), String> {
+        let message = json!({ "jsonrpc": "2.0", "method": method });
+        match &mut self.line {
+            Line::Stdio { input, .. } => writeln!(input, "{message}").and_then(|_| input.flush()).map_err(|_| "The app closed the connection.".into()),
+            Line::Http { .. } => self.post(&message, START).map(|_| ()),
+        }
+    }
+
+    fn post(&mut self, message: &Value, limit: Duration) -> Result<Option<Value>, String> {
+        let Line::Http { client, url, token, session } = &mut self.line else {
+            return Err("No HTTP connection.".into());
+        };
+        let mut request = client.post(url.as_str()).timeout(limit).header("Accept", "application/json, text/event-stream").json(message);
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+        if let Some(session) = session {
+            request = request.header("Mcp-Session-Id", session.as_str());
+        }
+        let response = request.send().map_err(|e| if e.is_timeout() { format!("No answer within {} seconds.", limit.as_secs()) } else { "The app closed the connection.".into() })?;
+        if let Some(id) = response.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
+            *session = Some(id.into());
+        }
+        let status = response.status();
+        let text = response.text().map_err(|_| "The app closed the connection.")?;
+        // Een kale fout van de poort (401, 403, 404) is geen antwoord van MCP.
+        match answer_in(&text, &message["id"]) {
+            Some(answer) => Ok(Some(answer)),
+            None if status.is_success() => Ok(None),
+            None => Err(format!("The app refused the connection ({status}).")),
+        }
+    }
+}
+
+/// Het antwoord in de tekst van een HTTP-reactie: kale JSON of een reeks events.
+fn answer_in(text: &str, id: &Value) -> Option<Value> {
+    if let Ok(value @ Value::Object(_)) = serde_json::from_str(text) {
+        return Some(value);
+    }
+    text.lines()
+        .filter_map(|line| line.strip_prefix("data:"))
+        .filter_map(|data| serde_json::from_str::<Value>(data.trim()).ok())
+        .find(|value| value["id"] == *id)
+}
+
+fn stdio(command: &mut Command, name: &str) -> Result<Line, String> {
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = command.spawn().map_err(|e| format!("{name} did not start: {e}."))?;
+    let (input, output) = (child.stdin.take(), child.stdout.take());
+    let (Some(input), Some(output)) = (input, output) else {
+        return Err(format!("{name} did not start."));
+    };
+    let (send, receive) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(output).lines() {
+            let Ok(line) = line else { break };
+            // Een app kan ook gewone tekst op stdout zetten; die telt niet mee.
+            if let Ok(value) = serde_json::from_str(&line) {
+                if send.send(value).is_err() {
+                    break;
+                }
+            }
+        }
+    });
+    Ok(Line::Stdio { child, input, output: receive })
+}
+
+/// Zoek de open app. Staat hij dicht, dan start hij eerst.
+fn http(app: &App, endpoint: Endpoint) -> Result<Line, String> {
+    let open = || {
+        let address = endpoint.find()?;
+        let socket = std::net::SocketAddr::from(([127, 0, 0, 1], address.port));
+        std::net::TcpStream::connect_timeout(&socket, Duration::from_secs(1)).ok()?;
+        Some(address)
+    };
+    let mut found = open();
+    if found.is_none() {
+        let exe = app.exe.to_string_lossy();
+        if crate::installer::is_running(&exe) {
+            return Err(format!("{} is open, but it does not let an AI in. {}", app.name, endpoint.hint()));
+        }
+        crate::installer::launch(&exe).map_err(|e| format!("{} did not start: {e}", app.name))?;
+        let until = Instant::now() + START;
+        while found.is_none() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(500));
+            found = open();
+        }
+    }
+    let address = found.ok_or_else(|| format!("{} was started, but it does not let an AI in. {}", app.name, endpoint.hint()))?;
+    // Zonder proxy: dit verkeer blijft op deze computer.
+    let client = reqwest::blocking::Client::builder().no_proxy().build().map_err(|e| e.to_string())?;
+    Ok(Line::Http { client, url: format!("http://127.0.0.1:{}/mcp", address.port), token: address.token, session: None })
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_port_and_the_key_of_an_open_app() {
+        let dir = tempfile::tempdir().unwrap();
+        let put = |path: &str, text: &str| {
+            let path = dir.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        assert_eq!(Endpoint::Planner.find_in(dir.path()), None);
+        put("org.openaec.planner/mcp/runtime.json", r#"{"formatVersion":1,"pid":1,"port":3877,"token":"abc","appVersion":"1","startedAt":""}"#);
+        assert_eq!(Endpoint::Planner.find_in(dir.path()), Some(Address { port: 3877, token: Some("abc".into()) }));
+
+        let preferences = "studio.openstructuralcalculation.app/preferences.json";
+        put(preferences, r#"{"mcpToken":"t"}"#);
+        assert_eq!(Endpoint::CalcSheet.find_in(dir.path()), Some(Address { port: 3879, token: Some("t".into()) }));
+        put(preferences, r#"{"mcpToken":"t","mcpPoort":4000}"#);
+        assert_eq!(Endpoint::CalcSheet.find_in(dir.path()).unwrap().port, 4000);
+        put(preferences, r#"{"mcpToken":"t","mcpAan":false}"#);
+        assert_eq!(Endpoint::CalcSheet.find_in(dir.path()), None);
+    }
+
+    #[test]
+    fn reads_json_and_events() {
+        assert_eq!(answer_in(r#"{"id":1,"result":{}}"#, &json!(1)), Some(json!({"id":1,"result":{}})));
+        let events = "event: message\ndata: {\"method\":\"x\"}\n\ndata: {\"id\":2,\"result\":5}\n\n";
+        assert_eq!(answer_in(events, &json!(2)).unwrap()["result"], 5);
+        assert_eq!(answer_in("", &json!(1)), None);
+        assert_eq!(answer_in("Unauthorized", &json!(1)), None);
+    }
+
+    /// Een nagebootste open app: controleert de sleutel en de sessie.
+    #[test]
+    fn talks_to_an_open_app_over_http() {
+        use std::io::Read;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let (mut head, mut length) = (String::new(), 0);
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+                        break;
+                    }
+                    let line = line.to_ascii_lowercase();
+                    if let Some(n) = line.strip_prefix("content-length:") {
+                        length = n.trim().parse().unwrap();
+                    }
+                    head += &line;
+                }
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
+                let message: Value = serde_json::from_slice(&body).unwrap_or_default();
+                let first = message["method"] == "initialize";
+                let (status, answer) = if !head.contains("authorization: bearer key") {
+                    ("401 Unauthorized", String::new())
+                } else if !first && !head.contains("mcp-session-id: s1") {
+                    ("400 Bad Request", String::new())
+                } else if message.get("id").is_none() {
+                    ("202 Accepted", String::new())
+                } else {
+                    ("200 OK", json!({ "jsonrpc": "2.0", "id": message["id"], "result": { "tools": [{ "name": "a" }] } }).to_string())
+                };
+                let session = if first { "Mcp-Session-Id: s1\r\n" } else { "" };
+                write!(stream, "HTTP/1.1 {status}\r\n{session}Connection: close\r\nContent-Length: {}\r\n\r\n{answer}", answer.len()).unwrap();
+            }
+        });
+        let connect = |token: &str| Connection {
+            line: Line::Http { client: reqwest::blocking::Client::builder().no_proxy().build().unwrap(), url: format!("http://127.0.0.1:{port}/mcp"), token: Some(token.into()), session: None },
+            next: 0,
+            lost: false,
+        };
+        let mut good = connect("key");
+        good.request("initialize", json!({}), START).unwrap();
+        good.notify("notifications/initialized").unwrap();
+        assert_eq!(good.tools().unwrap(), [json!({ "name": "a" })]);
+        assert!(connect("wrong").request("initialize", json!({}), START).unwrap_err().contains("401"));
+    }
+}

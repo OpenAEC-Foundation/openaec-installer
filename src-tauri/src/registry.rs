@@ -46,6 +46,11 @@ pub struct InstalledTool {
     /// UninstallString van die installatie onder de oude naam: na een geslaagde
     /// update ruimt de installer haar daarmee op.
     pub legacy_uninstall: Option<String>,
+    /// UninstallString uit het register, om de tool te verwijderen. Blijft in de
+    /// backend: het scherm geeft nooit een opdracht door.
+    #[serde(skip)]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    pub uninstall: Option<String>,
 }
 
 /// Een tweede (of verdere) installatie van een tool; de eerste staat in `InstalledTool`.
@@ -62,6 +67,11 @@ pub struct InstalledCopy {
     /// UninstallString van die installatie onder de oude naam: na een geslaagde
     /// update ruimt de installer haar daarmee op.
     pub legacy_uninstall: Option<String>,
+    /// UninstallString uit het register, om de tool te verwijderen. Blijft in de
+    /// backend: het scherm geeft nooit een opdracht door.
+    #[serde(skip)]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    pub uninstall: Option<String>,
 }
 
 #[cfg(windows)]
@@ -123,7 +133,7 @@ pub fn scan(queries: &[ToolQuery]) -> Vec<InstalledTool> {
             // De eerste treffer per tool (HKCU vóór HKLM) is de hoofdkopie; een
             // volgende installatie van dezelfde tool komt in `copies`.
             if let Some(first) = found.iter_mut().find(|f| f.id == query.id) {
-                first.copies.push(InstalledCopy { version, exe_path, scope, kind, legacy_name, legacy_uninstall });
+                first.copies.push(InstalledCopy { version, exe_path, scope, kind, legacy_name, legacy_uninstall, uninstall });
                 continue;
             }
             found.push(InstalledTool {
@@ -136,6 +146,7 @@ pub fn scan(queries: &[ToolQuery]) -> Vec<InstalledTool> {
                 copies: Vec::new(),
                 legacy_name,
                 legacy_uninstall,
+                uninstall,
             });
         }
     }

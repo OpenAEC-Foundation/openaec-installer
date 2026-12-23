@@ -52,145 +52,121 @@ body,
 #root {
   display: flex;
   flex-direction: column;
-  /* Ruimte voor de fixed titlebar (32px, zie TitleBar.css) */
-  padding-top: 32px;
 }
 
-/* Catalogusweergave — blijft gemount (scrollpositie behouden) terwijl een
-   webtool-tab actief is. */
-.catalog-view {
-  flex: 1;
+/* Knoppen die aan elkaar vastzitten, met een amber streep onder de gekozen. */
+.bar-group {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
+  flex: none;
 }
 
-.catalog-view[hidden] {
-  display: none;
+.bar-group button,
+.bar-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 20px;
+  border: 1px solid var(--oa-border);
+  background: var(--oa-raised);
+  color: var(--oa-text-secondary);
+  font: var(--oa-weight-medium) 13px / 1 var(--oa-font-body);
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-/* ── Catalogus van ontwerp E: het donkere vlak (Hero) en daaronder de secties,
-   die het thema volgen. Alles scrolt samen. ── */
-.catalog-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  background: var(--oa-frame);
+.bar-group button + button {
+  margin-left: -1px;
 }
 
-.app-main {
-  display: flex;
-  flex-direction: column;
-  gap: 30px;
-  /* 1200 px inhoud, zoals de galerij, plus de marges. */
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 28px 40px 40px;
+.bar-group button:first-child {
+  border-radius: var(--oa-radius-medium) 0 0 var(--oa-radius-medium);
 }
 
-.filter-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.bar-group button:last-child {
+  border-radius: 0 var(--oa-radius-medium) var(--oa-radius-medium) 0;
 }
 
-.catalog-section {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.section-head-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-}
-
-.section-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.section-head h2 {
-  margin: 0;
-  font: 700 26px / 1.2 var(--oa-font-heading);
-  letter-spacing: var(--oa-letter-spacing-heading);
+.bar-button {
+  width: 38px;
+  padding: 0;
+  flex: none;
+  border-radius: var(--oa-radius-medium);
   color: var(--oa-text);
 }
 
-.section-head p {
-  margin: 0;
-  font: 15px / 1.5 var(--oa-font-body);
-  color: var(--oa-text-secondary);
+.bar-group .bar-icon {
+  width: 38px;
+  padding: 0;
 }
 
-.search-box {
-  position: relative;
+.bar-group button:hover:not(:disabled),
+.bar-button:hover {
+  background: var(--oa-hover);
+  color: var(--oa-text);
+}
+
+.bar-group button:disabled {
+  color: var(--oa-text-disabled);
+  cursor: default;
+}
+
+.bar-group button:is([aria-pressed="true"], [aria-current="page"]) {
+  background: var(--oa-selected);
+  color: var(--oa-text);
+  font-weight: var(--oa-weight-semibold);
+  box-shadow: inset 0 -2px var(--oa-accent);
+}
+
+.bar-group button:focus-visible,
+.bar-button:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--oa-focus);
+  outline-offset: -2px;
+}
+
+/* Geopende webtools, onder de bovenbalk. */
+.app-open {
   flex: none;
-  width: 260px;
-  color: var(--oa-text-secondary);
+  padding: 0 16px;
 }
 
-.search-box .oa-icon {
-  position: absolute;
-  left: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
+.app-open .oa-document-tab {
+  padding: 0;
+  border-left: 1px solid transparent;
 }
 
-.search-box .oa-field {
-  width: 100%;
-  padding-left: 30px;
-}
-
-.search-box .oa-field:focus {
-  padding-left: 29px;
-}
-
-.tool-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 22px;
-}
-
-.catalog-empty {
-  margin: 0;
-  font-size: 14px;
-  color: var(--oa-text-secondary);
-}
-
-.catalog-divider {
-  display: flex;
+.app-open .oa-document-tab > button:first-child {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 11px / 1 var(--oa-font-mono);
-  letter-spacing: var(--oa-letter-spacing-mono-label);
-  text-transform: uppercase;
-  color: var(--oa-text-secondary);
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
 }
 
-.catalog-divider > span {
-  flex: 1;
-  height: 1px;
-  margin: 0 6px;
-  background: var(--oa-border-strong);
+.app-open .oa-icon-button {
+  margin-right: 6px;
 }
 
 /* Scrollbars passend bij thema */
-.catalog-scroll::-webkit-scrollbar {
+.home-scroll::-webkit-scrollbar {
   width: 10px;
 }
 
-.catalog-scroll::-webkit-scrollbar-thumb {
+.home-scroll::-webkit-scrollbar-thumb {
   background: var(--oa-border-strong);
   border: 2px solid var(--oa-frame);
   border-radius: 5px;
 }
 
-.catalog-scroll::-webkit-scrollbar-thumb:hover {
+.home-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--oa-text-secondary);
 }

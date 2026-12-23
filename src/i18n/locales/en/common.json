@@ -1,8 +1,6 @@
 {
   "appName": "OpenAEC Installer",
-  "subtitle": "Open-source software for construction — install, update and launch",
-  "search": "Search a tool",
-  "refresh": "Refresh",
+  "search": "Search apps",
   "refreshing": "Refreshing...",
   "ok": "OK",
   "cancel": "Cancel",
@@ -12,37 +10,29 @@
   "minimize": "Minimize",
   "maximize": "Maximize",
   "restore": "Restore",
-  "sections": {
-    "desktop": "Desktop apps",
-    "web": "Web tools",
-    "installedGroup": "Installed",
-    "toInstall": "Not yet installed"
-  },
-  "status": {
-    "notInstalled": "Not installed",
-    "installed": "Installed",
-    "updateAvailable": "Update available",
-    "web": "Web app"
-  },
   "actions": {
     "install": "Install",
     "update": "Update",
-    "launch": "Launch",
+    "launch": "Open",
     "open": "Open",
-    "openWeb": "Open in browser",
     "github": "Source on GitHub",
     "website": "Website",
     "downloading": "Downloading...",
     "starting": "Starting installer...",
     "cancel": "Cancel",
     "updating": "Updating...",
-    "launchCurrent": "Launch current version"
+    "uninstall": "Uninstall",
+    "uninstalling": "Uninstalling...",
+    "more": "More about {{name}}",
+    "details": "Details",
+    "whatsNew": "What's new",
+    "reveal": "Show in folder",
+    "feedback": "Report a problem",
+    "updateTo": "Update to {{version}}"
   },
   "versions": {
-    "installed": "installed",
-    "latest": "latest",
-    "available": "v{{version}} available",
-    "webtool": "web tool"
+    "current": "Version",
+    "toInstall": "{{version}} · {{size}}"
   },
   "categories": {
     "calculatie": "Estimating",
@@ -57,16 +47,8 @@
     "veld": "Field",
     "gis": "Geo/GIS"
   },
-  "statusbar": {
-    "installed": "installed",
-    "updates": "update(s) available",
-    "lastRefresh": "Refreshed",
-    "never": "not refreshed yet"
-  },
-  "community": "Community",
   "tabs": {
     "huisstijl": "House style",
-    "catalog": "Catalog",
     "close": "Close tab",
     "reload": "Reload",
     "openHere": "Open web version in a tab",
@@ -95,7 +77,6 @@
   },
   "installerStarted": "The installer has started — follow its steps. The status will update automatically afterwards.",
   "installedDone": "Installed — you can launch the tool now.",
-  "noResults": "No tools found for “{{query}}”.",
   "update": {
     "waiting": "Close {{name}} to update. OpenAEC Installer does not close the app itself, so no work gets lost.",
     "done": "Updated to v{{version}}.",
@@ -110,53 +91,66 @@
     "renamed": "Updating changes the name: {{from}} is now called {{to}}.",
     "renamedDone": "The old installation ({{from}}) has been removed; you now have {{to}}."
   },
-  "hero": {
-    "label": "OpenAEC Installer",
-    "title": "All construction software,",
-    "titleAccent": "one place.",
-    "lead": "Discover, install, update and launch the open source tools of the OpenAEC Foundation.",
-    "updateAll": "Update all ({{count}})",
-    "allCurrent": "Everything is up to date",
-    "check": "Check for updates",
-    "checking": "Checking…",
-    "tools": "Tools",
-    "installed": "Installed",
-    "updates": "Updates",
-    "web": "Web tools",
-    "newVersion": "New version",
-    "featured": "Featured",
-    "show": "Show {{name}}"
-  },
-  "filters": {
-    "label": "Filter",
-    "all": "All",
-    "installed": "Installed",
-    "updates": "Updates",
-    "A": "Architecture",
-    "E": "Engineering",
-    "C": "Construction",
-    "I": "Infra & Civil"
-  },
-  "catalog": {
-    "desktopLabel": "Desktop apps · {{count}}",
-    "desktopTitle": "Install and launch on your computer",
-    "desktopText": "Windows installers and AppImages from GitHub Releases. The app knows which version you have.",
-    "webLabel": "Web tools · {{count}}",
-    "webTitle": "Right in your browser",
-    "webText": "No installation needed. They open in the app or in your own browser.",
-    "noDesktop": "No desktop apps for this filter.",
-    "noWeb": "No web tools for this filter.",
-    "divider": "Web tools"
-  },
   "stage": {
     "alpha": "Alpha",
     "beta": "Beta",
     "development": "In development"
   },
-  "chips": {
-    "busy": "Busy",
-    "update": "Update",
-    "web": "Web",
-    "installed": "Installed"
+  "nav": {
+    "label": "Sections",
+    "apps": "Apps",
+    "open": "Open web tools",
+    "updates": "{{count}} updates"
+  },
+  "home": {
+    "installed": "Installed",
+    "available": "Not installed",
+    "web": "Web tools",
+    "updateAll": "Update all",
+    "check": "Check for updates",
+    "checked": "Checked at {{time}}",
+    "notChecked": "Not checked yet",
+    "nothing": "Nothing found.",
+    "reset": "Show everything",
+    "filter": "Kind",
+    "all": "All apps",
+    "desktop": "Desktop",
+    "webOnly": "Web tools",
+    "by": "By"
+  },
+  "details": {
+    "version": "Installed version",
+    "latest": "Latest version",
+    "size": "Download",
+    "stage": "Stage",
+    "notInstalled": "Not installed"
+  },
+  "uninstall": {
+    "title": "Uninstall {{name}}?",
+    "text": "The program is removed from this computer. Your files and settings stay.",
+    "done": "Uninstalled.",
+    "failed": "Uninstalling failed"
+  },
+  "ai": {
+    "nav": "AI",
+    "title": "Let AI use your apps",
+    "text": "Your AI program gets one connection: OpenAEC. With it, it can open the apps below and work in them. An app you install later is included.",
+    "on": "On",
+    "off": "Off",
+    "clients": "AI programs",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "connected": "Connected",
+    "notConnected": "Not connected",
+    "restart": "Restart {{name}} and OpenAEC is there.",
+    "noClients": "No known AI program found. Use the setting below.",
+    "other": "Another AI program",
+    "otherText": "Put this in the MCP settings of your AI program.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "apps": "Apps AI may use",
+    "unsupported": "Does not work with AI yet",
+    "allow": "AI may use {{name}}",
+    "noApps": "No app is installed yet."
   }
 }

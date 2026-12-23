@@ -1,16 +1,24 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { AI_TAB, CATALOG_TAB, HUISSTIJL_TAB } from "../lib/tabs";
+import B2Icon from "./B2Icon";
 import OpenAecLogo from "./OpenAecLogo";
 import "./TitleBar.css";
 
 interface TitleBarProps {
-  onSettingsClick?: () => void;
+  active: string;
+  updateCount: number;
+  search: string;
+  onSelect: (id: string) => void;
+  onSearch: (text: string) => void;
+  onSettings: () => void;
 }
 
-function TitleBar({ onSettingsClick }: TitleBarProps) {
+/** De bovenbalk: logo, onderdelen, zoeken, instellingen en de vensterknoppen. */
+function TitleBar({ active, updateCount, search, onSelect, onSearch, onSettings }: TitleBarProps) {
   const { t } = useTranslation();
   const [isMaximized, setIsMaximized] = useState(false);
-  const [appVersion, setAppVersion] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const appWindowRef = useRef<any>(null);
 
@@ -22,11 +30,17 @@ function TitleBar({ onSettingsClick }: TitleBarProps) {
     return appWindowRef.current;
   }, []);
 
+  // Ctrl+K springt naar het zoekveld, overal in de app.
   useEffect(() => {
-    import("@tauri-apps/api/app")
-      .then(({ getVersion }) => getVersion())
-      .then(setAppVersion)
-      .catch(() => setAppVersion(""));
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const updateMaximizedState = useCallback(async () => {
@@ -54,7 +68,7 @@ function TitleBar({ onSettingsClick }: TitleBarProps) {
   const handleClose = async () => (await getWindow()).close();
 
   const handleDoubleClick = async (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest(".titlebar-button")) return;
+    if ((e.target as HTMLElement).closest("button, input")) return;
     (await getWindow()).toggleMaximize();
   };
 
@@ -62,31 +76,46 @@ function TitleBar({ onSettingsClick }: TitleBarProps) {
     <div className="titlebar" onDoubleClick={handleDoubleClick}>
       <div className="titlebar-drag" data-tauri-drag-region />
 
-      <div className="titlebar-left">
-        <div className="titlebar-icon">
-          <OpenAecLogo size={18} />
-        </div>
-
-        <div className="titlebar-quick-access">
-          <button
-            className="titlebar-quick-btn"
-            title={t("preferences")}
-            aria-label={t("preferences")}
-            tabIndex={-1}
-            onClick={onSettingsClick}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
-            </svg>
-          </button>
-        </div>
+      <div className="titlebar-brand">
+        <OpenAecLogo size={26} />
+        <span>
+          Open<b>AEC</b>
+        </span>
       </div>
 
-      <span className="titlebar-title" data-tauri-drag-region>
-        {t("appName")}
-        {appVersion && <span className="titlebar-version">v{appVersion}</span>}
-      </span>
+      <nav className="bar-group titlebar-nav" aria-label={t("nav.label")}>
+        {[
+          { id: CATALOG_TAB, label: t("nav.apps") },
+          { id: AI_TAB, label: t("ai.nav") },
+          { id: HUISSTIJL_TAB, label: t("tabs.huisstijl") },
+        ].map(({ id, label }) => (
+          <button key={id} aria-current={active === id ? "page" : undefined} onClick={() => onSelect(id)}>
+            {label}
+            {id === CATALOG_TAB && updateCount > 0 && <span className="titlebar-dot" role="img" aria-label={t("nav.updates", { count: updateCount })} />}
+          </button>
+        ))}
+      </nav>
+
+      <label className="titlebar-search">
+        <B2Icon id="view.search" />
+        <input
+          ref={searchRef}
+          type="search"
+          value={search}
+          placeholder={t("search")}
+          aria-label={t("search")}
+          spellCheck={false}
+          onChange={(e) => onSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onSearch("");
+          }}
+        />
+        <kbd>Ctrl K</kbd>
+      </label>
+
+      <button className="bar-button" title={t("preferences")} aria-label={t("preferences")} onClick={onSettings}>
+        <B2Icon id="ui.settings" />
+      </button>
 
       <div className="titlebar-controls">
         <button

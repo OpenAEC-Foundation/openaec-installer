@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_TOOLS, CATALOG, DESKTOP_TOOLS, WEB_TOOLS } from "./catalog";
+import { ALL_TOOLS, CATALOG, DESKTOP_TOOLS, MATURITY, WEB_TOOLS } from "./catalog";
 import { tabbableTools } from "../lib/tabs";
 
 describe("Open Pile Plan Studio", () => {
@@ -54,6 +54,24 @@ describe("publieke sleutels", () => {
     for (const tool of ALL_TOOLS.filter((t) => t.pubkey)) {
       expect(tool.kind, tool.id).toBe("desktop");
       expect(tool.repo, tool.id).toBeTruthy();
+    }
+  });
+});
+
+describe("volgorde op volwassenheid", () => {
+  it("geeft elke tool precies één plek", () => {
+    expect([...MATURITY].sort()).toEqual(ALL_TOOLS.map((t) => t.id).sort());
+  });
+
+  it("zet de catalogus in die volgorde", () => {
+    expect(CATALOG.map((t) => t.id)).toEqual(MATURITY.filter((id) => CATALOG.some((t) => t.id === id)));
+  });
+
+  it("zet een tool in ontwikkeling nooit boven een beta", () => {
+    const rank = { beta: 0, alpha: 1, development: 2 };
+    for (const list of [DESKTOP_TOOLS, WEB_TOOLS]) {
+      const stages = list.flatMap((t) => (t.stage ? [rank[t.stage]] : []));
+      expect(stages).toEqual([...stages].sort());
     }
   });
 });

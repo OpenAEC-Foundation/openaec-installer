@@ -274,6 +274,10 @@ pub async fn update(
 
     let silent = silent_command(&kind, &setup)?;
     let exe = exe_path.filter(|p| std::path::Path::new(p).is_file());
+    let (pause_id, pause_exe) = (id.clone(), exe.clone());
+    let _pause = tauri::async_runtime::spawn_blocking(move || crate::ai::pause(&pause_id, pause_exe.as_slice()))
+        .await
+        .map_err(|e| format!("wachten: {e}"))?;
     let was_running = exe.as_deref().is_some_and(process::is_running);
 
     if was_running {
@@ -304,6 +308,61 @@ pub async fn update(
     // De oude exe bestaat na het opruimen niet meer: dan niet herstarten.
     let relaunched = was_running && !removed_legacy && exe.as_deref().is_some_and(|p| launch(p).is_ok());
     Ok(UpdateOutcome { mode: "updated", relaunched, restart_required, removed_legacy })
+}
+
+/// Verwijder elke installatie van een tool. Hoe dat moet, zoekt de backend zelf
+/// op in het register of de AppImage-map. App-gegevens blijven staan.
+pub async fn uninstall(query: crate::registry::ToolQuery) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || uninstall_all(&query))
+        .await
+        .map_err(|e| format!("verwijderen: {e}"))?
+}
+
+fn uninstall_all(query: &crate::registry::ToolQuery) -> Result<(), String> {
+    let found = crate::registry::scan(std::slice::from_ref(query));
+    let Some(tool) = found.first() else {
+        return Err("De tool is niet geïnstalleerd.".into());
+    };
+    let exes: Vec<String> = std::iter::once(&tool.exe_path).chain(tool.copies.iter().map(|c| &c.exe_path)).flatten().cloned().collect();
+    let _pause = crate::ai::pause(&query.id, &exes);
+    if exes.iter().any(|exe| is_running(exe)) {
+        return Err("Sluit de tool eerst, zodat er geen werk verloren gaat.".into());
+    }
+    #[cfg(target_os = "linux")]
+    return crate::linux::uninstall(&query.id);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let commands = std::iter::once(&tool.uninstall).chain(tool.copies.iter().map(|c| &c.uninstall));
+        for command in commands {
+            let command = command.as_deref().ok_or("Windows weet niet hoe deze tool te verwijderen is; doe het via Instellingen > Apps.")?;
+            let (program, args) = legacy_command(command)?;
+            let code = process::run_and_wait(&program, &args)?;
+            let kind = if program.to_ascii_lowercase().contains("msiexec") { "msi" } else { "nsis" };
+            setup_result(kind, code)?;
+            // Een NSIS-uninstaller gaat verder in een kopie van zichzelf en is dan
+            // al terug voordat hij klaar is. Klaar is hij als het register leeg is.
+            let left = |c: &str| {
+                crate::registry::scan(std::slice::from_ref(query))
+                    .iter()
+                    .flat_map(|t| std::iter::once(t.uninstall.clone()).chain(t.copies.iter().map(|x| x.uninstall.clone())))
+                    .flatten()
+                    .any(|u| u == c)
+            };
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(120);
+            while left(command) {
+                if std::time::Instant::now() > until {
+                    return Err("De uninstaller is niet klaar gekomen; kijk bij Instellingen > Apps.".into());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Draait er een proces vanaf dit programma?
+pub fn is_running(exe: &str) -> bool {
+    process::is_running(exe)
 }
 
 /// Verwijder een installatie stil met haar UninstallString uit het register.
@@ -781,7 +840,7 @@ mod process {
             if ShellExecuteExW(&mut info) == 0 {
                 return Err(match GetLastError() {
                     // ERROR_CANCELLED: de UAC-vraag is geweigerd.
-                    1223 => "bijwerken geannuleerd (geen beheerdersrechten gegeven)".to_string(),
+                    1223 => "geannuleerd (geen beheerdersrechten gegeven)".to_string(),
                     code => format!("setup starten (code {code})"),
                 });
             }
@@ -803,6 +862,10 @@ mod process {
 
 #[cfg(not(windows))]
 mod process {
+    #[cfg(target_os = "linux")]
+    pub use crate::linux::is_running;
+
+    #[cfg(not(target_os = "linux"))]
     pub fn is_running(_exe: &str) -> bool {
         false
     }
