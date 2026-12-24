@@ -32,7 +32,7 @@ pub fn show_own(own: &Path) {
 fn write_own(data: &Path, own: &Path) -> std::io::Result<()> {
     let icon = data.join("openaec-installer/icon.png");
     write_new(&icon, include_bytes!("../../icons/icon.png"))?;
-    write_new(&data.join("applications/openaec-installer.desktop"), entry(&catalog::launcher().name, own, Some(&icon), "[Desktop Entry]\nStartupWMClass=openaec-installer").as_bytes())
+    write_new(&data.join("applications/openaec-installer.desktop"), entry(&catalog::launcher().name, own, Some(&icon), "[Desktop Entry]\nStartupWMClass=openaec-installer").as_bytes()).map(|_| ())
 }
 
 /// Zet een AppImage neer als deze app.
@@ -137,6 +137,7 @@ fn remove_in(data: &Path, app: &App) -> Result<(), Problem> {
         let _ = std::fs::remove_file(entry.file);
     }
     let _ = std::fs::remove_file(shortcut(data, app));
+    list_file_types(data);
     Ok(())
 }
 
@@ -148,7 +149,19 @@ fn write_shortcut(data: &Path, app: &App, program: &Path) -> std::io::Result<()>
         write_new(path, picture)?;
     }
     let theirs = std::fs::read_to_string(theirs(data, app)).unwrap_or_default();
-    write_new(&shortcut(data, app), entry(&app.name, program, icon.as_deref(), &theirs).as_bytes())
+    if write_new(&shortcut(data, app), entry(&app.name, program, icon.as_deref(), &theirs).as_bytes())? {
+        list_file_types(data);
+    }
+    Ok(())
+}
+
+/// Welke app welke bestanden opent, lezen veel programma's uit een lijst die het bureaublad
+/// niet vanzelf bijwerkt. Zonder dit programma is er ook geen lijst.
+fn list_file_types(data: &Path) {
+    let mut command = std::process::Command::new("update-desktop-database");
+    command.arg("--quiet").arg(data.join("applications"));
+    crate::system::own_environment(&mut command);
+    let _ = command.status();
 }
 
 /// Het menu-item zoals het in de AppImage zit.
@@ -192,12 +205,12 @@ fn entry(name: &str, program: &Path, icon: Option<&Path>, theirs: &str) -> Strin
 
 /// Alleen als er iets anders in komt te staan: het bureaublad leest zijn menu bij elke
 /// wijziging opnieuw.
-fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<bool> {
     if std::fs::read(path).is_ok_and(|now| now == bytes) {
-        return Ok(());
+        return Ok(false);
     }
     std::fs::create_dir_all(path.parent().unwrap_or(path))?;
-    std::fs::write(path, bytes)
+    std::fs::write(path, bytes).map(|()| true)
 }
 
 fn executable(path: &Path) -> std::io::Result<()> {

@@ -178,24 +178,18 @@
     "askText": "{{name}} kan dan je OpenAEC-apps openen, erin werken, en apps installeren en bijwerken. Je kunt het hier altijd weer uitzetten.",
     "allowAgent": "Toestaan",
     "denyAgent": "Niet toestaan",
-    "work": "Hoe een AI werkt",
-    "closed": "Als een app dicht is",
+    "closed": "Als een AI een app nodig heeft die dicht is",
     "when": {
       "launch": "App openen",
-      "headless": "Zonder venster werken",
+      "headless": "Op de achtergrond werken, zonder venster",
       "error": "Niets doen"
     },
-    "closedText": {
-      "launch": "Je ziet dan wat de AI doet.",
-      "headless": "Een app die dat nog niet kan, gaat toch open.",
-      "error": "De AI vraagt jou om de app te openen."
-    },
-    "readFolder": "Map om uit te openen",
-    "writeFolder": "Map om in te bewaren",
-    "folderApps": "Geldt voor {{apps}}",
+    "readFolder": "Openen uit",
+    "writeFolder": "Bewaren in",
     "documents": "Documenten",
     "pickFolder": "Map kiezen",
-    "resetFolder": "Terug naar Documenten"
+    "resetFolder": "Terug naar Documenten",
+    "folders": "Mappen die een AI mag gebruiken in {{apps}}"
   },
   "tray": {
     "open": "OpenAEC Installer openen",

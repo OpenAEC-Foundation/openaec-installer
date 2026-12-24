@@ -178,24 +178,18 @@
     "askText": "{{name}} can then open your OpenAEC apps, work in them, and install and update apps. You can always turn it off again here.",
     "allowAgent": "Allow",
     "denyAgent": "Do not allow",
-    "work": "How an AI works",
-    "closed": "When an app is closed",
+    "closed": "When an AI needs an app that is closed",
     "when": {
       "launch": "Open the app",
-      "headless": "Work without a window",
+      "headless": "Work in the background without a window",
       "error": "Do nothing"
     },
-    "closedText": {
-      "launch": "You see what the AI does.",
-      "headless": "An app that cannot do that yet opens anyway.",
-      "error": "The AI asks you to open the app."
-    },
-    "readFolder": "Folder to open from",
-    "writeFolder": "Folder to save to",
-    "folderApps": "Applies to {{apps}}",
+    "readFolder": "Open from",
+    "writeFolder": "Save in",
     "documents": "Documents",
     "pickFolder": "Choose folder",
-    "resetFolder": "Back to Documents"
+    "resetFolder": "Back to Documents",
+    "folders": "Folders an AI may use in {{apps}}"
   },
   "tray": {
     "open": "Open OpenAEC Installer",

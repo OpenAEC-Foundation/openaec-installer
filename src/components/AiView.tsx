@@ -145,30 +145,34 @@ function Work({ ai, status: { work, keepToFolders } }: { ai: Ai; status: AiStatu
   };
 
   return (
-    <section aria-labelledby="ai-work">
-      <h2 id="ai-work">{t("ai.work")}</h2>
-      <div className="card rows">
-        <Row title={t("ai.closed")} text={t(`ai.closedText.${work.whenAppClosed}`)}>
-          <Choice name={t("ai.closed")} options={WHEN_CLOSED} value={work.whenAppClosed} text={(when) => t(`ai.when.${when}`)} onChoose={(whenAppClosed) => void ai.work({ ...work, whenAppClosed })} />
-        </Row>
-        {keepToFolders.length > 0 &&
-          FOLDERS.map((id) => (
-            <Row key={id} title={t(`ai.${id}`)} text={t("ai.folderApps", { apps: keepToFolders.join(", ") })}>
-              <span className="ai-folder">
-                <bdi>{work[id] || t("ai.documents")}</bdi>
-                {work[id] && (
-                  <button className="oa-button oa-button--quiet" onClick={() => void ai.work({ ...work, [id]: "" })}>
-                    {t("ai.resetFolder")}
+    <>
+      <section aria-labelledby="ai-closed">
+        <h2 id="ai-closed">{t("ai.closed")}</h2>
+        <Choice name={t("ai.closed")} options={WHEN_CLOSED} value={work.whenAppClosed} text={(when) => t(`ai.when.${when}`)} onChoose={(whenAppClosed) => void ai.work({ ...work, whenAppClosed })} />
+      </section>
+      {keepToFolders.length > 0 && (
+        <section aria-labelledby="ai-folders">
+          <h2 id="ai-folders">{t("ai.folders", { apps: keepToFolders.join(", ") })}</h2>
+          <div className="card rows">
+            {FOLDERS.map((id) => (
+              <Row key={id} title={t(`ai.${id}`)}>
+                <span className="ai-folder">
+                  <bdi>{work[id] || t("ai.documents")}</bdi>
+                  {work[id] && (
+                    <button className="oa-button oa-button--quiet" onClick={() => void ai.work({ ...work, [id]: "" })}>
+                      {t("ai.resetFolder")}
+                    </button>
+                  )}
+                  <button className="oa-button" aria-label={`${t(`ai.${id}`)}: ${t("ai.pickFolder")}`} onClick={() => void pick(id)}>
+                    {t("ai.pickFolder")}
                   </button>
-                )}
-                <button className="oa-button" aria-label={`${t(`ai.${id}`)}: ${t("ai.pickFolder")}`} onClick={() => void pick(id)}>
-                  {t("ai.pickFolder")}
-                </button>
-              </span>
-            </Row>
-          ))}
-      </div>
-    </section>
+                </span>
+              </Row>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   );
 }
 
