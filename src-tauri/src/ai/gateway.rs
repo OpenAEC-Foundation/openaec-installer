@@ -44,7 +44,7 @@ struct Gateway {
 pub fn serve() {
     #[cfg(windows)]
     keep_pipes_private();
-    let gateway = Arc::new(Gateway::new(|| Settings::load().unwrap_or_default(), crate::launch::state_dir().map(|d| d.join("commands"))));
+    let gateway = Arc::new(Gateway::new(|| Settings::load().unwrap_or_default(), crate::folders::state().map(|d| d.join("commands"))));
     let output = Arc::new(Mutex::new(std::io::stdout()));
     let watcher = gateway.clone();
     std::thread::spawn(move || loop {

@@ -12,15 +12,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 fn path() -> Option<PathBuf> {
-    let var = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
-    let base = if cfg!(windows) {
-        var("APPDATA")?.join("OpenAEC")
-    } else if cfg!(target_os = "macos") {
-        var("HOME")?.join("Library/Application Support/OpenAEC")
-    } else {
-        var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))?.join("openaec")
-    };
-    Some(base.join("launcher/agents.json"))
+    Some(openaec_command::settings_dir("launcher")?.join("agents.json"))
 }
 
 /// Elke tool die meedoet staat erin, ook als een AI er niet bij mag: een tool die
@@ -40,8 +32,8 @@ fn text(settings: &Settings, launcher: &Path) -> Value {
 pub fn write(settings: &Settings) -> Result<(), String> {
     match path() {
         Some(path) if settings.chosen => {
-            let text = text(settings, &super::clients::server_command()?);
-            super::clients::write_atomic(&path, &serde_json::to_vec_pretty(&text).map_err(|e| e.to_string())?)
+            let text = text(settings, &super::own_program()?);
+            crate::folders::write(&path, &serde_json::to_vec_pretty(&text).map_err(|e| e.to_string())?)
         }
         _ => Ok(()),
     }

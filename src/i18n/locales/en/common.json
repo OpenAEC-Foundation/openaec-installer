@@ -161,5 +161,9 @@
     "updates_other": "{{count}} updates ready",
     "ready_one": "An update is ready",
     "ready_other": "{{count}} updates are ready"
+  },
+  "webFiles": {
+    "open": "Open project",
+    "save": "Save project as"
   }
 }

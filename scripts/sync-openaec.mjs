@@ -13,6 +13,8 @@
 //                                        (crates/openaec-ui/src/design/update_core.rs)
 //   crates/openaec-huisstijl/            de crate van de bedrijfshuisstijl en de huisstijlmaker,
 //                                        met de voorbeeldhuisstijl (crates/openaec-huisstijl)
+//   crates/openaec-command/              opdrachten: de vorm, het zoeken, de opdrachtregel, de API en de
+//                                        verbinding met de open app (docs/opdrachten.md)
 //
 //   node scripts/sync-openaec.mjs ../OpenAEC-Blueprint           schrijven
 //   node scripts/sync-openaec.mjs ../OpenAEC-Blueprint --check   alleen vergelijken
@@ -75,12 +77,14 @@ function files(web) {
   out.set(join(ROOT, "public/icons/installer.svg"), sprite(web));
   const contract = readFileSync(join(web, "..", "crates/openaec-ui/src/design/update_core.rs"), "utf8");
   out.set(join(ROOT, "crates/openaec-update/src/update_core.rs"), "// Copied from OpenAEC-Blueprint crates/openaec-ui/src/design/update_core.rs by scripts/sync-openaec.mjs; do not edit here.\n" + contract);
-  const crate = join(web, "..", "crates/openaec-huisstijl");
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
-  for (const file of walk(crate).sort()) {
-    const rel = file.slice(crate.length + 1).split("\\").join("/");
-    const data = readFileSync(file);
-    out.set(join(ROOT, "crates/openaec-huisstijl", rel), rel.endsWith(".rs") ? "// Copied from OpenAEC-Blueprint crates/openaec-huisstijl by scripts/sync-openaec.mjs; do not edit here.\n" + data.toString("utf8") : data);
+  for (const name of ["openaec-huisstijl", "openaec-command"]) {
+    const crate = join(web, "..", "crates", name);
+    for (const file of walk(crate).sort()) {
+      const rel = file.slice(crate.length + 1).split("\\").join("/");
+      const data = readFileSync(file);
+      out.set(join(ROOT, "crates", name, rel), rel.endsWith(".rs") ? `// Copied from OpenAEC-Blueprint crates/${name} by scripts/sync-openaec.mjs; do not edit here.\n${data.toString("utf8")}` : data);
+    }
   }
   return out;
 }

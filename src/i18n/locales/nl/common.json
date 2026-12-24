@@ -161,5 +161,9 @@
     "updates_other": "{{count}} updates staan klaar",
     "ready_one": "Er staat een update klaar",
     "ready_other": "Er staan {{count}} updates klaar"
+  },
+  "webFiles": {
+    "open": "Project openen",
+    "save": "Project opslaan als"
   }
 }

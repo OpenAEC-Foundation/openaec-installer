@@ -1,3 +1,4 @@
+// Copied from OpenAEC-Blueprint crates/openaec-command by scripts/sync-openaec.mjs; do not edit here.
 //! Find commands by a few English words, best first. The launcher searches the commands of every app with it.
 //!
 //! Every word counts by how rare it is (BM25). A word in the id or the keywords weighs more than one in the description,

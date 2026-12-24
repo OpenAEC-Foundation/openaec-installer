@@ -1,0 +1,472 @@
+{
+  "launcher": {
+    "id": "openaec-installer",
+    "name": "OpenAEC Installer",
+    "repo": "OpenAEC-Foundation/openaec-installer"
+  },
+  "apps": [
+    {
+      "id": "open-cad-studio",
+      "name": "Open CAD Studio",
+      "note": "De releases van dit communityproject hebben geen handtekening van Windows; daarom allowUnsigned. Downloaden kan alleen van deze repository.",
+      "author": "Hakan Seven",
+      "kind": "desktop",
+      "category": "cad",
+      "tagline": {
+        "nl": "2D- en 3D-tekenen in DWG",
+        "en": "2D and 3D drawing in DWG"
+      },
+      "description": {
+        "nl": "Volwaardige 2D- en 3D-CAD in Rust die DWG en DXF leest en schrijft. Communityproject van Hakan Seven.",
+        "en": "Full 2D and 3D CAD in Rust that reads and writes DWG and DXF. Community project by Hakan Seven."
+      },
+      "logo": "/logos/open-cad-studio.svg",
+      "preview": "/previews/open-cad-studio.jpg",
+      "repo": "HakanSeven12/OpenCADStudio",
+      "registryName": "Open CAD Studio",
+      "exeName": "OpenCADStudio.exe",
+      "allowUnsigned": true,
+      "webUrl": "https://www.opencadstudio.com/app/",
+      "siteUrl": "https://open-aec.com/open-cad-studio/"
+    },
+    {
+      "id": "open-pdf-studio",
+      "name": "Open PDF Studio",
+      "kind": "desktop",
+      "category": "documenten",
+      "stage": "beta",
+      "tagline": {
+        "nl": "PDF bewerken en meten",
+        "en": "Edit and measure PDFs"
+      },
+      "description": {
+        "nl": "PDF-editor met eigen Rust-engine: annoteren, meten op schaal, formulieren en redigeren. In 39 talen.",
+        "en": "PDF editor with its own Rust engine: annotate, measure to scale, fill forms and redact. In 39 languages."
+      },
+      "logo": "/logos/open-pdf-studio.png",
+      "preview": "/previews/open-pdf-studio.jpg",
+      "repo": "OpenAEC-Foundation/open-pdf-studio",
+      "registryName": "Open PDF Studio",
+      "exeName": "open-pdf-studio.exe",
+      "webUrl": "https://open-pdf-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-pdf-studio/"
+    },
+    {
+      "id": "open-planner-studio",
+      "name": "Open Planner Studio",
+      "kind": "desktop",
+      "category": "planning",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Planning en Gantt",
+        "en": "Planning and Gantt"
+      },
+      "description": {
+        "nl": "Planning voor bouw, GWW en civiel: Gantt, kritiek pad, resources en voortgang.",
+        "en": "Scheduling for construction, infrastructure and civil works: Gantt, critical path, resources and progress."
+      },
+      "logo": "/logos/open-planner-studio.png",
+      "preview": "/previews/open-planner-studio.jpg",
+      "repo": "OpenAEC-Foundation/open-planner-studio",
+      "registryName": "Open Planner Studio",
+      "exeName": "open-planner-studio.exe",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4QUM4RjA4QTg3QzkwQ0QKUldUTmtIeW9DSStzS0RyRytOY0VQNVBqREY2cm5NakpIMlBnb2ZIVm8rWE12YmI0aTYyUlI0MnMK",
+      "webUrl": "https://open-planner-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-planner-studio/"
+    },
+    {
+      "id": "open-calc-studio",
+      "name": "Open Calc Studio",
+      "note": "mainBinaryName in tauri.conf.json: het programma heet naar het product, niet naar de Cargo-naam.",
+      "kind": "desktop",
+      "category": "calculatie",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Begroten en ramen",
+        "en": "Cost estimating"
+      },
+      "description": {
+        "nl": "Kostenramingen en begrotingen voor bouw, GWW en civiele projecten.",
+        "en": "Cost estimates and budgets for buildings, infrastructure and civil works."
+      },
+      "logo": "/logos/open-calc-studio.png",
+      "preview": "/previews/open-calc-studio.jpg",
+      "repo": "OpenAEC-Foundation/open-calc-studio",
+      "registryName": "Open Calc Studio",
+      "exeName": "Open Calc Studio.exe",
+      "webUrl": "https://open-calc-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-calc-studio/"
+    },
+    {
+      "id": "open-pointcloud-studio",
+      "name": "Open Pointcloud Studio",
+      "kind": "desktop",
+      "category": "bim",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Puntenwolken en scans",
+        "en": "Point clouds and scans"
+      },
+      "description": {
+        "nl": "Puntenwolken openen, meten en doorsnijden: LAS, LAZ, E57 en complete scanprojecten.",
+        "en": "Open, measure and section point clouds: LAS, LAZ, E57 and complete scan projects."
+      },
+      "logo": "/logos/open-pointcloud-studio.png",
+      "preview": "/previews/open-pointcloud-studio.jpg",
+      "repo": "OpenAEC-Foundation/open-pointcloud-studio",
+      "registryName": "Open Pointcloud Studio",
+      "exeName": "open-pointcloud-studio.exe",
+      "webUrl": "https://open-pointcloud-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-pointcloud-studio/"
+    },
+    {
+      "id": "open-calculations-studio",
+      "name": "Open CalcSheet Studio",
+      "kind": "desktop",
+      "category": "constructief",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Constructieve berekeningen",
+        "en": "Structural calculations"
+      },
+      "description": {
+        "nl": "Constructieve handberekeningen met eenheden, formules, tekeningen en IFC-export.",
+        "en": "Structural hand calculations with units, formulas, drawings and IFC export."
+      },
+      "logo": "/logos/open-calculations-studio.png",
+      "preview": "/previews/open-calculations-studio.jpg",
+      "repo": "OpenAEC-Foundation/Open-CalcSheet-Studio",
+      "registryName": "Open CalcSheet Studio",
+      "oldNames": [
+        "Open Calculations Studio"
+      ],
+      "exeName": "open-calcsheet-studio.exe",
+      "webUrl": "https://open-calculations-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-calcsheet-studio/"
+    },
+    {
+      "id": "open-geotechniek-studio",
+      "name": "Open Geotechniek Studio",
+      "kind": "desktop",
+      "category": "geotechniek",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Sonderingen en grondonderzoek",
+        "en": "CPTs and soil data"
+      },
+      "description": {
+        "nl": "Bekijk en analyseer sonderingen (CPT, GEF en BRO-xml) voor fundering en grondwerk.",
+        "en": "View and analyse cone penetration tests (CPT, GEF and BRO-xml) for foundations and earthworks."
+      },
+      "logo": "/logos/open-geotechniek-studio.png",
+      "preview": "/previews/open-geotechniek-studio.jpg",
+      "repo": "OpenAEC-Foundation/open-geotechniek-studio",
+      "registryName": "Open Geotechniek Studio",
+      "exeName": "open-geotechniek-studio.exe",
+      "webUrl": "https://open-geotechniek-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-geotechniek-studio/"
+    },
+    {
+      "id": "pile-plan-studio",
+      "name": "Open Pile Plan Studio",
+      "kind": "desktop",
+      "category": "constructief",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Palenplannen",
+        "en": "Pile plans"
+      },
+      "description": {
+        "nl": "Vergelijk en optimaliseer paalconfiguraties per belastinglocatie tot een praktisch paalplan.",
+        "en": "Compare and optimise pile configurations per load location into a practical pile plan."
+      },
+      "logo": "/logos/pile-plan-studio.png",
+      "preview": "/previews/pile-plan-studio.jpg",
+      "repo": "OpenAEC-Foundation/pile-plan-studio",
+      "registryName": "Open Pile Plan Studio",
+      "exeName": "pile-plan-studio.exe",
+      "webUrl": "https://pile-plan-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-pile-plan-studio/"
+    },
+    {
+      "id": "open-field-studio",
+      "name": "Open Field Studio",
+      "kind": "desktop",
+      "category": "veld",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Inspectie en oplevering",
+        "en": "Inspection and handover"
+      },
+      "description": {
+        "nl": "Inspectie en oplevering: gebreken op de plattegrond, checklists (NEN 2767) en handtekeningen. Werkt offline.",
+        "en": "Inspection and handover: defects on the floor plan, checklists (NEN 2767) and signatures. Works offline."
+      },
+      "logo": "/logos/open-field-studio.png",
+      "preview": "/previews/open-field-studio.jpg",
+      "repo": "OpenAEC-Foundation/Open-Field-Studio",
+      "registryName": "Open Field Studio",
+      "exeName": "open-field-studio.exe",
+      "webUrl": "https://open-field-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-field-studio/"
+    },
+    {
+      "id": "open-speech-studio",
+      "name": "Open Speech Studio",
+      "kind": "desktop",
+      "category": "ai",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Spraak naar tekst en notulen",
+        "en": "Speech to text and minutes"
+      },
+      "description": {
+        "nl": "Lokale spraak-naar-tekst en notulen voor bouwoverleg, zonder cloud.",
+        "en": "Local speech-to-text and meeting notes for project meetings, without the cloud."
+      },
+      "logo": "/logos/open-speech-studio.png",
+      "preview": "/previews/open-speech-studio.jpg",
+      "repo": "OpenAEC-Foundation/open-speech-studio",
+      "registryName": "Open Speech Studio",
+      "exeName": "open-speech-studio.exe",
+      "siteUrl": "https://open-aec.com/open-speech-studio/"
+    },
+    {
+      "id": "monty-ifc-viewer",
+      "name": "Monty IFC Viewer",
+      "kind": "desktop",
+      "category": "bim",
+      "tagline": {
+        "nl": "IFC bekijken op de bouw",
+        "en": "View IFC on site"
+      },
+      "description": {
+        "nl": "IFC-viewer voor montage op de bouw: open BIM-modellen snel bekijken op tablet en telefoon.",
+        "en": "IFC viewer for assembly on site: quickly inspect open BIM models on tablet and phone."
+      },
+      "logo": "/logos/monty-ifc-viewer.png",
+      "preview": "/previews/monty-ifc-viewer.jpg",
+      "repo": "OpenAEC-Foundation/monty-ifc-viewer",
+      "registryName": "Monty IFC Viewer",
+      "exeName": "monty-ifc-viewer.exe",
+      "webUrl": "https://monty-ifc-viewer.open-aec.com/",
+      "siteUrl": "https://open-aec.com/monty-ifc-viewer/"
+    },
+    {
+      "id": "open-bim-validator",
+      "name": "Open BIM Validator",
+      "kind": "desktop",
+      "category": "bim",
+      "tagline": {
+        "nl": "BIM-modellen controleren",
+        "en": "Check BIM models"
+      },
+      "description": {
+        "nl": "Modellen samen controleren: IFC-modellen naast elkaar, toetsen aan IDS, botsingen zoeken en issues vastleggen in BCF.",
+        "en": "Check models together: IFC models side by side, checked against IDS, clashes found and issues recorded in BCF."
+      },
+      "logo": "/logos/open-bim-validator.svg",
+      "preview": "/previews/open-bim-validator.jpg",
+      "repo": "OpenAEC-Foundation/OpenAEC-BIM-validator",
+      "registryName": "BIM Validator",
+      "exeName": "openaec-bim-validator.exe",
+      "siteUrl": "https://open-aec.com/open-bim-validator/"
+    },
+    {
+      "id": "open-office-studio",
+      "name": "Open Office Studio",
+      "note": "De release bevat ook de losse apps (Writer, Spreadsheet); assetPrefix kiest de setup van Open Office Studio zelf.",
+      "kind": "desktop",
+      "category": "documenten",
+      "stage": "alpha",
+      "tagline": {
+        "nl": "Tekst, rekenblad en mail",
+        "en": "Documents, sheets and mail"
+      },
+      "description": {
+        "nl": "Tekst, rekenblad, presentaties, notities, e-mail en Access-databases op je eigen computer.",
+        "en": "Documents, spreadsheets, presentations, notes, email and Access databases on your own computer."
+      },
+      "logo": "/logos/open-office-studio.png",
+      "preview": "/previews/open-office-studio.jpg",
+      "repo": "OpenAEC-Foundation/open-office-studio",
+      "assetPrefix": "Open.Office.Studio_",
+      "registryName": "Open Office Studio",
+      "exeName": "open-office-studio.exe",
+      "siteUrl": "https://open-aec.com/open-office-studio/"
+    },
+    {
+      "id": "open-paint-studio",
+      "name": "Open Paint Studio",
+      "kind": "desktop",
+      "category": "documenten",
+      "stage": "alpha",
+      "tagline": {
+        "nl": "Beelden bewerken en schetsen",
+        "en": "Edit images and sketch"
+      },
+      "description": {
+        "nl": "Eenvoudige beeldbewerker: schetsen en markeren, met bewerkbare vectorobjecten en MCP voor AI.",
+        "en": "Simple image editor: sketch and mark up, with editable vector objects and MCP for AI."
+      },
+      "logo": "/logos/open-paint-studio.png",
+      "preview": "/previews/open-paint-studio.jpg",
+      "repo": "OpenAEC-Foundation/open-paint-studio",
+      "registryName": "OpenAEC Paint Studio",
+      "exeName": "openaec-paint-studio.exe",
+      "siteUrl": "https://open-aec.com/open-paint-studio/"
+    },
+    {
+      "id": "open-bim-suite",
+      "name": "Open BIM Suite",
+      "note": "Opvolger van Open 3D Viewer Studio. De setup houdt de map en de sleutel van de oude naam; alleen de naam in het register is nieuw.",
+      "kind": "desktop",
+      "category": "bim",
+      "stage": "development",
+      "tagline": {
+        "nl": "BIM bekijken, maken en controleren",
+        "en": "View, build and check BIM"
+      },
+      "description": {
+        "nl": "N in één: de toekomstige everything-app voor BIM. Nu al Viewer, Modeller en BIM Validator in één programma.",
+        "en": "N in One: the future everything BIM app. Already Viewer, Modeller and BIM Validator in one program."
+      },
+      "logo": "/logos/open-bim-suite.svg",
+      "preview": "/previews/open-bim-suite.jpg",
+      "repo": "OpenAEC-Foundation/open-bim-suite",
+      "registryName": "Open BIM Suite",
+      "oldNames": [
+        "Open 3D Viewer Studio"
+      ],
+      "exeName": "open-3d-viewer.exe",
+      "webUrl": "https://open-3d-viewer.open-aec.com/?product=modeller",
+      "siteUrl": "https://open-aec.com/open-bim-suite/"
+    },
+    {
+      "id": "openaec-cloud-desktop",
+      "name": "OpenAEC SuperCloud",
+      "note": "In het register heet hij OpenAEC Desktop App, tot versie 0.4 OpenAEC Storage. Sluiten verbergt het venster; afsluiten gaat via de tray.",
+      "kind": "desktop",
+      "category": "documenten",
+      "stage": "development",
+      "tagline": {
+        "nl": "Je eigen cloud",
+        "en": "Your own cloud"
+      },
+      "description": {
+        "nl": "Eigen cloud, account en inlog voor het hele OpenAEC-ecosysteem. Zelf gehost en open.",
+        "en": "Own cloud, account and sign-in for the whole OpenAEC ecosystem. Self-hosted and open."
+      },
+      "logo": "/logos/openaec-cloud-desktop.svg",
+      "preview": "/previews/openaec-cloud-desktop.jpg",
+      "repo": "OpenAEC-Foundation/openaec-cloud-desktop",
+      "registryName": "OpenAEC Desktop App",
+      "exeName": "openaec-cloud.exe",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1Nzg3M0JEQzQxRTNBQjQKUldTME9oN0V2WE40OWZRMCs3eHNSQkxhTEhuOHp1Q0s4dWdOKzJaQXFmK3NQdFJyMCtVTjhDSU8K",
+      "siteUrl": "https://open-aec.com/openaec-cloud/"
+    },
+    {
+      "id": "y-app",
+      "name": "Y-app",
+      "kind": "web",
+      "category": "planning",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Mail, uren en projecten",
+        "en": "Mail, hours and projects"
+      },
+      "description": {
+        "nl": "De everything-app: mail, ERP, uren, offertes, projecten en planning in één tool, op ERPNext.",
+        "en": "The everything app: mail, ERP, hours, quotes, projects and planning in one tool, on ERPNext."
+      },
+      "preview": "/previews/y-app.jpg",
+      "webUrl": "https://y-app.impertio.app",
+      "siteUrl": "https://open-aec.com/y-app/"
+    },
+    {
+      "id": "open-energy-studio",
+      "name": "Open Energy Studio",
+      "kind": "web",
+      "category": "energie",
+      "stage": "beta",
+      "tagline": {
+        "nl": "Energieprestatie en label",
+        "en": "Energy performance and label"
+      },
+      "description": {
+        "nl": "Energieprestatie volgens NTA 8800: BENG, energielabel en TOjuli, met rapport.",
+        "en": "Energy performance to NTA 8800: BENG, energy label and summer overheating, with report."
+      },
+      "logo": "/logos/open-energy-studio.png",
+      "preview": "/previews/open-energy-studio.jpg",
+      "webUrl": "https://open-energy-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-energy-studio/"
+    },
+    {
+      "id": "open-heatloss-studio",
+      "name": "Open Heatloss Studio",
+      "kind": "web",
+      "category": "energie",
+      "stage": "alpha",
+      "tagline": {
+        "nl": "Warmteverlies per ruimte",
+        "en": "Heat loss per room"
+      },
+      "description": {
+        "nl": "Warmteverliesberekening per ruimte volgens NEN 12831: transmissie en ventilatie.",
+        "en": "Heat loss calculation per room to NEN 12831: transmission and ventilation."
+      },
+      "logo": "/logos/open-heatloss-studio.png",
+      "preview": "/previews/open-heatloss-studio.jpg",
+      "webUrl": "https://open-heatloss-studio.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-heatloss-studio/",
+      "files": {
+        "protocol": "openaec.heatloss.save.v1",
+        "query": "installerSave=2",
+        "project": "ifcenergy",
+        "alsoOpens": [
+          "json"
+        ],
+        "attribute": "isso51::envelope::v1"
+      }
+    },
+    {
+      "id": "ifccad",
+      "name": "IFCCAD",
+      "kind": "web",
+      "category": "cad",
+      "stage": "development",
+      "tagline": {
+        "nl": "CAD-formaat op IFCX",
+        "en": "CAD format on IFCX"
+      },
+      "description": {
+        "nl": "Open CAD-formaat op IFCX, met native alpha, maatvoering en DWG/DXF-uitwisseling via de Format Explorer.",
+        "en": "Open CAD format using IFCX, with a native alpha, dimensions and DWG/DXF exchange through the Format Explorer."
+      },
+      "logo": "/logos/ifccad.svg",
+      "preview": "/previews/ifccad.jpg",
+      "webUrl": "https://ifccad-explorer.open-aec.com/",
+      "siteUrl": "https://open-aec.com/ifccad/"
+    },
+    {
+      "id": "open-books",
+      "name": "Open Books Studio",
+      "kind": "web",
+      "category": "documenten",
+      "stage": "development",
+      "tagline": {
+        "nl": "Oude bouwkundige boeken",
+        "en": "Historic building books"
+      },
+      "description": {
+        "nl": "Oude bouwkundige boeken ingescand en doorzoekbaar, voor onderzoek en restauratie.",
+        "en": "Old building books scanned and searchable, for research and restoration."
+      },
+      "logo": "/logos/open-books.svg",
+      "preview": "/previews/open-books.jpg",
+      "webUrl": "https://open-books.open-aec.com/",
+      "siteUrl": "https://open-aec.com/open-books/"
+    }
+  ]
+}

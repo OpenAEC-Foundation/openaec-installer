@@ -3,7 +3,7 @@
 //! De gebruiker zet AI hier één keer aan. Een AI-programma (Claude, Cursor, …)
 //! krijgt dan één MCP-server, "OpenAEC": deze installer zelf, gestart met
 //! `--mcp`. Die server (`gateway.rs`) zoekt in de opdrachten van alle
-//! geïnstalleerde tools (`commands.rs`, `search.rs`) en geeft een opdracht door
+//! geïnstalleerde tools (`commands.rs`) en geeft een opdracht door
 //! aan de MCP-server van de tool (`apps.rs`). `clients.rs` zet de verbinding in de
 //! instellingen van het AI-programma en haalt haar weer weg.
 //!
@@ -21,15 +21,18 @@ mod choice;
 mod clients;
 mod commands;
 mod gateway;
-mod search;
 
+use crate::catalog;
+use crate::folders;
+use crate::installed::Installed;
+use crate::system::is_running;
+use crate::version::{compare, older};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, Once};
 use std::time::{Duration, Instant};
 
 pub use choice::announce;
-pub use clients::{server_command, write_atomic};
 pub use gateway::serve;
 
 /// Zo start een AI-programma de server.
@@ -70,7 +73,7 @@ pub struct Settings {
 
 impl Settings {
     fn path() -> Option<PathBuf> {
-        crate::launch::state_dir().map(|d| d.join("ai.json"))
+        folders::state().map(|d| d.join("ai.json"))
     }
 
     pub fn load() -> Result<Self, String> {
@@ -91,7 +94,7 @@ impl Settings {
     fn save(&self) -> Result<(), String> {
         let path = Self::path().ok_or("geen map voor de instellingen")?;
         let json = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
-        clients::write_atomic(&path, &json)
+        folders::write(&path, &json)
     }
 
     /// Wijzig de keuzes. Eén tegelijk: elke knop leest en schrijft hetzelfde bestand.
@@ -136,8 +139,12 @@ pub struct AppStatus {
     supported: bool,
 }
 
+fn own_program() -> Result<PathBuf, String> {
+    folders::own_program().map_err(|e| e.to_string())
+}
+
 fn status(settings: &Settings) -> Result<Status, String> {
-    let server = clients::server_command()?;
+    let server = own_program()?;
     Ok(Status {
         available: !std::env::var_os("SNAP").is_some_and(|snap| server.starts_with(snap)),
         enabled: settings.enabled,
@@ -151,29 +158,47 @@ fn status(settings: &Settings) -> Result<Status, String> {
     })
 }
 
-/// De tools die de scan vond. Schrijft ze op voor de server en houdt de
-/// verbinding in de AI-programma's bij: na een update kan de installer ergens
-/// anders staan (de naam van een AppImage bevat de versie).
-#[tauri::command]
-pub fn ai_status(apps: Vec<App>) -> Result<Status, String> {
-    // Een pauze van een vorige keer telt niet meer: toen is de installer gestopt
-    // terwijl hij een tool bijwerkte.
+/// De apps die er nu staan, voor de server. De launcher hoort er zelf ook bij: een AI kan
+/// er apps mee installeren en bijwerken.
+pub fn set_apps(installed: &Installed) {
+    // Een pauze van een vorige keer telt niet meer: toen is de launcher gestopt terwijl
+    // hij een app bijwerkte.
     static START: Once = Once::new();
     let mut fresh = false;
     START.call_once(|| fresh = true);
+    let mut apps: Vec<App> = catalog::apps().filter_map(|app| found(app, installed.get(&app.id)?)).collect();
+    if let Ok(exe) = own_program() {
+        let app = catalog::launcher();
+        apps.insert(0, App { id: app.id.clone(), name: app.name.clone(), exe, key: Some("launcher".into()), cli: Some("launcher-cli".into()) });
+    }
     let settings = Settings::change(|s| {
         s.apps = apps;
         if fresh {
             s.paused.clear();
         }
-    })?;
+    });
     if fresh {
         choice::announce();
     }
-    if settings.enabled {
-        clients::refresh(&clients::server_command()?);
+    // De launcher kan nu ergens anders staan: de naam van een AppImage bevat de versie.
+    if let (Ok(true), Ok(own)) = (settings.map(|s| s.enabled), own_program()) {
+        clients::refresh(&own);
     }
-    status(&settings)
+}
+
+/// De nieuwste installatie van een app. Vanaf een bepaalde versie heeft ze een eigen
+/// programma voor de opdrachtregel.
+fn found(app: &catalog::App, copies: &[crate::installed::Installation]) -> Option<App> {
+    let version = |i: &crate::installed::Installation| i.version.clone().unwrap_or_default();
+    let newest = copies.iter().filter(|i| i.program.is_some()).max_by(|a, b| compare(&version(a), &version(b)))?;
+    let standard = app.commands.as_ref().filter(|c| !older(&version(newest), &c.since));
+    Some(App { id: app.id.clone(), name: app.name.clone(), exe: newest.program.clone()?, key: standard.map(|c| c.key.clone()), cli: standard.map(|c| c.cli.clone()) })
+}
+
+/// Hoe AI nu is ingesteld.
+#[tauri::command]
+pub fn ai_status() -> Result<Status, String> {
+    status(&Settings::load()?)
 }
 
 /// Zet AI aan of uit. Uit haalt ook de verbinding uit elk AI-programma.
@@ -207,7 +232,7 @@ pub fn ai_connect(client: String, on: bool) -> Result<Status, String> {
     if on && !settings.enabled {
         return Err("Zet AI eerst aan.".into());
     }
-    clients::connect(&client, on, &clients::server_command()?)?;
+    clients::connect(&client, on, &own_program()?)?;
     status(&settings)
 }
 
@@ -222,16 +247,23 @@ impl Drop for Pause {
     }
 }
 
+impl Pause {
+    /// Laat de pauze staan als dit programma stopt; de volgende start heft haar op.
+    pub fn keep(mut self) {
+        self.0 = None;
+    }
+}
+
 /// Laat een AI de tool loslaten, zodat hij bij te werken of te verwijderen is.
 /// Wacht kort tot het deel dat voor de AI draaide, gesloten is. Staat de app ook
 /// gewoon open, dan blijft hij dat.
-pub fn pause(id: &str, exes: &[String]) -> Pause {
-    if !Settings::load().is_ok_and(|s| s.enabled) || Settings::change(|s| s.paused.push(id.into())).is_err() {
-        return Pause(None);
-    }
-    let programs: Vec<String> = exes.iter().cloned().chain(exes.iter().filter_map(|e| apps::beside(id, e))).collect();
+pub fn pause(id: &str, programs: &[PathBuf]) -> Pause {
+    let settings = Settings::load().ok().filter(|s| s.enabled);
+    let Some(settings) = settings.filter(|_| Settings::change(|s| s.paused.push(id.into())).is_ok()) else { return Pause(None) };
+    let helpers = settings.apps.iter().filter(|a| a.id == id).filter_map(apps::helper);
+    let programs: Vec<PathBuf> = programs.iter().cloned().chain(helpers).collect();
     let until = Instant::now() + 2 * gateway::WATCH + Duration::from_secs(3);
-    while Instant::now() < until && programs.iter().any(|e| crate::installer::is_running(e)) {
+    while Instant::now() < until && programs.iter().any(|p| is_running(p)) {
         std::thread::sleep(Duration::from_millis(200));
     }
     Pause(Some(id.into()))

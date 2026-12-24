@@ -7,7 +7,8 @@
 //! eigen MCP-server; elke tool daarvan is hier één opdracht.
 
 use super::apps::Connection;
-use super::{search, App};
+use super::App;
+use openaec_command::rank::{rank, Entry};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -60,7 +61,7 @@ impl Commands {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        super::clients::write_atomic(path, &serde_json::to_vec(self).map_err(|e| e.to_string())?)
+        crate::folders::write(path, &serde_json::to_vec(self).map_err(|e| e.to_string())?)
     }
 
     /// De lijst die `<app>-cli commands --json` geeft.
@@ -158,8 +159,8 @@ pub fn find(apps: &[(&str, &Commands)], words: &str, max: usize) -> Value {
             _ => json!({ "groups": groups() }),
         };
     }
-    let entries: Vec<search::Entry> = all.iter().map(|(_, c)| search::Entry { id: &c.id, description: &c.description, keywords: &c.keywords }).collect();
-    let mut found: Vec<usize> = search::rank(&entries, words).into_iter().map(|(i, _)| i).collect();
+    let entries: Vec<Entry> = all.iter().map(|(_, c)| Entry { id: &c.id, description: &c.description, keywords: &c.keywords }).collect();
+    let mut found: Vec<usize> = rank(&entries, words).into_iter().map(|(i, _)| i).collect();
     // De precieze naam staat altijd vooraan.
     found.sort_by_key(|i| all[*i].1.id != words.trim());
     if found.is_empty() {

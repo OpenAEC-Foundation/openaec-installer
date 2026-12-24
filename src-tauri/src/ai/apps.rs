@@ -81,10 +81,11 @@ fn old(id: &str) -> Option<Reach> {
     })
 }
 
-/// De programma's van een tool die voor een AI kunnen draaien, naast de app zelf.
-pub fn beside(id: &str, exe: &str) -> Option<String> {
-    match old(id) {
-        Some(Reach::Beside(program)) => Some(Path::new(exe).with_file_name(program).to_string_lossy().into_owned()),
+/// Het programma naast de app dat voor een AI kan draaien.
+pub fn helper(app: &App) -> Option<PathBuf> {
+    match reach(app)? {
+        Reach::Cli => cli(app).map(|c| c.get_program().into()),
+        Reach::Beside(program) => Some(app.exe.with_file_name(program)),
         _ => None,
     }
 }
@@ -225,7 +226,7 @@ impl Connection {
             Reach::Window(argument) => {
                 // De app draait maar één keer: een tweede start geeft alleen een
                 // seintje aan het open venster en stopt.
-                if crate::installer::is_running(&app.exe.to_string_lossy()) {
+                if crate::system::is_running(&app.exe) {
                     return Err(format!("{name} is already open, and an AI can only work in it when the AI opens it. Ask the user to save their work and close {name}, then try again."));
                 }
                 stdio(Command::new(&app.exe).arg(argument), name, true)?
@@ -385,11 +386,10 @@ fn stdio(command: &mut Command, name: &str, window: bool) -> Result<Line, String
 fn http(app: &App, endpoint: Endpoint) -> Result<Line, String> {
     let mut found = endpoint.open();
     if found.is_none() {
-        let exe = app.exe.to_string_lossy();
-        if crate::installer::is_running(&exe) {
+        if crate::system::is_running(&app.exe) {
             return Err(format!("{} is open, but it does not let an AI in. {}", app.name, endpoint.hint()));
         }
-        crate::installer::launch(&exe).map_err(|e| format!("{} did not start: {e}", app.name))?;
+        crate::system::start(&app.exe).map_err(|e| format!("{} did not start: {e}", app.name))?;
         let until = Instant::now() + START;
         while found.is_none() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(500));

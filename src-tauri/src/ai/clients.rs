@@ -6,9 +6,9 @@
 //! gebruiker ook.
 
 use super::ARGUMENT;
+use crate::folders;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 const KEY: &str = "OpenAEC";
@@ -74,23 +74,6 @@ fn claude_desktop_windows(roaming: Option<PathBuf>, local: Option<PathBuf>) -> P
         .unwrap_or(classic)
 }
 
-/// Het programma dat een AI moet starten. In een AppImage is dat het bestand zelf:
-/// het pad van het draaiende programma verdwijnt zodra de installer sluit.
-pub fn server_command() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("eigen pad: {e}"))?;
-    let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
-    Ok(server_path(exe, var("APPIMAGE").filter(|p| p.is_file()), var("APPDIR")))
-}
-
-/// APPIMAGE telt alleen als dit programma uit die AppImage komt: een app die de
-/// installer start, geeft zijn eigen APPIMAGE door.
-fn server_path(exe: PathBuf, appimage: Option<PathBuf>, appdir: Option<PathBuf>) -> PathBuf {
-    match (appimage, appdir) {
-        (Some(appimage), Some(appdir)) if exe.starts_with(&appdir) => appimage,
-        _ => exe,
-    }
-}
-
 fn entry(server: &Path) -> Value {
     json!({ "command": server.to_string_lossy(), "args": [ARGUMENT] })
 }
@@ -147,26 +130,10 @@ fn change(path: &Path, server: Option<&Path>) -> Result<(), String> {
         };
         let text = serde_json::to_vec_pretty(&Value::Object(root)).map_err(|e| e.to_string())?;
         if std::fs::read(path).ok() == before {
-            return write_atomic(path, &text);
+            return folders::write(path, &text);
         }
     }
     Err(format!("{} wordt steeds gewijzigd; probeer het opnieuw", path.display()))
-}
-
-/// Schrijf via een tijdelijk bestand in dezelfde map, zodat er nooit een half
-/// bestand staat. Rechten blijven gelijk en een koppeling (symlink) blijft staan.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let fail = |e: std::io::Error| format!("{} is niet te schrijven ({e})", path.display());
-    let dir = path.parent().ok_or("ongeldig pad")?;
-    std::fs::create_dir_all(dir).map_err(fail)?;
-    let mut file = tempfile::NamedTempFile::new_in(dir).map_err(fail)?;
-    file.write_all(bytes).map_err(fail)?;
-    if let Ok(meta) = std::fs::metadata(&path) {
-        file.as_file().set_permissions(meta.permissions()).map_err(fail)?;
-    }
-    file.persist(&path).map_err(|e| fail(e.error))?;
-    Ok(())
 }
 
 fn connected(client: &Client) -> bool {
@@ -229,13 +196,6 @@ mod tests {
     }
 
     #[test]
-    fn only_trusts_its_own_appimage() {
-        let path = |exe: &str| server_path(exe.into(), Some("/apps/x.AppImage".into()), Some("/tmp/.mount_x".into()));
-        assert_eq!(path("/tmp/.mount_x/usr/bin/openaec-installer"), Path::new("/apps/x.AppImage"));
-        assert_eq!(path("/usr/bin/openaec-installer"), Path::new("/usr/bin/openaec-installer"));
-    }
-
-    #[test]
     fn makes_a_missing_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("new/mcp.json");
@@ -256,19 +216,5 @@ mod tests {
         let (_dir, path) = file(own);
         change(&path, None).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), own);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn keeps_permissions_and_links() {
-        use std::os::unix::fs::PermissionsExt;
-        let (dir, path) = file("{}");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
-        let link = dir.path().join("link.json");
-        std::os::unix::fs::symlink(&path, &link).unwrap();
-        change(&link, Some(Path::new("/i"))).unwrap();
-        assert!(link.symlink_metadata().unwrap().is_symlink());
-        assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, 0o600);
-        assert!(read(&path).unwrap().contains_key("mcpServers"));
     }
 }
