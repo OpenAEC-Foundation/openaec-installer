@@ -66,4 +66,14 @@ jobs:
         run: cargo test
 
       - name: Build Tauri app
+        if: matrix.platform != 'macos-latest'
         run: npm run tauri build -- --no-bundle
+
+      # Net als de release: één app voor Intel en Apple-chips, met alle programma's erin.
+      - name: Build Tauri app (macOS universal)
+        if: matrix.platform == 'macos-latest'
+        run: |
+          npm run tauri build -- --target universal-apple-darwin --bundles app
+          for program in openaec-installer launcher-cli; do
+            lipo "src-tauri/target/universal-apple-darwin/release/bundle/macos/OpenAEC Installer.app/Contents/MacOS/$program" -verify_arch arm64 x86_64
+          done
