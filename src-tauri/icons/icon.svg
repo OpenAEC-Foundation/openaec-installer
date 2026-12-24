@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Het bouwvolume van OpenAEC voor 16 tot 24 pixels: dichte vlakken, geen lijnen. -->
+  <!-- Het bouwvolume van OpenAEC als pictogram van de launcher: dichte vlakken, ook op 16 pixels leesbaar. Alle andere bestanden hier komen eruit: node_modules/.bin/tauri icon src-tauri/icons/icon.svg -->
   <path fill="#FBBF24" d="M32 3 57 16.5 32 30 7 16.5Z"/>
   <path fill="#D97706" d="M5 21.5 29.5 34.7V61L5 47.5Z"/>
   <path fill="#F59E0B" d="M59 21.5 34.5 34.7V61L59 47.5Z"/>

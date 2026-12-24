@@ -2582,6 +2582,7 @@ version = "2026.52.0"
 dependencies = [
  "base64 0.22.1",
  "jsonc-parser",
+ "libc",
  "minisign-verify",
  "openaec-command",
  "openaec-huisstijl",

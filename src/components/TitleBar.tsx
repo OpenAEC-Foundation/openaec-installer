@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Page } from "../lib/tabs";
 import { appWindow } from "../lib/tauri";
+import icon from "../../src-tauri/icons/icon.svg";
 import B2Icon from "./B2Icon";
-import OpenAecLogo from "./OpenAecLogo";
 import "./TitleBar.css";
 
 interface TitleBarProps {
@@ -38,7 +38,7 @@ export default function TitleBar({ active, updates, showAi, search, onSelect, on
       <div className="titlebar-drag" data-tauri-drag-region />
 
       <div className="titlebar-brand">
-        <OpenAecLogo size={26} />
+        <img src={icon} alt="" width={24} height={24} />
         <span>
           Open<b>AEC</b>
         </span>

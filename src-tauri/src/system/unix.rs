@@ -48,7 +48,29 @@ pub fn is_running(program: &Path) -> bool {
         let same_app = || program.extension().is_some_and(|e| e.eq_ignore_ascii_case("appimage")) && exe.extension() == program.extension() && exe.parent() == program.parent();
         exe == program || same_app()
     };
-    std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|p| std::fs::read_link(p.path().join("exe")).ok()).any(running)
+    programs().any(running)
+}
+
+/// Het bestand van elk programma dat nu draait.
+#[cfg(not(target_os = "macos"))]
+fn programs() -> impl Iterator<Item = PathBuf> {
+    std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|p| std::fs::read_link(p.path().join("exe")).ok())
+}
+
+#[cfg(target_os = "macos")]
+fn programs() -> impl Iterator<Item = PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    // Zonder plek om in te schrijven zegt hij hoeveel het er zijn; er kunnen er net bij komen.
+    let count = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) }.max(0) as usize + 64;
+    let mut ids = vec![0 as libc::pid_t; count];
+    let found = unsafe { libc::proc_listallpids(ids.as_mut_ptr().cast(), std::mem::size_of_val(&ids[..]) as libc::c_int) };
+    ids.truncate(found.max(0) as usize);
+    ids.into_iter().filter_map(|id| {
+        let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+        let length = unsafe { libc::proc_pidpath(id, path.as_mut_ptr().cast(), path.len() as u32) };
+        path.truncate(usize::try_from(length).ok().filter(|n| *n > 0)?);
+        Some(PathBuf::from(std::ffi::OsString::from_vec(path)))
+    })
 }
 
 #[cfg(test)]
