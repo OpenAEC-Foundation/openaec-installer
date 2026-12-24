@@ -1,7 +1,10 @@
 //! Op Linux is een app één AppImage in de map van de launcher
 //! (`~/.local/share/openaec-installer/apps/<id>`), met een snelkoppeling in het menu.
 //! Daar zijn geen beheerdersrechten voor nodig. De versie staat in de bestandsnaam.
+//!
+//! Een app die er op een andere manier op kwam, vindt hij via het menu.
 
+use super::menu::{self, Entry};
 use super::{Installation, Installed};
 use crate::catalog::{self, App};
 use crate::problem::Problem;
@@ -11,7 +14,10 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 pub fn scan() -> Installed {
-    folders::data().map(|data| scan_in(&data)).unwrap_or_default()
+    let Some(data) = folders::data() else { return Installed::new() };
+    let entries = menu::entries(&menu::places(&data));
+    keep_one_shortcut(&data, &entries);
+    scan_in(&data, &entries)
 }
 
 /// Zet een AppImage neer als deze app.
@@ -57,15 +63,37 @@ fn version_of(program: &Path) -> Option<String> {
     version::in_name(program.file_name()?.to_str()?).map(String::from)
 }
 
-fn scan_in(data: &Path) -> Installed {
+fn scan_in(data: &Path, entries: &[Entry]) -> Installed {
     catalog::apps()
         .filter_map(|app| {
             // Na een onderbroken update kunnen er twee staan.
-            let newest = appimages(&folder(data, app)).into_iter().max_by(|a, b| version::compare(&version_of(a).unwrap_or_default(), &version_of(b).unwrap_or_default()))?;
-            let one = Installation { version: version_of(&newest), program: Some(newest), scope: Scope::User, setup: Setup::AppImage, old_name: None, uninstall: None };
-            Some((app.id.clone(), vec![one]))
+            let newest = appimages(&folder(data, app)).into_iter().max_by(|a, b| version::compare(&version_of(a).unwrap_or_default(), &version_of(b).unwrap_or_default()));
+            let one = |version, program, setup| Installation { version, program: Some(program), scope: Scope::User, setup, old_name: None, uninstall: None };
+            let found = match newest {
+                Some(program) => one(version_of(&program), program, Setup::AppImage),
+                // Welke versie dat is, weet alleen waar ze vandaan komt.
+                None => one(None, elsewhere(app, entries)?, Setup::Elsewhere),
+            };
+            Some((app.id.clone(), vec![found]))
         })
         .collect()
+}
+
+fn elsewhere(app: &App, entries: &[Entry]) -> Option<PathBuf> {
+    let names = || [app.name.as_str(), app.in_registry()].into_iter().chain(app.old_names.iter().map(String::as_str));
+    entries.iter().filter(|e| names().any(|name| name.eq_ignore_ascii_case(&e.name))).find_map(|e| e.program.clone())
+}
+
+/// Sommige apps zetten bij het starten zelf een snelkoppeling neer. Die is van de app, dus
+/// dan gaat de onze weg; anders staat ze twee keer in het menu. Na een update wijst die van
+/// de app nergens meer heen, en zet `place` de onze weer neer.
+fn keep_one_shortcut(data: &Path, entries: &[Entry]) {
+    for app in catalog::apps() {
+        let (folder, ours) = (folder(data, app), shortcut(data, app));
+        if ours.is_file() && entries.iter().any(|e| e.file != ours && e.program.as_ref().is_some_and(|p| p.starts_with(&folder))) {
+            let _ = std::fs::remove_file(ours);
+        }
+    }
 }
 
 fn place_in(data: &Path, app: &App, download: &Path) -> Result<(), Problem> {
@@ -85,7 +113,13 @@ fn place_in(data: &Path, app: &App, download: &Path) -> Result<(), Problem> {
 }
 
 fn remove_in(data: &Path, app: &App) -> Result<(), Problem> {
-    std::fs::remove_dir_all(folder(data, app)).map_err(|e| Problem::failed("remove", e))?;
+    let folder = folder(data, app);
+    // Ook een snelkoppeling die de app zelf maakte.
+    let own: Vec<Entry> = menu::entries(&[data.into()]).into_iter().filter(|e| e.program.as_ref().is_some_and(|p| p.starts_with(&folder))).collect();
+    std::fs::remove_dir_all(folder).map_err(|e| Problem::failed("remove", e))?;
+    for entry in own {
+        let _ = std::fs::remove_file(entry.file);
+    }
     let _ = std::fs::remove_file(shortcut(data, app));
     Ok(())
 }
@@ -122,6 +156,12 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    fn scan(data: &Path) -> Installed {
+        let entries = menu::entries(&[data.into()]);
+        keep_one_shortcut(data, &entries);
+        scan_in(data, &entries)
+    }
+
     #[test]
     fn installs_updates_and_removes_an_app() {
         let home = tempfile::tempdir().unwrap();
@@ -132,9 +172,9 @@ mod tests {
             std::fs::write(&download, b"x").unwrap();
             place_in(data, app, &download).unwrap();
             assert!(!download.exists());
-            scan_in(data).remove(&app.id).unwrap().remove(0)
+            scan(data).remove(&app.id).unwrap().remove(0)
         };
-        assert!(scan_in(data).is_empty());
+        assert!(scan(data).is_empty());
         let old = place("Open Planner Studio_0.9.0_amd64.AppImage");
         assert_eq!(old.version.as_deref(), Some("0.9.0"));
         let program = old.program.unwrap();
@@ -150,7 +190,46 @@ mod tests {
         assert!(!program.exists() && entry().contains("0.10.0"));
 
         remove_in(data, app).unwrap();
-        assert!(scan_in(data).is_empty() && !shortcut(data, app).exists());
+        assert!(scan(data).is_empty() && !shortcut(data, app).exists());
         assert!(data.join("openaec-installer/apps").is_dir());
+    }
+
+    #[test]
+    fn an_app_from_elsewhere_counts_and_a_shortcut_stays_single() {
+        let home = tempfile::tempdir().unwrap();
+        let data = home.path();
+        let app = catalog::app("open-planner-studio").unwrap();
+        let theirs = data.join("applications/org.openaec.planner.desktop");
+        let entry = |program: &Path| {
+            std::fs::create_dir_all(theirs.parent().unwrap()).unwrap();
+            std::fs::write(&theirs, format!("[Desktop Entry]\nName=Open Planner Studio\nExec=\"{}\"\n", program.display())).unwrap();
+        };
+        let download = |name: &str| {
+            std::fs::write(data.join(name), b"x").unwrap();
+            data.join(name)
+        };
+        let found = || scan(data).remove(&app.id).map(|mut copies| copies.remove(0));
+
+        let own = download("Planner_1.0.0_amd64.AppImage");
+        entry(&own);
+        assert_eq!(found().map(|i| (i.setup, i.program, i.version)), Some((Setup::Elsewhere, Some(own.clone()), None)));
+        std::fs::remove_file(own).unwrap();
+        assert_eq!(found(), None);
+
+        // Van de launcher, en daarna zet de app zelf een snelkoppeling neer.
+        place_in(data, app, &download("Planner_2.0.0_amd64.AppImage")).unwrap();
+        let program = found().unwrap().program.unwrap();
+        assert!(shortcut(data, app).exists());
+        entry(&program);
+        assert_eq!(found().map(|i| i.setup), Some(Setup::AppImage));
+        assert!(!shortcut(data, app).exists() && theirs.exists());
+        // Na een update wijst die van de app nergens meer heen.
+        place_in(data, app, &download("Planner_3.0.0_amd64.AppImage")).unwrap();
+        assert_eq!(found().unwrap().version.as_deref(), Some("3.0.0"));
+        assert!(shortcut(data, app).exists());
+
+        entry(&found().unwrap().program.unwrap());
+        remove_in(data, app).unwrap();
+        assert!(found().is_none() && !theirs.exists());
     }
 }

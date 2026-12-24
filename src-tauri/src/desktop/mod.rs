@@ -116,7 +116,9 @@ impl Desktop {
             }
             if !self.leaving.swap(true, Ordering::Relaxed) {
                 let language = self.language();
-                let _ = self.app.notification().builder().title(texts::text(&language, "tray.finishing")).body(texts::text(&language, "tray.finishingText")).show();
+                let waiting = self.launcher.waiting_for();
+                let text = if waiting.is_empty() { texts::text(&language, "tray.finishingText") } else { texts::text(&language, "tray.finishingWaiting").replace("{{names}}", &waiting.join(", ")) };
+                let _ = self.app.notification().builder().title(texts::text(&language, "tray.finishing")).body(text).show();
             }
         } else {
             self.app.exit(0);
@@ -216,12 +218,16 @@ fn show(app: &AppHandle) {
 /// Past het venster niet op het scherm, zoals op een laptop met grote letters, dan wordt
 /// het zo groot als kan.
 fn fit(window: &WebviewWindow) {
-    let (Ok(Some(monitor)), Ok(size)) = (window.current_monitor(), window.outer_size()) else { return };
+    let (Ok(Some(monitor)), Ok(size), Ok(inner)) = (window.current_monitor(), window.outer_size(), window.inner_size()) else { return };
     let space = monitor.work_area();
-    if size.width > space.size.width || size.height > space.size.height {
+    // Op Linux is het scherm soms nog niet bekend; dan is de ruimte nul.
+    let known = space.size.width > 0 && space.size.height > 0;
+    if known && (size.width > space.size.width || size.height > space.size.height) {
         let fitting = PhysicalSize::new(size.width.min(space.size.width), size.height.min(space.size.height));
         let middle = |start: i32, space: u32, size: u32| start + (space - size) as i32 / 2;
-        let _ = window.set_size(fitting);
+        // `set_size` gaat over het venster zonder rand.
+        let border = PhysicalSize::new(size.width.saturating_sub(inner.width), size.height.saturating_sub(inner.height));
+        let _ = window.set_size(PhysicalSize::new(fitting.width.saturating_sub(border.width), fitting.height.saturating_sub(border.height)));
         let _ = window.set_position(PhysicalPosition::new(middle(space.position.x, space.size.width, fitting.width), middle(space.position.y, space.size.height, fitting.height)));
     }
 }
@@ -267,6 +273,13 @@ fn set_language(desktop: State<Arc<Desktop>>, language: String) {
     desktop.repaint();
 }
 
+/// Er staat iets in het venster, dus het kan open. Naar voren, ook als een ander programma
+/// de launcher startte: een agent die toestemming vraagt, moet je zien.
+#[tauri::command]
+fn show_window(app: AppHandle) {
+    show(&app);
+}
+
 /// Het scherm zegt of er een huisstijl op staat die nog niet bewaard is.
 #[tauri::command]
 fn set_unsaved(desktop: State<Arc<Desktop>>, unsaved: bool) {
@@ -306,6 +319,7 @@ pub fn run(request: Request) {
             state,
             run_command,
             dismiss,
+            show_window,
             set_language,
             set_unsaved,
             discard_and_leave,

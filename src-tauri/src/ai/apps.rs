@@ -362,6 +362,7 @@ fn no_console(command: &mut Command) {
 fn stdio(command: &mut Command, name: &str, window: bool) -> Result<Line, String> {
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     no_console(command);
+    crate::system::own_environment(command);
     let mut child = command.spawn().map_err(|e| format!("{name} did not start: {e}."))?;
     let (input, output) = (child.stdin.take(), child.stdout.take());
     let (Some(input), Some(output)) = (input, output) else {

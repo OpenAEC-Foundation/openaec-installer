@@ -68,7 +68,8 @@
     "waiting": "Sluit {{name}}, dan gaat het bijwerken vanzelf verder. Zie je {{name}} niet, kijk dan bij de pictogrammen naast de klok.",
     "refused": "Versie {{version}} heeft geen geldige handtekening. Daarom installeert de launcher die niet.",
     "copies": "Staat {{count}} keer op deze computer. Bijwerken en verwijderen geldt voor allemaal.",
-    "renamed": "Na het bijwerken heet {{from}} voortaan {{to}}."
+    "renamed": "Na het bijwerken heet {{from}} voortaan {{to}}.",
+    "elsewhere": "Niet door de launcher geïnstalleerd. Bijwerken doe je waar je deze app vandaan hebt."
   },
   "problem": {
     "offline": "GitHub is niet te bereiken. Heb je internet?",
@@ -78,6 +79,7 @@
     "noReleases": "Er is nog geen versie om te installeren.",
     "nothingForSystem": "Voor dit systeem is er nog geen versie.",
     "noMatchingSetup": "De nieuwe versie past niet bij hoe deze app geïnstalleerd is. Haal die zelf op via Wat is er nieuw.",
+    "notOurs": "Deze app is niet door de launcher geïnstalleerd. Bijwerken of verwijderen doe je waar je haar vandaan hebt.",
     "notSigned": "De download heeft geen handtekening. Er is niets geïnstalleerd.",
     "badSignature": "De handtekening van de download klopt niet. Er is niets geïnstalleerd.",
     "cancelled": "Geannuleerd. Er is niets veranderd.",
@@ -183,7 +185,8 @@
     "ready_one": "Er staat een update klaar",
     "ready_other": "Er staan {{count}} updates klaar",
     "finishing": "OpenAEC sluit zo",
-    "finishingText": "Eerst worden je apps nog bijgewerkt."
+    "finishingText": "Eerst worden je apps nog bijgewerkt.",
+    "finishingWaiting": "Sluit {{names}}, dan wordt de update eerst nog afgemaakt."
   },
   "webFiles": {
     "open": "Project openen",

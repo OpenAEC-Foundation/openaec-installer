@@ -28,11 +28,11 @@ pub fn scan() -> Installed {
 
 fn read(key: &str, entry: &RegKey, scope: Scope) -> Option<(&'static App, Installation)> {
     let text = |name: &str| entry.get_value::<String, _>(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-    let name = text("DisplayName")?;
+    let inno = key.to_ascii_lowercase().ends_with("_is1") || text("Inno Setup: App Path").is_some();
+    let name = text("DisplayName").map(|name| if inno { without_mark(&name).into() } else { name })?;
     let old = |app: &App| app.old_names.iter().any(|n| n.eq_ignore_ascii_case(&name));
     let app = catalog::apps().find(|app| app.in_registry().eq_ignore_ascii_case(&name) || old(app))?;
     let uninstall = text("UninstallString");
-    let inno = key.to_ascii_lowercase().ends_with("_is1") || text("Inno Setup: App Path").is_some();
     let installation = Installation {
         version: text("DisplayVersion"),
         program: program(app, text("DisplayIcon"), text("InstallLocation"), uninstall.as_deref()),
@@ -42,6 +42,12 @@ fn read(key: &str, entry: &RegKey, scope: Scope) -> Option<(&'static App, Instal
         uninstall,
     };
     Some((app, installation))
+}
+
+/// Staat een app er voor één gebruiker en voor iedereen op, dan zet Inno dat achter de naam
+/// van de tweede, in de taal van de setup: `App (Current user)`.
+fn without_mark(name: &str) -> &str {
+    name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")).map_or(name, |(name, _)| name)
 }
 
 fn setup(msi: bool, uninstall: Option<&str>, inno: bool) -> Setup {
@@ -89,6 +95,11 @@ mod tests {
         assert_eq!(setup(false, Some("MsiExec.exe /X{B839249A}"), false), Setup::Msi);
         assert_eq!(setup(false, Some(r#""C:\a b\unins000.exe""#), true), Setup::Inno);
         assert_eq!(setup(false, Some(r#""C:\a b\uninstall.exe""#), false), Setup::Nsis);
+    }
+
+    #[test]
+    fn knows_the_second_copy_of_inno() {
+        assert_eq!(["App (Current user)", "App (Alle gebruikers)", "App"].map(without_mark), ["App"; 3]);
     }
 
     #[test]

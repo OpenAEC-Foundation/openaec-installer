@@ -123,6 +123,7 @@ impl View {
         let version = copies.iter().filter_map(|i| i.version.clone()).min_by(|a, b| compare(a, b));
         let status = match (copies.is_empty(), release.is_some() && version.is_some()) {
             (true, _) => Status::NotInstalled,
+            _ if copies.iter().all(|i| i.setup == Setup::Elsewhere) => Status::Installed,
             (_, false) => Status::Unknown,
             _ if state.outdated(&app.id).is_empty() => Status::Installed,
             _ => Status::UpdateAvailable,

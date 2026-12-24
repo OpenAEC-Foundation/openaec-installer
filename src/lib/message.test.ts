@@ -11,7 +11,7 @@ const state = (part: Partial<AppState> = {}): AppState => ({
   refused: false, ready: false, copies: [], problem: null, work: null, last: null, ...part,
 });
 const key = (part: Partial<AppState>, everywhere: AppState["problem"] = null) => messageFor({ name: "A" }, state(part), everywhere, clock)?.key;
-const copy = { version: "1.0", program: "a.exe", scope: "user" as const, oldName: null };
+const copy = { version: "1.0", program: "a.exe", scope: "user" as const, setup: "nsis" as const, oldName: null };
 
 describe("wat er bij een app staat", () => {
   it("is niets als alles goed is, en ook niet na annuleren", () => {
@@ -39,6 +39,7 @@ describe("wat er bij een app staat", () => {
 
   it("noemt dubbele installaties en een nieuwe naam", () => {
     expect(key({ copies: [copy, copy] })).toBe("app.copies");
+    expect(key({ copies: [{ ...copy, setup: "elsewhere" }] })).toBe("app.elsewhere");
     expect(key({ copies: [{ ...copy, oldName: "B" }], status: "updateAvailable", ready: true })).toBe("app.renamed");
   });
 

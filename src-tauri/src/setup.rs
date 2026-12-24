@@ -17,6 +17,10 @@ pub enum Setup {
     Msi,
     /// Linux: één bestand in de map van de launcher.
     AppImage,
+    /// Niet door de launcher geïnstalleerd, maar bijvoorbeeld met flatpak of het pakketbeheer
+    /// van Linux. De launcher kan haar openen; bijwerken en verwijderen gaat daar.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Elsewhere,
     /// Een ander soort setup: die doorloopt de gebruiker zelf.
     Unknown,
 }
@@ -68,7 +72,7 @@ impl Setup {
             }
             // `/passive`: alleen een voortgangsbalk van Windows.
             Self::Msi => Call::new(msiexec(), &["/i", &path, "/passive", "/norestart"]),
-            Self::AppImage | Self::Unknown => Call::new(path, &[]),
+            Self::AppImage | Self::Elsewhere | Self::Unknown => Call::new(path, &[]),
         }
     }
 
@@ -88,7 +92,7 @@ impl Setup {
             }
             Self::Inno => &["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
             Self::Nsis => &["/S"],
-            Self::AppImage | Self::Unknown => &[],
+            Self::AppImage | Self::Elsewhere | Self::Unknown => &[],
         };
         args.extend(more.iter().map(ToString::to_string));
         Call { program, args }

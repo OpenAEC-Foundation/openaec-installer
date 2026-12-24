@@ -35,6 +35,7 @@ export function messageFor(app: Pick<App, "name">, state: AppState, everywhere: 
     if (status === "updateAvailable") return info("problem.noMatchingSetup");
   }
   if (copies.length > 1) return info("app.copies", { count: copies.length });
+  if (copies.some((copy) => copy.setup === "elsewhere")) return info("app.elsewhere");
   const from = copies.find((copy) => copy.oldName)?.oldName;
   if (from && status === "updateAvailable") return info("app.renamed", { from, to: app.name });
   return null;

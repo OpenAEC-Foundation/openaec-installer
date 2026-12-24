@@ -24,6 +24,8 @@ export interface Copy {
   version: string | null;
   program: string | null;
   scope: "user" | "machine";
+  /** `elsewhere`: niet door de launcher geïnstalleerd. */
+  setup: "nsis" | "inno" | "msi" | "appimage" | "elsewhere" | "unknown";
   oldName: string | null;
 }
 

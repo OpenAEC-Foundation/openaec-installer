@@ -10,9 +10,9 @@ mod unix;
 mod windows;
 
 #[cfg(unix)]
-pub use unix::{is_running, run};
+pub use unix::{is_running, keep_pipes_private, own_environment, run};
 #[cfg(windows)]
-pub use windows::{is_running, run};
+pub use windows::{is_running, keep_pipes_private, own_environment, run};
 
 /// Start een app, los van de launcher: ze blijft open als de launcher sluit.
 pub fn start(program: &Path) -> Result<(), Problem> {
@@ -30,6 +30,7 @@ pub fn start_with(program: &Path, args: &[&str]) -> Result<(), Problem> {
     if let Some(folder) = program.parent() {
         command.current_dir(folder);
     }
+    own_environment(&mut command);
     #[cfg(unix)]
     unix::detach(&mut command);
     let mut child = command.spawn().map_err(|e| Problem::failed("start", e))?;

@@ -48,8 +48,7 @@ struct Gateway {
 
 /// Draait tot het AI-programma de verbinding sluit.
 pub fn serve() {
-    #[cfg(windows)]
-    keep_pipes_private();
+    crate::system::keep_pipes_private();
     let gateway = Gateway::new(Settings::now, crate::folders::state().map(|d| d.join("commands")));
     let gateway = Arc::new(Gateway { ask: Box::new(|name| drop(super::agent::ask(None, name))), ..gateway });
     let output = Arc::new(Mutex::new(std::io::stdout()));
@@ -88,20 +87,6 @@ pub fn call(tool: &str, arguments: &Value) -> Result<String, String> {
     let answer = answer?;
     let text = answer["content"].as_array().into_iter().flatten().filter_map(|part| part["text"].as_str()).collect::<Vec<_>>().join("\n");
     if answer["isError"] == true { Err(text) } else { Ok(text) }
-}
-
-/// Op Windows erft elk programma dat de server start ook de pijpen naar het
-/// AI-programma. Een app die openblijft, houdt die dan vast.
-#[cfg(windows)]
-fn keep_pipes_private() {
-    use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT};
-    use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE};
-    for id in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
-        // SAFETY: alleen een vlag op de eigen handles; een ongeldige handle geeft een fout terug.
-        unsafe {
-            SetHandleInformation(GetStdHandle(id), HANDLE_FLAG_INHERIT, 0);
-        }
-    }
 }
 
 impl Gateway {

@@ -33,7 +33,7 @@ mod tests {
     fn every_text_is_there_in_every_language() {
         assert_eq!(text("xx", "tray.quit"), text("en", "tray.quit"));
         for language in TEXTS.keys() {
-            for key in ["tray.open", "tray.quit", "tray.current", "tray.finishing", "tray.finishingText", "home.check", "webFiles.open", "webFiles.save"] {
+            for key in ["tray.open", "tray.quit", "tray.current", "tray.finishing", "tray.finishingText", "tray.finishingWaiting", "home.check", "webFiles.open", "webFiles.save"] {
                 assert_ne!(text(language, key), key, "{language}");
             }
             for key in ["tray.updates", "tray.ready"] {

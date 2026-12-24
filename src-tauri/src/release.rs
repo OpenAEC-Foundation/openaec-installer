@@ -75,7 +75,7 @@ impl Release {
             Setup::AppImage => find(Format::AppImage, false),
             Setup::Nsis | Setup::Inno if scope == Scope::User => find(Format::Exe, true).or_else(|| find(Format::Exe, false)),
             Setup::Nsis | Setup::Inno => find(Format::Exe, false),
-            Setup::Unknown => None,
+            Setup::Elsewhere | Setup::Unknown => None,
         }
     }
 }

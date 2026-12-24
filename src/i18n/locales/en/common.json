@@ -68,7 +68,8 @@
     "waiting": "Close {{name}} and the update continues by itself. If you do not see it, look at the icons next to the clock.",
     "refused": "Version {{version}} has no valid signature, so the launcher does not install it.",
     "copies": "Installed {{count}} times on this computer. Updating and removing covers all of them.",
-    "renamed": "After the update {{from}} is called {{to}}."
+    "renamed": "After the update {{from}} is called {{to}}.",
+    "elsewhere": "Not installed by the launcher. Update it where you got it."
   },
   "problem": {
     "offline": "GitHub cannot be reached. Are you online?",
@@ -78,6 +79,7 @@
     "noReleases": "There is no version to install yet.",
     "nothingForSystem": "There is no version for this system yet.",
     "noMatchingSetup": "The new version does not match how this app was installed. Get it through What's new.",
+    "notOurs": "This app was not installed by the launcher. Update or remove it where you got it.",
     "notSigned": "The download is not signed. Nothing was installed.",
     "badSignature": "The signature of the download is wrong. Nothing was installed.",
     "cancelled": "Cancelled. Nothing was changed.",
@@ -183,7 +185,8 @@
     "ready_one": "An update is ready",
     "ready_other": "{{count}} updates are ready",
     "finishing": "OpenAEC closes in a moment",
-    "finishingText": "Your apps are updated first."
+    "finishingText": "Your apps are updated first.",
+    "finishingWaiting": "Close {{names}} and the update is finished first."
   },
   "webFiles": {
     "open": "Open project",

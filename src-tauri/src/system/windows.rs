@@ -10,6 +10,22 @@ use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, Que
 use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
+/// Alleen bij een AppImage wijst de omgeving naar het programma zelf.
+pub fn own_environment(_: &mut Command) {}
+
+/// Elk programma dat dit start, erft ook de pijpen naar wie dit zelf startte, zoals een
+/// agent die de uitvoer leest. Een programma dat openblijft, houdt die dan vast.
+pub fn keep_pipes_private() {
+    use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT};
+    use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE};
+    for id in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        // SAFETY: alleen een vlag op de eigen handles; een ongeldige handle geeft een fout terug.
+        unsafe {
+            SetHandleInformation(GetStdHandle(id), HANDLE_FLAG_INHERIT, 0);
+        }
+    }
+}
+
 fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain([0]).collect()
 }

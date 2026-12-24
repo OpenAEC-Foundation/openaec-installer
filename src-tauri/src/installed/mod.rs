@@ -8,6 +8,8 @@ use std::path::PathBuf;
 
 #[cfg(target_os = "linux")]
 pub mod linux;
+#[cfg(target_os = "linux")]
+mod menu;
 #[cfg(windows)]
 mod windows;
 

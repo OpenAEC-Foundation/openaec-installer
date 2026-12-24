@@ -422,9 +422,7 @@ impl Launcher {
         self.work(app, Step::Removing, |job| {
             self.scan();
             let copies = job.copies();
-            if copies.is_empty() {
-                return Err(Problem::NotInstalled);
-            }
+            ours(&copies)?;
             let programs = programs(&copies)?;
             let _away = self.world.keep_ai_away(app, &programs);
             let (_turn, _) = job.when_closed(&programs, false)?;
@@ -467,6 +465,12 @@ impl Launcher {
         !lock(&self.state).work.is_empty()
     }
 
+    /// De apps die de gebruiker eerst moet sluiten.
+    pub fn waiting_for(&self) -> Vec<String> {
+        let state = lock(&self.state);
+        catalog::apps().filter(|app| state.work.get(&app.id).is_some_and(|w| w.step == Step::Waiting)).map(|app| app.name.clone()).collect()
+    }
+
     /// Werk de launcher zelf bij. Wie dit aanroept, sluit of herstart hem daarna;
     /// `may_close` zegt of dat kan. Ander werk gaat voor.
     pub fn update_self(&self, may_close: &dyn Fn() -> Result<(), Problem>) -> Result<Next, Problem> {
@@ -504,6 +508,15 @@ impl Launcher {
 
 fn known(id: &str) -> Result<&'static App, Problem> {
     catalog::app(id).ok_or_else(|| Problem::UnknownApp { id: id.into() })
+}
+
+/// Kan de launcher deze app bijwerken of verwijderen?
+fn ours(copies: &[Installation]) -> Result<(), Problem> {
+    match copies {
+        [] => Err(Problem::NotInstalled),
+        _ if copies.iter().all(|i| i.setup == Setup::Elsewhere) => Err(Problem::NotOurs),
+        _ => Ok(()),
+    }
 }
 
 /// De programma's van deze installaties. Een setup sluit soms elke app met dezelfde naam,
@@ -590,9 +603,7 @@ impl Job<'_> {
     }
 
     fn update(&self, who: Who) -> Result<Done, Problem> {
-        if self.copies().is_empty() {
-            return Err(Problem::NotInstalled);
-        }
+        ours(&self.copies())?;
         // De app zag een update, dus kijk vers: de launcher kan een oudere versie kennen.
         let release = self.release(who == Who::FromApp)?;
         let (plan, outdated) = {

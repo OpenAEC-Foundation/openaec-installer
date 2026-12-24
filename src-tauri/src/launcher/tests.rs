@@ -578,3 +578,18 @@ fn writes_down_which_apps_may_leave_their_update_to_the_launcher() {
     assert!(next.settings().tray && next.snapshot().checked_at.is_some());
     assert_eq!(view(&next, APP).latest, Some("3.0".into()));
 }
+
+#[test]
+fn an_app_from_elsewhere_only_opens() {
+    let theirs = Installation { version: None, ..copy("", "/bin/calc", Scope::User, Setup::Elsewhere) };
+    let fake = with(vec![theirs]);
+    let launcher = fake.launcher();
+    let snapshot = launcher.snapshot();
+    let app = snapshot.apps.iter().find(|a| a.id == APP).unwrap();
+    assert_eq!((app.status, app.ready), (snapshot::Status::Installed, false));
+    for refused in [launcher.install(APP, Who::Person), launcher.update(APP, Who::Person), launcher.uninstall(APP)] {
+        assert_eq!(refused, Err(Problem::NotOurs));
+    }
+    launcher.start(APP).unwrap();
+    assert_eq!(fake.log(), ["start /bin/calc"]);
+}

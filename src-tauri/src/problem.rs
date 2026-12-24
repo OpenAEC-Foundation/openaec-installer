@@ -20,6 +20,8 @@ pub enum Problem {
     NothingForSystem,
     /// De release heeft geen setup van de soort waarmee de app geïnstalleerd is.
     NoMatchingSetup,
+    /// De app kwam er niet met de launcher op.
+    NotOurs,
     /// Niet ondertekend, of de handtekening klopt niet: er is niets gestart.
     NotSigned,
     BadSignature { detail: String },
@@ -83,6 +85,7 @@ impl fmt::Display for Problem {
             Self::NoReleases => write!(f, "This app has no release yet."),
             Self::NothingForSystem => write!(f, "The latest release has nothing for this system."),
             Self::NoMatchingSetup => write!(f, "The latest release has no setup of the kind this app was installed with."),
+            Self::NotOurs => write!(f, "This app was not installed by the launcher. Update or remove it where it came from."),
             Self::NotSigned => write!(f, "The download is not signed. Nothing was started."),
             Self::BadSignature { detail } => write!(f, "The signature of the download is wrong ({detail}). Nothing was started."),
             Self::Cancelled => write!(f, "Cancelled. Nothing was changed."),

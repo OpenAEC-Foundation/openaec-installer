@@ -14,7 +14,7 @@ import { appById } from "./data/catalog";
 import { useLauncher } from "./lib/launcher";
 import { usePreferences, type Preferences } from "./lib/preferences";
 import { closeTab, openTab, type TabState } from "./lib/tabs";
-import { appWindow, inTauri } from "./lib/tauri";
+import { inTauri } from "./lib/tauri";
 import { useAi } from "./lib/useAi";
 import "./App.css";
 
@@ -26,7 +26,9 @@ export default function App({ saved }: { saved: Preferences }) {
   const [search, setSearch] = useState("");
 
   // Het venster gaat pas open als er iets in staat.
-  useEffect(() => void appWindow?.show(), []);
+  useEffect(() => {
+    if (inTauri) void invoke("show_window");
+  }, []);
   // De tray en de meldingen spreken dezelfde taal.
   useEffect(() => {
     if (inTauri) void invoke("set_language", { language: i18n.language });

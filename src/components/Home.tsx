@@ -54,6 +54,7 @@ export default function Home({ hidden, view, aiConnected, search, onResetSearch,
   const menuFor = (app: App): MenuAction[] => {
     const now = state(app.id);
     const program = now?.copies.find((copy) => copy.program)?.program;
+    const elsewhere = now?.copies.every((copy) => copy.setup === "elsewhere");
     const { webUrl, siteUrl } = app;
     const page = now?.pageUrl;
     const menu: (MenuAction | false)[] = [
@@ -65,7 +66,7 @@ export default function Home({ hidden, view, aiConnected, search, onResetSearch,
       // Van een webtool is niet altijd bekend waar hij gemaakt wordt; dan komt de melding hier binnen.
       { id: "feedback", label: t("actions.feedback"), icon: "ui.feedback", run: () => visit(`https://github.com/${app.repo ?? LAUNCHER.repo}/issues/new`) },
       !!program && { id: "reveal", label: t("actions.reveal"), icon: "file.reveal", separate: true, run: () => void revealItemInDir(program).catch(() => {}) },
-      installed(app) && { id: "uninstall", label: t("actions.uninstall"), icon: "edit.delete", danger: true, separate: !program, disabled: !!now?.work, run: () => setRemoval(app) },
+      installed(app) && !elsewhere && { id: "uninstall", label: t("actions.uninstall"), icon: "edit.delete", danger: true, separate: !program, disabled: !!now?.work, run: () => setRemoval(app) },
     ];
     return menu.filter((action) => action !== false);
   };

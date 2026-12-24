@@ -19,6 +19,7 @@ For an AI agent:
                                         openaec_command_search or openaec_command_run";
 
 pub fn run(args: impl IntoIterator<Item = String>) -> i32 {
+    crate::system::keep_pipes_private();
     let mut args: Vec<String> = args.into_iter().collect();
     // Alles is een opdracht; dit is alleen de korte vorm.
     if args.first().is_some_and(|arg| arg == "connect") && args.len() <= 2 {
