@@ -1,38 +1,38 @@
-.tool-menu {
+.menu {
   position: relative;
 }
 
-.tool-menu-list {
+.menu-list {
   position: absolute;
   right: 0;
   z-index: 20;
   min-width: 220px;
 }
 
-.tool-menu-list--down {
+.menu-list--down {
   top: calc(100% + 4px);
 }
 
-.tool-menu-list--up {
+.menu-list--up {
   bottom: calc(100% + 4px);
 }
 
-.tool-menu-list button {
-  font-size: 13px;
+.menu-list button {
+  font-size: var(--text-normal);
   white-space: nowrap;
 }
 
-.tool-menu-list button:focus-visible {
+.menu-list button:focus-visible {
   outline: none;
   background: var(--oa-hover);
 }
 
-.tool-menu-list button:disabled {
+.menu-list button:disabled {
   color: var(--oa-text-disabled);
   cursor: default;
   background: none;
 }
 
-.tool-menu-list .oa-danger .oa-icon {
+.menu-list .oa-danger .oa-icon {
   --icon-accent: currentColor;
 }

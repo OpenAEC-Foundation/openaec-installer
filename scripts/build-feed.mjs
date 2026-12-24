@@ -4,7 +4,7 @@
 // bestanden). De installer leest dit ene bestand van GitHub Pages in plaats van
 // per tool de GitHub API, die zonder account 60 aanvragen per uur per netwerk
 // toestaat. Kiezen welke setup bij het platform past, doet de installer zelf
-// (src-tauri/src/github.rs).
+// (src-tauri/src/release.rs).
 //
 //   GITHUB_TOKEN=… node scripts/build-feed.mjs --out site/releases.json
 //
@@ -17,13 +17,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** De repositories in src/data/catalog.ts, ook die van de installer zelf. */
-export function catalogRepos(source) {
-  const repos = new Set();
-  for (const m of source.matchAll(/\brepo: "([\w.-]+\/[\w.-]+)"/g)) repos.add(m[1]);
-  const self = source.match(/SELF_REPO = "([\w.-]+\/[\w.-]+)"/);
-  if (self) repos.add(self[1]);
-  return [...repos].sort((a, b) => a.localeCompare(b));
+/** De repositories in src/data/catalog.json, ook die van de installer zelf. */
+export function catalogRepos({ launcher, apps }) {
+  const repos = [launcher, ...apps].flatMap((app) => app.repo ?? []);
+  return [...new Set(repos)].sort((a, b) => a.localeCompare(b));
 }
 
 /** Alleen wat de installer gebruikt uit een release van de API. */
@@ -68,7 +65,7 @@ if (import.meta.url === `file://${process.argv[1].replaceAll("\\", "/").replace(
   const out = process.argv[process.argv.indexOf("--out") + 1] ?? "site/releases.json";
   const token = process.env.GITHUB_TOKEN;
   if (!token) console.warn("Zonder GITHUB_TOKEN geldt de limiet van 60 aanvragen per uur.");
-  const repos = catalogRepos(readFileSync(join(ROOT, "src/data/catalog.ts"), "utf8"));
+  const repos = catalogRepos(JSON.parse(readFileSync(join(ROOT, "src/data/catalog.json"), "utf8")));
   const releases = {};
   const failed = [];
   for (const repo of repos) {

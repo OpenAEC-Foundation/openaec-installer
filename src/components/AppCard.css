@@ -1,29 +1,10 @@
-.tool-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 16px;
-  list-style: none;
-}
-
-.tool-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-  padding: 20px;
-  background: var(--oa-raised);
-  border: 1px solid var(--oa-border);
-  border-radius: var(--oa-radius-medium);
-}
-
-.tool-card > .tool-menu {
+.app-card > .menu {
   position: absolute;
   top: 10px;
   right: 10px;
 }
 
-.tool-main {
+.app-main {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -38,83 +19,83 @@
   cursor: pointer;
 }
 
-.tool-main:hover .tool-name {
+.app-main:hover .app-name {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.tool-main:focus-visible {
+.app-main:focus-visible {
   outline: 2px solid var(--oa-focus);
   outline-offset: 4px;
 }
 
-.tool-logo {
+.app-logo {
   display: grid;
   place-items: center;
   flex: none;
   color: var(--oa-text-secondary);
 }
 
-.tool-logo img {
+.app-logo img {
   display: block;
   object-fit: contain;
   border-radius: 20%;
 }
 
-.tool-text {
+.app-text {
   flex: 1;
   display: grid;
   gap: 4px;
   min-width: 0;
 }
 
-.tool-name {
+.app-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: var(--oa-weight-semibold) 15px / 1.4 var(--oa-font-body);
+  font: var(--oa-weight-semibold) var(--text-heading) / 1.4 var(--oa-font-body);
 }
 
 /* Ruimte voor de knop met drie puntjes. */
-.tool-main .tool-name {
+.app-main .app-name {
   padding-right: 26px;
 }
 
-.tool-tagline {
+.app-tagline {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--text-normal);
   line-height: 1.4;
   color: var(--oa-text-secondary);
 }
 
-.tool-meta {
+.app-meta {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12px;
+  font-size: var(--text-small);
   line-height: 1.5;
   color: var(--oa-text-secondary);
   white-space: nowrap;
 }
 
-.tool-meta b {
+.app-meta b {
   font-weight: var(--oa-weight-semibold);
   color: var(--oa-text);
 }
 
-.tool-version {
+.app-version {
   font-family: var(--oa-font-numbers);
   font-variant-numeric: tabular-nums;
 }
 
-.tool-version b {
+.app-version b {
   font-weight: var(--oa-weight-regular);
   color: var(--oa-accent-text);
 }
 
-.tool-foot {
+.app-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -123,61 +104,73 @@
   min-height: 36px;
 }
 
-.tool-foot > .tool-version {
-  font-size: 12px;
+.app-foot > .app-version {
+  font-size: var(--text-small);
   color: var(--oa-text-secondary);
 }
 
-.tool-buttons {
+.app-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
 }
 
-.tool-buttons .oa-button {
+.app-buttons .oa-button {
   justify-content: center;
   height: 36px;
   min-width: 80px;
   font-weight: var(--oa-weight-medium);
 }
 
-/* Op een geïnstalleerde app vullen de knoppen de hele breedte. */
-.tool-buttons--wide {
+/* Op een geïnstalleerde app, en zolang er iets loopt, vullen de knoppen de hele breedte. */
+.app-buttons--wide {
   flex: 1;
 }
 
-.tool-buttons--wide > * {
-  flex: 1 1 0;
+.app-buttons--wide > * {
+  flex: 1 1 auto;
 }
 
-.tool-progress {
+.app-buttons--wide > .app-progress + .oa-button {
+  flex: none;
+}
+
+.app-progress {
   display: grid;
   gap: 6px;
   min-width: 176px;
-  font-size: 12px;
+  font-size: var(--text-small);
   line-height: 1.3;
   color: var(--oa-text-secondary);
 }
 
 .oa-progress > .indeterminate {
   width: 35%;
-  animation: tool-progress-slide 1.2s ease-in-out infinite;
+  animation: progress-slide 1.2s ease-in-out infinite;
 }
 
-@keyframes tool-progress-slide {
+@keyframes progress-slide {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
 }
 
-.tool-message {
-  font-size: 12.5px;
+.app-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-small);
   line-height: 1.45;
   color: var(--oa-text-secondary);
-  user-select: text;
-  -webkit-user-select: text;
-  overflow-wrap: anywhere;
 }
 
-.tool-message--error {
+.app-message > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.app-message--error {
   color: var(--oa-error);
 }

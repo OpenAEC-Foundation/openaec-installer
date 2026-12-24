@@ -8,6 +8,7 @@
 //! installer het opnieuw bij elke start en vlak voor hij zichzelf bijwerkt.
 
 use super::Settings;
+use crate::problem::Problem;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -29,11 +30,11 @@ fn text(settings: &Settings, launcher: &Path) -> Value {
     json!({ "version": 1, "launcher": launcher, "apps": apps })
 }
 
-pub fn write(settings: &Settings) -> Result<(), String> {
+pub fn write(settings: &Settings) -> Result<(), Problem> {
     match path() {
         Some(path) if settings.chosen => {
             let text = text(settings, &super::own_program()?);
-            crate::folders::write(&path, &serde_json::to_vec_pretty(&text).map_err(|e| e.to_string())?)
+            crate::folders::write(&path, &serde_json::to_vec_pretty(&text).map_err(|e| Problem::unwritable(&path, e))?)
         }
         _ => Ok(()),
     }

@@ -81,7 +81,7 @@
   outline: 0;
   background: none;
   color: var(--oa-text);
-  font: 13px / 1.4 var(--oa-font-body);
+  font: var(--text-normal) / 1.4 var(--oa-font-body);
 }
 
 .titlebar-search input::placeholder {
@@ -89,7 +89,7 @@
 }
 
 .titlebar-search kbd {
-  font: 11px / 1 var(--oa-font-body);
+  font: var(--oa-size-label) / 1 var(--oa-font-body);
   white-space: nowrap;
 }
 
@@ -104,7 +104,7 @@
   margin-left: 20px;
 }
 
-.titlebar-button {
+.titlebar-controls button {
   display: grid;
   place-items: center;
   width: 46px;
@@ -114,20 +114,20 @@
   cursor: default;
 }
 
-.titlebar-button:hover {
+.titlebar-controls button:hover {
   background: var(--oa-hover);
 }
 
-.titlebar-button:active {
+.titlebar-controls button:active {
   background: var(--oa-pressed);
 }
 
-.titlebar-close:hover {
+.titlebar-controls .titlebar-close:hover {
   background: #e81123;
   color: #fff;
 }
 
-.titlebar-close:active {
+.titlebar-controls .titlebar-close:active {
   background: #c50f1f;
   color: #fff;
 }

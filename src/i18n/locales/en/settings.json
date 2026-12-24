@@ -1,43 +1,24 @@
 {
   "title": "Settings",
-  "resetToDefaults": "Reset to Defaults",
-  "resetConfirm": "Are you sure you want to reset all settings to their default values?",
-  "tabs": {
-    "general": "General",
-    "updates": "Updates",
-    "appearance": "Appearance",
-    "about": "About"
-  },
-  "general": {
-    "application": "Application",
-    "language": "Language"
-  },
-  "appearance": {
-    "theme": "Theme",
-    "themeDescription": "Choose a color theme for the application.",
+  "theme": {
+    "title": "Theme",
     "light": "Light",
     "dark": "Dark",
     "blueprint": "Blueprint",
-    "highContrastDark": "High contrast dark",
-    "highContrastLight": "High contrast light",
-    "textSize": "Text size",
-    "textSizes": {
-      "compact": "Compact",
-      "standard": "Standard",
-      "large": "Large"
-    }
+    "high-contrast-light": "High contrast light",
+    "high-contrast-dark": "High contrast dark"
   },
-  "about": {
-    "appName": "OpenAEC Installer",
-    "version": "Version",
-    "framework": "Framework",
-    "license": "License",
-    "description": "Central hub for the OpenAEC Foundation's open-source construction software: install, update and launch all tools.",
-    "website": "open-aec.com",
-    "upToDate": "You're on the latest version.",
-    "updateAvailable": "New version available: v{{version}}"
+  "reading": {
+    "title": "Text",
+    "textSize": "Text size",
+    "compact": "Compact",
+    "standard": "Standard",
+    "large": "Large",
+    "language": "Language",
+    "computer": "Same as the computer"
   },
   "updates": {
+    "title": "Updates",
     "automatic": "Update apps automatically",
     "automaticText": "Updates apps once they are closed. An open app is left alone.",
     "notify": "Notify me about updates",
@@ -45,5 +26,15 @@
     "tray": "Keep running in the tray",
     "trayText": "When you close the window, the installer keeps looking for updates. Quit it from the icon.",
     "trayMissing": "This system has no tray. The installer stops when you close the window."
+  },
+  "about": {
+    "title": "About",
+    "text": "All open source building software of the OpenAEC Foundation in one place.",
+    "version": "Version {{version}}",
+    "current": "the latest",
+    "available": "{{version}} is ready",
+    "update": "Update",
+    "source": "Source code",
+    "license": "License CC BY-SA 4.0"
   }
 }

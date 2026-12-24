@@ -72,6 +72,14 @@ impl Server<'_> {
         }
     }
 
+    /// How to begin. Not every app has documents or files, so this names only commands that are there.
+    fn instructions(&self) -> String {
+        let begin = [("document.inspect", "reads the open document"), ("app.folders", "says where you may open and save files")];
+        let begin: Vec<String> = begin.iter().filter(|(id, _)| self.commands.iter().any(|c| c.id == *id)).map(|(id, what)| format!("{id} {what}")).collect();
+        let begin = if begin.is_empty() { String::new() } else { format!(": {}", begin.join(", ")) };
+        format!("{} does everything through commands. Find them with {app}_command_search and run them with {app}_command_run{begin}.", self.name, app = self.app)
+    }
+
     /// Answer one JSON-RPC message; `None` for a notification.
     pub fn handle(&mut self, message: &Value) -> Option<Value> {
         let id = message.get("id")?.clone();
@@ -83,7 +91,7 @@ impl Server<'_> {
                     "protocolVersion": if PROTOCOLS.contains(&asked) { asked } else { PROTOCOLS[0] },
                     "capabilities": { "tools": {} },
                     "serverInfo": { "name": format!("openaec-{}", self.app), "title": self.name, "version": self.version },
-                    "instructions": format!("{} does everything through commands. Find them with {app}_command_search and run them with {app}_command_run: document.inspect reads the open document, app.folders says where you may open and save files.", self.name, app = self.app),
+                    "instructions": self.instructions(),
                 }))
             }
             "ping" => Ok(json!({})),

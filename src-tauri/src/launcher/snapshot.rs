@@ -173,5 +173,8 @@ fn launcher(state: &State, own: Option<(Setup, Scope)>) -> View {
     view.version = Some(env!("CARGO_PKG_VERSION").into());
     view.size = file.and_then(|f| f.size);
     view.ready = file.is_some();
+    if own.is_none() {
+        view.problem = Some(Problem::ManagedElsewhere);
+    }
     view
 }

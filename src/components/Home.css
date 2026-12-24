@@ -1,38 +1,3 @@
-.home {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.home[hidden] {
-  display: none;
-}
-
-.home-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 24px 32px 32px;
-  background: var(--oa-frame);
-  color: var(--oa-text);
-}
-
-.home-scroll > * {
-  max-width: 1720px;
-  margin-inline: auto;
-}
-
-.home-scroll > * + * {
-  margin-top: 24px;
-}
-
-.home-scroll h2 {
-  margin-bottom: 12px;
-  font: var(--oa-weight-semibold) 15px / 1.4 var(--oa-font-body);
-}
-
 .home-toolbar {
   display: flex;
   align-items: center;
@@ -41,7 +6,7 @@
 
 .home-checked {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--oa-text-secondary);
   white-space: nowrap;
 }
@@ -53,17 +18,4 @@
 
 @keyframes home-spin {
   to { transform: rotate(360deg); }
-}
-
-.home-dialog-text {
-  padding: 16px 20px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.home-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  width: 100%;
 }

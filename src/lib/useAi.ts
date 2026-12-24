@@ -1,45 +1,44 @@
 /** Verbinden met AI: hoe het is ingesteld, en de knoppen om dat te veranderen. */
 import { useCallback, useEffect, useState } from "react";
-import { DESKTOP_TOOLS } from "../data/catalog";
-import { getAiStatus, setAiApp, setAiClient, setAiEnabled, type AiStatus } from "./api";
-import { compareVersions } from "./status";
-import type { Tools } from "./useTools";
+import { invoke } from "@tauri-apps/api/core";
+import type { Problem, Screen } from "./launcher";
+import { inTauri } from "./tauri";
 
-export function useAi({ installed, known }: Tools) {
+export interface AiStatus {
+  /** Een snap is afgesloten van andere programma's: daar werkt AI niet. */
+  available: boolean;
+  enabled: boolean;
+  apps: { id: string; allowed: boolean; supported: boolean }[];
+  clients: { id: string; name: string; connected: boolean }[];
+  /** Om zelf in een ander AI-programma te plakken. */
+  config: string;
+}
+
+export function useAi(screen: Screen | null) {
   const [status, setStatus] = useState<AiStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
 
-  const change = useCallback(async (action: Promise<AiStatus>) => {
+  const ask = useCallback(async (command: string, params?: Record<string, unknown>) => {
     try {
-      setStatus(await action);
-      setError(null);
+      setStatus(await invoke<AiStatus>(command, params));
+      setProblem(null);
     } catch (e) {
-      setError(String(e));
+      setProblem(e as Problem);
     }
   }, []);
 
-  // Na elke scan: de AI-verbinding werkt altijd met wat er nu geïnstalleerd is,
-  // ook als niemand het scherm voor AI opent.
+  // Een app die erbij komt of weggaat, staat meteen goed.
+  const installed = screen?.ready ? screen.apps.map((app) => app.copies.map((copy) => `${copy.program} ${copy.version}`)).join() : null;
   useEffect(() => {
-    if (!known) return;
-    void change(
-      getAiStatus(
-        DESKTOP_TOOLS.flatMap(({ id, name, commands }) => {
-          const { exePath: exe, version } = installed[id] ?? {};
-          if (!exe) return [];
-          const standard = commands && version && compareVersions(version, commands.since) >= 0;
-          return [{ id, name, exe, ...(standard ? { key: commands.key, cli: commands.cli } : {}) }];
-        }),
-      ),
-    );
-  }, [installed, known, change]);
+    if (inTauri && installed !== null) void ask("ai_status");
+  }, [installed, ask]);
 
   return {
     status,
-    error,
-    enable: (on: boolean) => change(setAiEnabled(on)),
-    allowApp: (id: string, allowed: boolean) => change(setAiApp(id, allowed)),
-    connect: (client: string, on: boolean) => change(setAiClient(client, on)),
+    problem,
+    enable: (on: boolean) => ask("ai_enable", { on }),
+    allowApp: (id: string, allowed: boolean) => ask("ai_allow_app", { id, allowed }),
+    connect: (client: string, on: boolean) => ask("ai_connect", { client, on }),
   };
 }
 

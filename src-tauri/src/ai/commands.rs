@@ -61,7 +61,7 @@ impl Commands {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        crate::folders::write(path, &serde_json::to_vec(self).map_err(|e| e.to_string())?)
+        Ok(crate::folders::write(path, &serde_json::to_vec(self).map_err(|e| e.to_string())?)?)
     }
 
     /// De lijst die `<app>-cli commands --json` geeft.

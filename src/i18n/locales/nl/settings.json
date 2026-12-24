@@ -1,43 +1,24 @@
 {
   "title": "Instellingen",
-  "resetToDefaults": "Standaardwaarden herstellen",
-  "resetConfirm": "Weet je zeker dat je alle instellingen wilt terugzetten naar de standaardwaarden?",
-  "tabs": {
-    "general": "Algemeen",
-    "updates": "Updates",
-    "appearance": "Uiterlijk",
-    "about": "Over"
-  },
-  "general": {
-    "application": "Applicatie",
-    "language": "Taal"
-  },
-  "appearance": {
-    "theme": "Thema",
-    "themeDescription": "Kies een kleurthema voor de applicatie.",
+  "theme": {
+    "title": "Thema",
     "light": "Licht",
     "dark": "Donker",
     "blueprint": "Blueprint",
-    "highContrastDark": "High contrast donker",
-    "highContrastLight": "High contrast licht",
-    "textSize": "Tekstgrootte",
-    "textSizes": {
-      "compact": "Compact",
-      "standard": "Standaard",
-      "large": "Groot"
-    }
+    "high-contrast-light": "Hoog contrast licht",
+    "high-contrast-dark": "Hoog contrast donker"
   },
-  "about": {
-    "appName": "OpenAEC Installer",
-    "version": "Versie",
-    "framework": "Framework",
-    "license": "Licentie",
-    "description": "Centrale hub voor de open source bouwsoftware van de OpenAEC Foundation: installeren, bijwerken en starten van alle tools.",
-    "website": "open-aec.com",
-    "upToDate": "Je gebruikt de laatste versie.",
-    "updateAvailable": "Nieuwe versie beschikbaar: v{{version}}"
+  "reading": {
+    "title": "Tekst",
+    "textSize": "Tekstgrootte",
+    "compact": "Compact",
+    "standard": "Standaard",
+    "large": "Groot",
+    "language": "Taal",
+    "computer": "Zoals de computer"
   },
   "updates": {
+    "title": "Updates",
     "automatic": "Vanzelf bijwerken",
     "automaticText": "Werkt apps bij zodra ze dicht zijn. Een app die openstaat, blijft met rust.",
     "notify": "Melding bij een update",
@@ -45,5 +26,15 @@
     "tray": "Aan blijven in de tray",
     "trayText": "Sluit je het venster, dan blijft de installer updates bijhouden. Echt afsluiten doe je via het icoon.",
     "trayMissing": "Dit systeem heeft geen tray. Sluit je het venster, dan stopt de installer."
+  },
+  "about": {
+    "title": "Over",
+    "text": "Alle open source bouwsoftware van de OpenAEC Foundation op één plek.",
+    "version": "Versie {{version}}",
+    "current": "de nieuwste",
+    "available": "{{version}} staat klaar",
+    "update": "Bijwerken",
+    "source": "Broncode",
+    "license": "Licentie CC BY-SA 4.0"
   }
 }

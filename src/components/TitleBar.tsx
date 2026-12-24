@@ -1,80 +1,40 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AI_TAB, CATALOG_TAB, HUISSTIJL_TAB } from "../lib/tabs";
+import type { Page } from "../lib/tabs";
+import { appWindow } from "../lib/tauri";
 import B2Icon from "./B2Icon";
 import OpenAecLogo from "./OpenAecLogo";
 import "./TitleBar.css";
 
 interface TitleBarProps {
   active: string;
-  updateCount: number;
+  updates: number;
   showAi: boolean;
   search: string;
-  onSelect: (id: string) => void;
+  onSelect: (page: Page) => void;
   onSearch: (text: string) => void;
-  onSettings: () => void;
 }
 
 /** De bovenbalk: logo, onderdelen, zoeken, instellingen en de vensterknoppen. */
-function TitleBar({ active, updateCount, showAi, search, onSelect, onSearch, onSettings }: TitleBarProps) {
+export default function TitleBar({ active, updates, showAi, search, onSelect, onSearch }: TitleBarProps) {
   const { t } = useTranslation();
-  const [isMaximized, setIsMaximized] = useState(false);
-  const searchRef = useRef<HTMLInputElement>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const appWindowRef = useRef<any>(null);
+  const field = useRef<HTMLInputElement>(null);
 
-  const getWindow = useCallback(async () => {
-    if (!appWindowRef.current) {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      appWindowRef.current = getCurrentWindow();
-    }
-    return appWindowRef.current;
-  }, []);
-
-  // Ctrl+K springt naar het zoekveld, overal in de app.
+  // Ctrl+K springt naar het zoekveld, overal in de launcher.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
+        field.current?.select();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const updateMaximizedState = useCallback(async () => {
-    try {
-      const win = await getWindow();
-      const maximized = await win.isMaximized();
-      setIsMaximized(maximized);
-    } catch { /* not in Tauri */ }
-  }, [getWindow]);
-
-  useEffect(() => {
-    updateMaximizedState();
-
-    let cleanup: (() => void) | undefined;
-    getWindow()
-      .then((win) => win.onResized(() => updateMaximizedState()))
-      .then((unlisten) => { cleanup = unlisten; })
-      .catch(() => {});
-
-    return () => { cleanup?.(); };
-  }, [updateMaximizedState, getWindow]);
-
-  const handleMinimize = async () => (await getWindow()).minimize();
-  const handleMaximize = async () => (await getWindow()).toggleMaximize();
-  const handleClose = async () => (await getWindow()).close();
-
-  const handleDoubleClick = async (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest("button, input")) return;
-    (await getWindow()).toggleMaximize();
-  };
-
+  const pages: Page[] = showAi ? ["apps", "ai", "huisstijl"] : ["apps", "huisstijl"];
   return (
-    <div className="titlebar" onDoubleClick={handleDoubleClick}>
+    <div className="titlebar">
       <div className="titlebar-drag" data-tauri-drag-region />
 
       <div className="titlebar-brand">
@@ -85,14 +45,10 @@ function TitleBar({ active, updateCount, showAi, search, onSelect, onSearch, onS
       </div>
 
       <nav className="bar-group titlebar-nav" aria-label={t("nav.label")}>
-        {[
-          { id: CATALOG_TAB, label: t("nav.apps") },
-          ...(showAi ? [{ id: AI_TAB, label: t("ai.nav") }] : []),
-          { id: HUISSTIJL_TAB, label: t("tabs.huisstijl") },
-        ].map(({ id, label }) => (
-          <button key={id} aria-current={active === id ? "page" : undefined} onClick={() => onSelect(id)}>
-            {label}
-            {id === CATALOG_TAB && updateCount > 0 && <span className="titlebar-dot" role="img" aria-label={t("nav.updates", { count: updateCount })} />}
+        {pages.map((page) => (
+          <button key={page} aria-current={active === page ? "page" : undefined} onClick={() => onSelect(page)}>
+            {t(`nav.${page}`)}
+            {page === "apps" && updates > 0 && <span className="titlebar-dot" role="img" aria-label={t("tray.updates", { count: updates })} />}
           </button>
         ))}
       </nav>
@@ -100,11 +56,11 @@ function TitleBar({ active, updateCount, showAi, search, onSelect, onSearch, onS
       <label className="titlebar-search">
         <B2Icon id="view.search" />
         <input
-          ref={searchRef}
+          ref={field}
           type="search"
           value={search}
-          placeholder={t("search")}
-          aria-label={t("search")}
+          placeholder={t("nav.search")}
+          aria-label={t("nav.search")}
           spellCheck={false}
           onChange={(e) => onSearch(e.target.value)}
           onKeyDown={(e) => {
@@ -114,54 +70,39 @@ function TitleBar({ active, updateCount, showAi, search, onSelect, onSearch, onS
         <kbd>Ctrl K</kbd>
       </label>
 
-      <button className="bar-button" title={t("preferences")} aria-label={t("preferences")} onClick={onSettings}>
+      <button className="bar-button" aria-current={active === "settings" ? "page" : undefined} title={t("nav.settings")} aria-label={t("nav.settings")} onClick={() => onSelect("settings")}>
         <B2Icon id="ui.settings" />
       </button>
 
-      <div className="titlebar-controls">
-        <button
-          className="titlebar-button titlebar-minimize"
-          onClick={handleMinimize}
-          aria-label={t("minimize")}
-          tabIndex={-1}
-        >
-          <svg width="10" height="1" viewBox="0 0 10 1">
-            <rect width="10" height="1" fill="currentColor" />
-          </svg>
-        </button>
-
-        <button
-          className="titlebar-button titlebar-maximize"
-          onClick={handleMaximize}
-          aria-label={isMaximized ? t("restore") : t("maximize")}
-          tabIndex={-1}
-        >
-          {isMaximized ? (
-            <svg width="10" height="10" viewBox="0 0 10 10">
-              <rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1.2" />
-              <polyline points="2.5 2.5 2.5 0.5 9.5 0.5 9.5 7.5 7.5 7.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
-          ) : (
-            <svg width="10" height="10" viewBox="0 0 10 10">
-              <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
-          )}
-        </button>
-
-        <button
-          className="titlebar-button titlebar-close"
-          onClick={handleClose}
-          aria-label={t("close")}
-          tabIndex={-1}
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <line x1="0" y1="0" x2="10" y2="10" stroke="currentColor" strokeWidth="1.2" />
-            <line x1="10" y1="0" x2="0" y2="10" stroke="currentColor" strokeWidth="1.2" />
-          </svg>
-        </button>
-      </div>
+      <WindowButtons />
     </div>
   );
 }
 
-export default TitleBar;
+function WindowButtons() {
+  const { t } = useTranslation();
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    if (!appWindow) return;
+    const look = () => void appWindow!.isMaximized().then(setMaximized);
+    look();
+    const stop = appWindow.onResized(look);
+    return () => void stop.then((off) => off());
+  }, []);
+
+  const buttons = [
+    { id: "minimize", run: () => appWindow?.minimize() },
+    { id: maximized ? "restore" : "maximize", run: () => appWindow?.toggleMaximize() },
+    { id: "close", run: () => appWindow?.close() },
+  ];
+  return (
+    <div className="titlebar-controls">
+      {buttons.map(({ id, run }) => (
+        <button key={id} className={`titlebar-${id}`} aria-label={t(`window.${id}`)} title={t(`window.${id}`)} tabIndex={-1} onClick={() => void run()}>
+          <B2Icon id={`window.${id}`} />
+        </button>
+      ))}
+    </div>
+  );
+}

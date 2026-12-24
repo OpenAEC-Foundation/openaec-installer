@@ -1,0 +1,30 @@
+.card.launcher-update {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  border-left: 3px solid var(--oa-accent);
+}
+
+.launcher-update-text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-normal);
+  line-height: 1.5;
+  color: var(--oa-text-secondary);
+}
+
+.launcher-update-text b {
+  font-size: var(--text-normal);
+  font-weight: var(--oa-weight-semibold);
+  color: var(--oa-text);
+}
+
+.launcher-update-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.launcher-update-buttons .oa-button {
+  height: 36px;
+}

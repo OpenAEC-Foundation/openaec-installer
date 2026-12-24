@@ -1,38 +1,123 @@
 {
-  "appName": "OpenAEC Installer",
-  "search": "Zoek een app",
-  "refreshing": "Vernieuwen...",
-  "ok": "OK",
-  "cancel": "Annuleren",
-  "save": "Opslaan",
   "close": "Sluiten",
-  "preferences": "Instellingen",
-  "minimize": "Minimaliseren",
-  "maximize": "Maximaliseren",
-  "restore": "Herstellen",
+  "cancel": "Annuleren",
+  "nav": {
+    "label": "Onderdelen",
+    "apps": "Apps",
+    "ai": "AI",
+    "huisstijl": "Huisstijl",
+    "settings": "Instellingen",
+    "search": "Zoek een app",
+    "open": "Geopende webtools"
+  },
+  "window": {
+    "minimize": "Minimaliseren",
+    "maximize": "Maximaliseren",
+    "restore": "Herstellen",
+    "close": "Sluiten"
+  },
+  "home": {
+    "installed": "Geïnstalleerd",
+    "available": "Niet geïnstalleerd",
+    "web": "Webtools",
+    "filter": "Soort",
+    "filters": {
+      "all": "Alle apps",
+      "desktop": "Programma's",
+      "web": "Webtools"
+    },
+    "updateAll": "Alles bijwerken",
+    "check": "Controleren op updates",
+    "checking": "Controleren…",
+    "checked": "Gecontroleerd om {{time}}",
+    "notChecked": "Nog niet gecontroleerd",
+    "nothing": "Niets gevonden.",
+    "reset": "Alles tonen",
+    "by": "Door",
+    "version": "Versie"
+  },
   "actions": {
     "install": "Installeren",
     "update": "Bijwerken",
-    "launch": "Openen",
+    "updateTo": "Bijwerken naar {{version}}",
     "open": "Openen",
-    "github": "Broncode op GitHub",
-    "website": "Website",
-    "downloading": "Downloaden...",
-    "starting": "Installer starten...",
-    "cancel": "Annuleren",
-    "updating": "Bijwerken...",
+    "openWeb": "Webversie openen",
     "uninstall": "Verwijderen",
-    "uninstalling": "Verwijderen...",
     "more": "Meer over {{name}}",
     "details": "Details",
     "whatsNew": "Wat is er nieuw",
     "reveal": "Tonen in map",
-    "feedback": "Probleem melden",
-    "updateTo": "Bijwerken naar {{version}}"
+    "website": "Website",
+    "feedback": "Probleem melden"
   },
-  "versions": {
-    "current": "Versie",
-    "toInstall": "{{version}} · {{size}}"
+  "work": {
+    "queued": "Zo aan de beurt",
+    "downloading": "Downloaden",
+    "installing": "Installeren",
+    "removing": "Verwijderen"
+  },
+  "done": {
+    "installed": "Geïnstalleerd.",
+    "updated": "Bijgewerkt naar {{version}}.",
+    "reopened": "Bijgewerkt naar {{version}} en weer geopend.",
+    "current": "Versie {{version}} is de nieuwste.",
+    "removed": "Verwijderd.",
+    "restart": "Versie {{version}} staat klaar. Start Windows opnieuw op om het af te ronden."
+  },
+  "app": {
+    "waiting": "Sluit {{name}}, dan gaat het bijwerken vanzelf verder. Zie je {{name}} niet, kijk dan bij de pictogrammen naast de klok.",
+    "refused": "Versie {{version}} heeft geen geldige handtekening. Daarom installeert de launcher die niet.",
+    "copies": "Staat {{count}} keer op deze computer. Bijwerken en verwijderen geldt voor allemaal.",
+    "renamed": "Na het bijwerken heet {{from}} voortaan {{to}}."
+  },
+  "problem": {
+    "offline": "GitHub is niet te bereiken. Heb je internet?",
+    "github": "GitHub geeft een fout ({{status}}). Probeer het later opnieuw.",
+    "rateLimited": "GitHub geeft even geen versies door: er kwamen te veel vragen van dit netwerk. Binnen een uur werkt het weer.",
+    "rateLimitedUntil": "GitHub geeft even geen versies door: er kwamen te veel vragen van dit netwerk. Vanaf {{time}} werkt het weer.",
+    "noReleases": "Er is nog geen versie om te installeren.",
+    "nothingForSystem": "Voor dit systeem is er nog geen versie.",
+    "noMatchingSetup": "De nieuwe versie past niet bij hoe deze app geïnstalleerd is. Haal die zelf op via Wat is er nieuw.",
+    "notSigned": "De download heeft geen handtekening. Er is niets geïnstalleerd.",
+    "badSignature": "De handtekening van de download klopt niet. Er is niets geïnstalleerd.",
+    "cancelled": "Geannuleerd. Er is niets veranderd.",
+    "busy": "Er loopt al iets met deze app.",
+    "otherSetup": "Er loopt nog een andere installatie op deze computer. Probeer het daarna opnieuw.",
+    "noPermission": "Er is geen toestemming gegeven om te installeren.",
+    "setupFailed": "De installatie is mislukt (code {{exit}}).",
+    "notInstalled": "Deze app staat niet op deze computer.",
+    "programGone": "Het programma staat er niet meer. Installeer de app opnieuw.",
+    "open": "Deze app staat open. Bewaar je werk en sluit de app eerst.",
+    "cannotTell": "Niet te zien of deze app openstaat. Verwijder de app via de instellingen van Windows.",
+    "stillRemoving": "Het verwijderen is niet afgerond. Kijk in de instellingen van Windows.",
+    "managedElsewhere": "Deze launcher is op een andere manier geïnstalleerd. Werk hem daar bij.",
+    "unknownApp": "Deze app bestaat niet ({{id}}).",
+    "unreadable": "{{path}} is niet te lezen ({{detail}}).",
+    "unwritable": "{{path}} is niet te schrijven ({{detail}}).",
+    "brokenSettings": "{{path}} is beschadigd. Er is niets aan veranderd.",
+    "ownEntry": "In {{path}} staat al een eigen regel met de naam OpenAEC. Er is niets aan veranderd.",
+    "failed": "Dat is niet gelukt ({{detail}})."
+  },
+  "self": {
+    "available": "Nieuwe versie van de OpenAEC Installer",
+    "text": "Je hebt {{version}}, {{latest}} staat klaar. Hij sluit even en gaat daarna weer open.",
+    "later": "Later"
+  },
+  "details": {
+    "version": "Geïnstalleerde versie",
+    "latest": "Nieuwste versie",
+    "size": "Download",
+    "stage": "Fase",
+    "notInstalled": "Niet geïnstalleerd",
+    "unknown": "Onbekend",
+    "copies": "Installaties",
+    "user": "{{version}} voor jou",
+    "machine": "{{version}} voor iedereen"
+  },
+  "stage": {
+    "alpha": "Alpha",
+    "beta": "Beta",
+    "development": "In ontwikkeling"
   },
   "categories": {
     "calculatie": "Calculatie",
@@ -47,91 +132,17 @@
     "veld": "Veld",
     "gis": "Geo/GIS"
   },
+  "uninstall": {
+    "title": "{{name}} verwijderen?",
+    "text": "Het programma gaat van deze computer. Je bestanden en instellingen blijven staan."
+  },
   "tabs": {
-    "huisstijl": "Huisstijl",
     "close": "Tabblad sluiten",
     "reload": "Herladen",
-    "openHere": "Webversie in tabblad openen",
     "openExternal": "Openen in browser",
     "loading": "laden..."
   },
-  "selfUpdate": {
-    "available": "Nieuwe versie beschikbaar",
-    "description": "Je gebruikt v{{current}} — v{{latest}} van OpenAEC Installer staat klaar.",
-    "update": "Bijwerken",
-    "notes": "Wat is nieuw",
-    "dismiss": "Later",
-    "started": "De installer is gestart — volg de stappen. OpenAEC Installer wordt tijdens het bijwerken afgesloten; daarna kun je hem weer starten.",
-    "noInstaller": "Geen installer voor dit besturingssysteem in de laatste release — werk handmatig bij via GitHub.",
-    "updating": "De app wordt bijgewerkt en start zo opnieuw."
-  },
-  "errors": {
-    "no_releases": "Geen releases gevonden",
-    "rate_limited": "GitHub geeft tijdelijk geen versies door: de limiet van 60 aanvragen per uur voor dit netwerk is bereikt. Binnen het uur werkt het weer.",
-    "rateLimitedUntil": "GitHub geeft tijdelijk geen versies door: de limiet van 60 aanvragen per uur voor dit netwerk is bereikt. Vanaf {{time}} werkt het weer.",
-    "network": "Netwerkfout bij ophalen releases",
-    "noInstaller": "Geen installer voor dit besturingssysteem in de laatste release",
-    "installFailed": "Installatie starten mislukt",
-    "updateFailed": "Bijwerken mislukt"
-  },
-  "installerStarted": "De installer is gestart — doorloop de stappen. De status wordt daarna automatisch bijgewerkt.",
-  "installedDone": "Geïnstalleerd — je kunt de tool nu starten.",
-  "update": {
-    "waiting": "Sluit {{name}} om bij te werken. De OpenAEC Installer sluit de app niet zelf, zodat er geen werk verloren gaat.",
-    "done": "Bijgewerkt naar v{{version}}.",
-    "doneRelaunched": "Bijgewerkt naar v{{version}} en opnieuw gestart.",
-    "restartRequired": "Bijgewerkt naar v{{version}}. Start Windows opnieuw op om het af te ronden.",
-    "noMatchingSetup": "De laatste release heeft geen setup die past bij deze installatie ({{kind}}). Werk bij via de releasepagina op GitHub.",
-    "alreadyCurrent": "Al bijgewerkt (v{{version}}).",
-    "duplicate": "Staat {{count}} keer op deze pc: {{list}}. Bijwerken werkt elke kopie bij; verwijder er zo nodig één via Instellingen > Apps.",
-    "copyUser": "per gebruiker v{{version}}",
-    "copyMachine": "voor de hele pc v{{version}}",
-    "doneCopies": "{{count}} kopieën bijgewerkt naar v{{version}}.",
-    "renamed": "Bij bijwerken verandert de naam: {{from}} heet nu {{to}}.",
-    "renamedDone": "De oude installatie ({{from}}) is verwijderd; je hebt nu {{to}}."
-  },
-  "stage": {
-    "alpha": "Alpha",
-    "beta": "Beta",
-    "development": "In ontwikkeling"
-  },
-  "nav": {
-    "label": "Onderdelen",
-    "apps": "Apps",
-    "open": "Geopende webtools",
-    "updates": "{{count}} updates"
-  },
-  "home": {
-    "installed": "Geïnstalleerd",
-    "available": "Niet geïnstalleerd",
-    "web": "Webtools",
-    "updateAll": "Alles bijwerken",
-    "check": "Controleren op updates",
-    "checked": "Gecontroleerd om {{time}}",
-    "notChecked": "Nog niet gecontroleerd",
-    "nothing": "Niets gevonden.",
-    "reset": "Alles tonen",
-    "filter": "Soort",
-    "all": "Alle apps",
-    "desktop": "Programma's",
-    "webOnly": "Webtools",
-    "by": "Door"
-  },
-  "details": {
-    "version": "Geïnstalleerde versie",
-    "latest": "Nieuwste versie",
-    "size": "Download",
-    "stage": "Fase",
-    "notInstalled": "Niet geïnstalleerd"
-  },
-  "uninstall": {
-    "title": "{{name}} verwijderen?",
-    "text": "Het programma gaat van deze computer. Je bestanden en instellingen blijven staan.",
-    "done": "Verwijderd.",
-    "failed": "Verwijderen mislukt"
-  },
   "ai": {
-    "nav": "AI",
     "title": "Laat AI je apps gebruiken",
     "text": "Je AI-programma krijgt één verbinding: OpenAEC. Daarmee kan het de apps hieronder openen en erin werken. Een app die je later installeert, hoort er vanzelf bij.",
     "on": "Aan",
@@ -150,8 +161,8 @@
     "apps": "Apps die AI mag gebruiken",
     "unsupported": "Werkt nog niet met AI",
     "allow": "AI mag {{name}} gebruiken",
-    "noApps": "Er is nog geen app geïnstalleerd.",
-    "afterUpdate": "Start je AI-programma na het bijwerken opnieuw, dan werkt OpenAEC daar weer."
+    "afterUpdate": "Start je AI-programma na het bijwerken opnieuw, dan werkt OpenAEC daar weer.",
+    "launcher": "Apps installeren en bijwerken"
   },
   "tray": {
     "open": "OpenAEC Installer openen",

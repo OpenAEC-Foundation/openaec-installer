@@ -1,34 +1,6 @@
-.ai-view[hidden] {
-  display: none;
-}
-
-.ai-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 40px;
-}
-
-.ai-head h1 {
-  font: var(--oa-weight-semibold) 20px / 1.3 var(--oa-font-heading);
-}
-
-.ai-head p {
-  max-width: 640px;
-  margin-top: 4px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--oa-text-secondary);
-}
-
-.ai-head .oa-switch {
-  flex: none;
-  font-size: 13px;
-}
-
 .ai-note,
 .ai-connected {
-  font-size: 12.5px;
+  font-size: var(--text-small);
   line-height: 1.4;
   color: var(--oa-text-secondary);
 }
@@ -37,14 +9,7 @@
   color: var(--oa-success);
 }
 
-.ai-error {
-  font-size: 13px;
-  color: var(--oa-error);
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.tool-card.ai-client {
+.card.ai-client {
   gap: 4px;
 }
 
@@ -54,17 +19,11 @@
   margin-top: auto;
 }
 
-.ai-client .ai-note,
-.ai-client .ai-connected {
+.ai-client :is(.ai-note, .ai-connected) {
   margin-bottom: 10px;
 }
 
-.tool-card.ai-app {
+.card.ai-app {
   flex-direction: row;
   align-items: center;
-  gap: 14px;
-}
-
-.ai-app .tool-text {
-  flex: 1;
 }

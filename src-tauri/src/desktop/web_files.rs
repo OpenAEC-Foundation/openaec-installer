@@ -65,7 +65,7 @@ impl Registry {
         let mut files = self.read()?;
         files.retain(|_, file| file.path != path);
         files.insert(token, Bound { path: path.into(), digest: Sha256::digest(json).to_vec() });
-        folders::write(&self.0, &serde_json::to_vec(&files).map_err(|e| e.to_string())?)
+        Ok(folders::write(&self.0, &serde_json::to_vec(&files).map_err(|e| e.to_string())?)?)
     }
 
     fn open(&self, kinds: &Kinds, path: &Path) -> Result<Opened, String> {

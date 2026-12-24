@@ -7,6 +7,7 @@
 
 use super::ARGUMENT;
 use crate::folders;
+use crate::problem::Problem;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -87,23 +88,27 @@ fn ours(entry: &Value) -> bool {
     entry.as_object().is_some_and(|e| e.get("args") == Some(&json!([ARGUMENT])) && e.keys().all(|k| k == "command" || k == "args"))
 }
 
-fn read(path: &Path) -> Result<Map<String, Value>, String> {
+fn read(path: &Path) -> Result<Map<String, Value>, Problem> {
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
-        Err(e) => return Err(format!("{} is niet te lezen ({e})", path.display())),
+        Err(e) => return Err(Problem::unreadable(path, e)),
     };
     if bytes.iter().all(u8::is_ascii_whitespace) {
         return Ok(Map::new());
     }
     match serde_json::from_slice(&bytes) {
         Ok(Value::Object(root)) => Ok(root),
-        _ => Err(format!("{} is geen geldige JSON; er is niets aan gewijzigd", path.display())),
+        _ => Err(broken(path)),
     }
 }
 
+fn broken(path: &Path) -> Problem {
+    Problem::BrokenSettings { path: path.display().to_string() }
+}
+
 /// Zet de regel (`Some`) of haal hem weg (`None`).
-fn change(path: &Path, server: Option<&Path>) -> Result<(), String> {
+fn change(path: &Path, server: Option<&Path>) -> Result<(), Problem> {
     // Het AI-programma kan hetzelfde bestand net wijzigen (Claude Code doet dat
     // vaak). Is het tussen lezen en schrijven veranderd, dan opnieuw.
     for _ in 0..5 {
@@ -112,7 +117,7 @@ fn change(path: &Path, server: Option<&Path>) -> Result<(), String> {
         let current = root.get("mcpServers").and_then(|s| s.get(KEY));
         if current.is_some_and(|e| !ours(e)) {
             return match server {
-                Some(_) => Err(format!("{} heeft al een eigen regel \"{KEY}\"; er is niets aan gewijzigd", path.display())),
+                Some(_) => Err(Problem::OwnEntry { path: path.display().to_string() }),
                 None => Ok(()),
             };
         }
@@ -121,19 +126,19 @@ fn change(path: &Path, server: Option<&Path>) -> Result<(), String> {
         }
         let servers = root.entry("mcpServers").or_insert_with(|| json!({}));
         let Value::Object(servers) = servers else {
-            return Err(format!("mcpServers in {} is geen lijst; er is niets aan gewijzigd", path.display()));
+            return Err(broken(path));
         };
         match server {
             Some(server) => servers.insert(KEY.into(), entry(server)),
             // Niet `remove`: die zet de laatste regel op deze plek.
             None => servers.shift_remove(KEY),
         };
-        let text = serde_json::to_vec_pretty(&Value::Object(root)).map_err(|e| e.to_string())?;
+        let text = serde_json::to_vec_pretty(&Value::Object(root)).map_err(|e| Problem::unwritable(path, e))?;
         if std::fs::read(path).ok() == before {
             return folders::write(path, &text);
         }
     }
-    Err(format!("{} wordt steeds gewijzigd; probeer het opnieuw", path.display()))
+    Err(Problem::unwritable(path, "another program keeps changing it"))
 }
 
 fn connected(client: &Client) -> bool {
@@ -149,8 +154,8 @@ pub fn all() -> Vec<ClientStatus> {
         .collect()
 }
 
-pub fn connect(id: &str, on: bool, server: &Path) -> Result<(), String> {
-    let client = known().into_iter().find(|c| c.id == id).ok_or("Onbekend AI-programma.")?;
+pub fn connect(id: &str, on: bool, server: &Path) -> Result<(), Problem> {
+    let client = known().into_iter().find(|c| c.id == id).ok_or_else(|| Problem::Failed { detail: format!("There is no AI program {id}.") })?;
     change(&client.config, on.then_some(server))
 }
 
@@ -161,13 +166,10 @@ pub fn refresh(server: &Path) {
     }
 }
 
-pub fn disconnect_all() -> Result<(), String> {
-    let failed: Vec<String> = known().iter().filter(|c| connected(c)).filter_map(|c| change(&c.config, None).err()).collect();
-    if failed.is_empty() {
-        Ok(())
-    } else {
-        Err(failed.join("; "))
-    }
+/// Ook als er een niet lukt, gaan de andere eraf.
+pub fn disconnect_all() -> Result<(), Problem> {
+    let failed: Vec<Problem> = known().iter().filter(|c| connected(c)).filter_map(|c| change(&c.config, None).err()).collect();
+    failed.into_iter().next().map_or(Ok(()), Err)
 }
 
 #[cfg(test)]

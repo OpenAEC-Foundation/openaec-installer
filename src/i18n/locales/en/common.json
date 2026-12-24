@@ -1,38 +1,123 @@
 {
-  "appName": "OpenAEC Installer",
-  "search": "Search apps",
-  "refreshing": "Refreshing...",
-  "ok": "OK",
-  "cancel": "Cancel",
-  "save": "Save",
   "close": "Close",
-  "preferences": "Settings",
-  "minimize": "Minimize",
-  "maximize": "Maximize",
-  "restore": "Restore",
+  "cancel": "Cancel",
+  "nav": {
+    "label": "Sections",
+    "apps": "Apps",
+    "ai": "AI",
+    "huisstijl": "House style",
+    "settings": "Settings",
+    "search": "Search apps",
+    "open": "Open web tools"
+  },
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "home": {
+    "installed": "Installed",
+    "available": "Not installed",
+    "web": "Web tools",
+    "filter": "Kind",
+    "filters": {
+      "all": "All apps",
+      "desktop": "Desktop",
+      "web": "Web tools"
+    },
+    "updateAll": "Update all",
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "checked": "Checked at {{time}}",
+    "notChecked": "Not checked yet",
+    "nothing": "Nothing found.",
+    "reset": "Show everything",
+    "by": "By",
+    "version": "Version"
+  },
   "actions": {
     "install": "Install",
     "update": "Update",
-    "launch": "Open",
+    "updateTo": "Update to {{version}}",
     "open": "Open",
-    "github": "Source on GitHub",
-    "website": "Website",
-    "downloading": "Downloading...",
-    "starting": "Starting installer...",
-    "cancel": "Cancel",
-    "updating": "Updating...",
+    "openWeb": "Open web version",
     "uninstall": "Uninstall",
-    "uninstalling": "Uninstalling...",
     "more": "More about {{name}}",
     "details": "Details",
     "whatsNew": "What's new",
     "reveal": "Show in folder",
-    "feedback": "Report a problem",
-    "updateTo": "Update to {{version}}"
+    "website": "Website",
+    "feedback": "Report a problem"
   },
-  "versions": {
-    "current": "Version",
-    "toInstall": "{{version}} · {{size}}"
+  "work": {
+    "queued": "Up next",
+    "downloading": "Downloading",
+    "installing": "Installing",
+    "removing": "Removing"
+  },
+  "done": {
+    "installed": "Installed.",
+    "updated": "Updated to {{version}}.",
+    "reopened": "Updated to {{version}} and opened again.",
+    "current": "Version {{version}} is the latest.",
+    "removed": "Removed.",
+    "restart": "Version {{version}} is ready. Restart Windows to finish."
+  },
+  "app": {
+    "waiting": "Close {{name}} and the update continues by itself. If you do not see it, look at the icons next to the clock.",
+    "refused": "Version {{version}} has no valid signature, so the launcher does not install it.",
+    "copies": "Installed {{count}} times on this computer. Updating and removing covers all of them.",
+    "renamed": "After the update {{from}} is called {{to}}."
+  },
+  "problem": {
+    "offline": "GitHub cannot be reached. Are you online?",
+    "github": "GitHub gives an error ({{status}}). Try again later.",
+    "rateLimited": "GitHub does not give versions right now: this network asked too often. It works again within the hour.",
+    "rateLimitedUntil": "GitHub does not give versions right now: this network asked too often. It works again from {{time}}.",
+    "noReleases": "There is no version to install yet.",
+    "nothingForSystem": "There is no version for this system yet.",
+    "noMatchingSetup": "The new version does not match how this app was installed. Get it through What's new.",
+    "notSigned": "The download is not signed. Nothing was installed.",
+    "badSignature": "The signature of the download is wrong. Nothing was installed.",
+    "cancelled": "Cancelled. Nothing was changed.",
+    "busy": "This app is already being worked on.",
+    "otherSetup": "Another installation is running on this computer. Try again when it is done.",
+    "noPermission": "No permission was given to install.",
+    "setupFailed": "The installation failed (code {{exit}}).",
+    "notInstalled": "This app is not on this computer.",
+    "programGone": "The program is gone. Install the app again.",
+    "open": "This app is open. Save your work and close it first.",
+    "cannotTell": "Cannot tell whether this app is open. Remove it in the settings of Windows.",
+    "stillRemoving": "Removing did not finish. Look in the settings of Windows.",
+    "managedElsewhere": "This launcher was installed in another way. Update it there.",
+    "unknownApp": "There is no such app ({{id}}).",
+    "unreadable": "{{path}} cannot be read ({{detail}}).",
+    "unwritable": "{{path}} cannot be written ({{detail}}).",
+    "brokenSettings": "{{path}} is damaged. Nothing in it was changed.",
+    "ownEntry": "{{path}} already has its own entry called OpenAEC. Nothing in it was changed.",
+    "failed": "That did not work ({{detail}})."
+  },
+  "self": {
+    "available": "New version of the OpenAEC Installer",
+    "text": "You have {{version}}, {{latest}} is ready. It closes and opens again.",
+    "later": "Later"
+  },
+  "details": {
+    "version": "Installed version",
+    "latest": "Latest version",
+    "size": "Download",
+    "stage": "Stage",
+    "notInstalled": "Not installed",
+    "unknown": "Unknown",
+    "copies": "Installations",
+    "user": "{{version}} for you",
+    "machine": "{{version}} for everyone"
+  },
+  "stage": {
+    "alpha": "Alpha",
+    "beta": "Beta",
+    "development": "In development"
   },
   "categories": {
     "calculatie": "Estimating",
@@ -47,91 +132,17 @@
     "veld": "Field",
     "gis": "Geo/GIS"
   },
+  "uninstall": {
+    "title": "Uninstall {{name}}?",
+    "text": "The program is removed from this computer. Your files and settings stay."
+  },
   "tabs": {
-    "huisstijl": "House style",
     "close": "Close tab",
     "reload": "Reload",
-    "openHere": "Open web version in a tab",
     "openExternal": "Open in browser",
     "loading": "loading..."
   },
-  "selfUpdate": {
-    "available": "New version available",
-    "description": "You're on v{{current}} — v{{latest}} of OpenAEC Installer is ready.",
-    "update": "Update",
-    "notes": "What's new",
-    "dismiss": "Later",
-    "started": "The installer has started — follow its steps. OpenAEC Installer closes during the update; you can reopen it afterwards.",
-    "noInstaller": "No installer for this operating system in the latest release — update manually via GitHub.",
-    "updating": "The app is updating and will start again shortly."
-  },
-  "errors": {
-    "no_releases": "No releases found",
-    "rate_limited": "GitHub is temporarily not sending versions: this network reached the limit of 60 requests per hour. It works again within the hour.",
-    "rateLimitedUntil": "GitHub is temporarily not sending versions: this network reached the limit of 60 requests per hour. It works again from {{time}}.",
-    "network": "Network error while fetching releases",
-    "noInstaller": "No installer for this operating system in the latest release",
-    "installFailed": "Failed to start the installation",
-    "updateFailed": "Update failed"
-  },
-  "installerStarted": "The installer has started — follow its steps. The status will update automatically afterwards.",
-  "installedDone": "Installed — you can launch the tool now.",
-  "update": {
-    "waiting": "Close {{name}} to update. OpenAEC Installer does not close the app itself, so no work gets lost.",
-    "done": "Updated to v{{version}}.",
-    "doneRelaunched": "Updated to v{{version}} and restarted.",
-    "restartRequired": "Updated to v{{version}}. Restart Windows to finish.",
-    "noMatchingSetup": "The latest release has no setup that matches this installation ({{kind}}). Update via the release page on GitHub.",
-    "alreadyCurrent": "Already up to date (v{{version}}).",
-    "duplicate": "Installed {{count}} times on this PC: {{list}}. Update updates every copy; remove one in Settings > Apps if you like.",
-    "copyUser": "for this user v{{version}}",
-    "copyMachine": "for all users v{{version}}",
-    "doneCopies": "{{count}} copies updated to v{{version}}.",
-    "renamed": "Updating changes the name: {{from}} is now called {{to}}.",
-    "renamedDone": "The old installation ({{from}}) has been removed; you now have {{to}}."
-  },
-  "stage": {
-    "alpha": "Alpha",
-    "beta": "Beta",
-    "development": "In development"
-  },
-  "nav": {
-    "label": "Sections",
-    "apps": "Apps",
-    "open": "Open web tools",
-    "updates": "{{count}} updates"
-  },
-  "home": {
-    "installed": "Installed",
-    "available": "Not installed",
-    "web": "Web tools",
-    "updateAll": "Update all",
-    "check": "Check for updates",
-    "checked": "Checked at {{time}}",
-    "notChecked": "Not checked yet",
-    "nothing": "Nothing found.",
-    "reset": "Show everything",
-    "filter": "Kind",
-    "all": "All apps",
-    "desktop": "Desktop",
-    "webOnly": "Web tools",
-    "by": "By"
-  },
-  "details": {
-    "version": "Installed version",
-    "latest": "Latest version",
-    "size": "Download",
-    "stage": "Stage",
-    "notInstalled": "Not installed"
-  },
-  "uninstall": {
-    "title": "Uninstall {{name}}?",
-    "text": "The program is removed from this computer. Your files and settings stay.",
-    "done": "Uninstalled.",
-    "failed": "Uninstalling failed"
-  },
   "ai": {
-    "nav": "AI",
     "title": "Let AI use your apps",
     "text": "Your AI program gets one connection: OpenAEC. With it, it can open the apps below and work in them. An app you install later is included.",
     "on": "On",
@@ -150,8 +161,8 @@
     "apps": "Apps AI may use",
     "unsupported": "Does not work with AI yet",
     "allow": "AI may use {{name}}",
-    "noApps": "No app is installed yet.",
-    "afterUpdate": "Restart your AI program after the update, and OpenAEC works there again."
+    "afterUpdate": "Restart your AI program after the update, and OpenAEC works there again.",
+    "launcher": "Install and update apps"
   },
   "tray": {
     "open": "Open OpenAEC Installer",

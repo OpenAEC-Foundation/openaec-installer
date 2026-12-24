@@ -52,11 +52,10 @@ test("slim behoudt alleen wat de installer leest", () => {
   });
 });
 
-test("catalogRepos leest alle repo's en SELF_REPO uit de catalogus", () => {
-  const source = readFileSync(join(ROOT, "src/data/catalog.ts"), "utf8");
-  const repos = catalogRepos(source);
+test("catalogRepos leest alle repo's uit de catalogus", () => {
+  const repos = catalogRepos(JSON.parse(readFileSync(join(ROOT, "src/data/catalog.json"), "utf8")));
   assert.ok(repos.includes("OpenAEC-Foundation/open-planner-studio"));
-  assert.ok(repos.includes("OpenAEC-Foundation/openaec-installer"), "SELF_REPO zit erbij");
+  assert.ok(repos.includes("OpenAEC-Foundation/openaec-installer"), "de launcher zit erbij");
   assert.ok(repos.every((r) => /^[\w.-]+\/[\w.-]+$/.test(r)));
   // gesorteerd en uniek
   assert.deepEqual(repos, [...new Set(repos)].sort((a, b) => a.localeCompare(b)));

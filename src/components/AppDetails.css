@@ -1,0 +1,46 @@
+.app-details {
+  display: grid;
+  gap: 16px;
+}
+
+.app-details > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 640 / 304;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-medium);
+}
+
+.app-details-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-details-head p {
+  flex: 1;
+}
+
+.app-details dl {
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--oa-border);
+  font-size: var(--text-normal);
+}
+
+.app-details dl > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+}
+
+.app-details dt {
+  color: var(--oa-text-secondary);
+}
+
+.app-details dd {
+  user-select: text;
+  -webkit-user-select: text;
+}

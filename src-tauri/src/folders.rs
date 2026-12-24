@@ -1,5 +1,6 @@
 //! Waar de launcher zijn eigen bestanden bewaart.
 
+use crate::problem::Problem;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -28,10 +29,10 @@ pub fn data() -> Option<PathBuf> {
 
 /// Schrijf een bestand in één keer: wie het leest, ziet het oude of het nieuwe, nooit
 /// een half. Een koppeling blijft een koppeling.
-pub fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub fn write(path: &Path, bytes: &[u8]) -> Result<(), Problem> {
     let path = &path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let folder = path.parent().ok_or("geen map")?;
-    let error = |e: std::io::Error| format!("{} is niet te schrijven ({e})", path.display());
+    let error = |e: std::io::Error| Problem::unwritable(path, e);
+    let folder = path.parent().ok_or_else(|| Problem::unwritable(path, "no folder"))?;
     std::fs::create_dir_all(folder).map_err(error)?;
     let mut new = tempfile::NamedTempFile::new_in(folder).map_err(error)?;
     if let Ok(old) = std::fs::metadata(path) {

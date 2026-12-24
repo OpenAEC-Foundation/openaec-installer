@@ -1,44 +1,46 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toolForTab } from "../lib/tabs";
+import { LAUNCHER, appById } from "../data/catalog";
+import { useClock } from "../i18n/useClock";
+import { problemMessage } from "../lib/message";
 import type { Ai } from "../lib/useAi";
-import ToolLogo from "./ToolLogo";
+import AppLogo from "./AppLogo";
+import B2Icon from "./B2Icon";
+import PageHead from "./PageHead";
 import "./AiView.css";
 
 /**
- * Verbinden met AI. Eén schakelaar voor alles; daaronder de AI-programma's op
- * deze computer en per app of een AI erbij mag.
+ * Verbinden met AI. Eén schakelaar voor alles; daaronder de AI-programma's op deze
+ * computer, en per app of een AI erbij mag. De launcher hoort daar zelf ook bij.
  */
 export default function AiView({ hidden, ai }: { hidden: boolean; ai: Ai }) {
   const { t } = useTranslation();
+  const clock = useClock();
   const [copied, setCopied] = useState(false);
   // Een AI-programma leest zijn instellingen alleen bij het starten.
   const [restart, setRestart] = useState<string | null>(null);
-  const { status, error } = ai;
+  const { status } = ai;
+  const problem = ai.problem && problemMessage(ai.problem, clock);
 
-  const copy = async () => {
-    if (!status) return;
-    await navigator.clipboard.writeText(status.config);
+  const copy = async (text: string) => {
+    await navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <main className="home-scroll ai-view" hidden={hidden}>
-      <section className="ai-head">
-        <div>
-          <h1>{t("ai.title")}</h1>
-          <p>{t("ai.text")}</p>
-        </div>
+    <main className="page" hidden={hidden}>
+      <PageHead title={t("ai.title")} text={t("ai.text")}>
         <label className="oa-switch">
           <span>{t(status?.enabled ? "ai.on" : "ai.off")}</span>
           <input type="checkbox" role="switch" aria-label={t("ai.title")} checked={!!status?.enabled} disabled={!status} onChange={(e) => void ai.enable(e.target.checked)} />
         </label>
-      </section>
-      {error && (
-        <p className="ai-error" role="alert">
-          {error}
-        </p>
+      </PageHead>
+      {problem && (
+        <div className="oa-banner oa-banner--error" role="alert">
+          <B2Icon id="status.error" />
+          <span>{t(problem.key, problem.params)}</span>
+        </div>
       )}
 
       {status?.enabled && (
@@ -46,28 +48,26 @@ export default function AiView({ hidden, ai }: { hidden: boolean; ai: Ai }) {
           <section aria-labelledby="ai-clients">
             <h2 id="ai-clients">{t("ai.clients")}</h2>
             {status.clients.length === 0 && <p className="ai-note">{t("ai.noClients")}</p>}
-            <ul className="tool-grid">
-              {status.clients.map((client) => (
-                <li key={client.id} className="tool-card ai-client">
-                  <span className="tool-name">{client.name}</span>
-                  <span className={client.connected ? "ai-connected" : "ai-note"}>
-                    {restart === client.id && client.connected ? t("ai.restart", { name: client.name }) : t(client.connected ? "ai.connected" : "ai.notConnected")}
-                  </span>
+            <ul className="card-grid">
+              {status.clients.map(({ id, name, connected }) => (
+                <li key={id} className="card ai-client">
+                  <span className="app-name">{name}</span>
+                  <span className={connected ? "ai-connected" : "ai-note"}>{restart === id && connected ? t("ai.restart", { name }) : t(connected ? "ai.connected" : "ai.notConnected")}</span>
                   <button
                     className="oa-button"
                     onClick={() => {
-                      setRestart(client.id);
-                      void ai.connect(client.id, !client.connected);
+                      setRestart(id);
+                      void ai.connect(id, !connected);
                     }}
                   >
-                    {t(client.connected ? "ai.disconnect" : "ai.connect")}
+                    {t(connected ? "ai.disconnect" : "ai.connect")}
                   </button>
                 </li>
               ))}
-              <li className="tool-card ai-client">
-                <span className="tool-name">{t("ai.other")}</span>
+              <li className="card ai-client">
+                <span className="app-name">{t("ai.other")}</span>
                 <span className="ai-note">{t("ai.otherText")}</span>
-                <button className="oa-button" title={status.config} onClick={() => void copy()}>
+                <button className="oa-button" title={status.config} onClick={() => void copy(status.config)}>
                   {t(copied ? "ai.copied" : "ai.copy")}
                 </button>
               </li>
@@ -76,21 +76,21 @@ export default function AiView({ hidden, ai }: { hidden: boolean; ai: Ai }) {
 
           <section aria-labelledby="ai-apps">
             <h2 id="ai-apps">{t("ai.apps")}</h2>
-            {status.apps.length === 0 && <p className="ai-note">{t("ai.noApps")}</p>}
-            <ul className="tool-grid">
+            <ul className="card-grid">
               {status.apps.map(({ id, allowed, supported }) => {
-                const tool = toolForTab(id);
-                if (!tool) return null;
+                const app = id === LAUNCHER.id ? LAUNCHER : appById(id);
+                if (!app) return null;
+                const note = !supported ? t("ai.unsupported") : app === LAUNCHER ? t("ai.launcher") : null;
                 return (
-                  <li key={id} className="tool-card ai-app">
-                    <ToolLogo tool={tool} size={40} />
-                    <span className="tool-text">
-                      <span className="tool-name">{tool.name}</span>
-                      {!supported && <span className="ai-note">{t("ai.unsupported")}</span>}
+                  <li key={id} className="card ai-app">
+                    <AppLogo app={app} size={40} />
+                    <span className="app-text">
+                      <span className="app-name">{app.name}</span>
+                      {note && <span className="ai-note">{note}</span>}
                     </span>
                     {supported && (
                       <label className="oa-switch">
-                        <input type="checkbox" role="switch" aria-label={t("ai.allow", { name: tool.name })} checked={allowed} onChange={(e) => void ai.allowApp(id, e.target.checked)} />
+                        <input type="checkbox" role="switch" aria-label={t("ai.allow", { name: app.name })} checked={allowed} onChange={(e) => void ai.allowApp(id, e.target.checked)} />
                       </label>
                     )}
                   </li>

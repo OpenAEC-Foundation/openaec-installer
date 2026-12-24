@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import B2Icon from "./B2Icon";
-import "./ToolMenu.css";
+import "./Menu.css";
 
 export interface MenuAction {
   id: string;
@@ -14,7 +14,7 @@ export interface MenuAction {
 }
 
 /** De knop met drie puntjes en zijn menu. Pijltjes lopen erdoor, Escape sluit. */
-export default function ToolMenu({ label, actions }: { label: string; actions: MenuAction[] }) {
+export default function Menu({ label, actions }: { label: string; actions: MenuAction[] }) {
   // Bij te weinig ruimte onder de knop gaat het menu naar boven open.
   const [open, setOpen] = useState<"down" | "up" | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -55,12 +55,12 @@ export default function ToolMenu({ label, actions }: { label: string; actions: M
   };
 
   return (
-    <div className="tool-menu" ref={root}>
+    <div className="menu" ref={root}>
       <button ref={button} className="oa-icon-button" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!open} onClick={toggle}>
         <B2Icon id="ui.more" size={24} />
       </button>
       {open && (
-        <div className={`oa-menu tool-menu-list tool-menu-list--${open}`} role="menu">
+        <div className={`oa-menu menu-list menu-list--${open}`} role="menu">
           {actions.map((action) => (
             <div key={action.id} role="none">
               {action.separate && <hr />}

@@ -389,11 +389,15 @@ impl Launcher {
     pub fn start(&self, id: &str) -> Result<(), Problem> {
         known(id)?;
         self.scan();
-        if lock(&self.state).copies(id).is_empty() {
-            return Err(Problem::NotInstalled);
+        let started = if lock(&self.state).copies(id).is_empty() {
+            Err(Problem::NotInstalled)
+        } else {
+            self.newest_program(id).ok_or(Problem::ProgramGone).and_then(|program| self.world.start(&program))
+        };
+        if let Err(problem) = &started {
+            self.change(|s| s.last.insert(id.into(), Err(problem.clone())));
         }
-        let program = self.newest_program(id).ok_or(Problem::ProgramGone)?;
-        self.world.start(&program)
+        started
     }
 
     /// Stop met wachten of downloaden. Een setup die al loopt, maakt zijn werk af.

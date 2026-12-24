@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "code", rename_all = "camelCase")]
@@ -41,12 +42,27 @@ pub enum Problem {
     /// Deze launcher is door iets anders geïnstalleerd en kan zichzelf niet bijwerken.
     ManagedElsewhere,
     UnknownApp { id: String },
+    /// Een bestand van de launcher of van een AI-programma.
+    Unreadable { path: String, detail: String },
+    Unwritable { path: String, detail: String },
+    /// De instellingen van een AI-programma zijn stuk; er is niets aan gewijzigd.
+    BrokenSettings { path: String },
+    /// Daar staat al een eigen regel met onze naam.
+    OwnEntry { path: String },
     Failed { detail: String },
 }
 
 impl Problem {
     pub fn failed(what: &str, detail: impl fmt::Display) -> Self {
         Self::Failed { detail: format!("{what}: {detail}") }
+    }
+
+    pub fn unreadable(path: &Path, detail: impl fmt::Display) -> Self {
+        Self::Unreadable { path: path.display().to_string(), detail: detail.to_string() }
+    }
+
+    pub fn unwritable(path: &Path, detail: impl fmt::Display) -> Self {
+        Self::Unwritable { path: path.display().to_string(), detail: detail.to_string() }
     }
 }
 
@@ -73,9 +89,19 @@ impl fmt::Display for Problem {
             Self::StillRemoving => write!(f, "The uninstaller did not finish. Look in the settings of Windows."),
             Self::ManagedElsewhere => write!(f, "This launcher was installed in another way and is updated there."),
             Self::UnknownApp { id } => write!(f, "There is no app {id}. apps.list gives them all."),
+            Self::Unreadable { path, detail } => write!(f, "{path} cannot be read ({detail})."),
+            Self::Unwritable { path, detail } => write!(f, "{path} cannot be written ({detail})."),
+            Self::BrokenSettings { path } => write!(f, "{path} is not valid JSON. Nothing in it was changed."),
+            Self::OwnEntry { path } => write!(f, "{path} already has its own entry with this name. Nothing in it was changed."),
             Self::Failed { detail } => write!(f, "{detail}"),
         }
     }
 }
 
 impl std::error::Error for Problem {}
+
+impl From<Problem> for String {
+    fn from(problem: Problem) -> Self {
+        problem.to_string()
+    }
+}

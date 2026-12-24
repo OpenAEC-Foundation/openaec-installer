@@ -49,7 +49,7 @@ export interface Overview {
   folder: string;
 }
 
-export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+export { inTauri } from "./tauri";
 
 type RawDraft = Omit<Draft, "brand"> & { brand: string };
 const parse = (raw: RawDraft): Draft => ({ ...raw, brand: JSON.parse(raw.brand) as Brand });

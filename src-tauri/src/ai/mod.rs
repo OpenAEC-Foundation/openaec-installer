@@ -25,6 +25,7 @@ mod gateway;
 use crate::catalog;
 use crate::folders;
 use crate::installed::Installed;
+use crate::problem::Problem;
 use crate::system::is_running;
 use crate::version::{compare, older};
 use serde::{Deserialize, Serialize};
@@ -76,29 +77,29 @@ impl Settings {
         folders::state().map(|d| d.join("ai.json"))
     }
 
-    pub fn load() -> Result<Self, String> {
+    pub fn load() -> Result<Self, Problem> {
         Self::path().map_or_else(|| Ok(Self::default()), |p| Self::load_from(&p))
     }
 
     /// Ontbreekt het bestand of is het stuk, dan staat AI uit. Is het er wel maar
     /// nu niet te lezen, dan is dat een fout: anders zou de volgende wijziging de
     /// keuzes van de gebruiker wissen.
-    fn load_from(path: &Path) -> Result<Self, String> {
+    fn load_from(path: &Path) -> Result<Self, Problem> {
         match std::fs::read(path) {
             Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(e) => Err(format!("{} is niet te lezen ({e})", path.display())),
+            Err(e) => Err(Problem::unreadable(path, e)),
         }
     }
 
-    fn save(&self) -> Result<(), String> {
-        let path = Self::path().ok_or("geen map voor de instellingen")?;
-        let json = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
+    fn save(&self) -> Result<(), Problem> {
+        let path = Self::path().ok_or_else(|| Problem::failed("settings", "there is no folder for them"))?;
+        let json = serde_json::to_vec_pretty(self).map_err(|e| Problem::unwritable(&path, e))?;
         folders::write(&path, &json)
     }
 
     /// Wijzig de keuzes. Eén tegelijk: elke knop leest en schrijft hetzelfde bestand.
-    fn change(change: impl FnOnce(&mut Self)) -> Result<Self, String> {
+    fn change(change: impl FnOnce(&mut Self)) -> Result<Self, Problem> {
         static ONE: Mutex<()> = Mutex::new(());
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let before = Self::load()?;
@@ -139,11 +140,11 @@ pub struct AppStatus {
     supported: bool,
 }
 
-fn own_program() -> Result<PathBuf, String> {
-    folders::own_program().map_err(|e| e.to_string())
+fn own_program() -> Result<PathBuf, Problem> {
+    folders::own_program().map_err(|e| Problem::failed("own program", e))
 }
 
-fn status(settings: &Settings) -> Result<Status, String> {
+fn status(settings: &Settings) -> Result<Status, Problem> {
     let server = own_program()?;
     Ok(Status {
         available: !std::env::var_os("SNAP").is_some_and(|snap| server.starts_with(snap)),
@@ -197,13 +198,13 @@ fn found(app: &catalog::App, copies: &[crate::installed::Installation]) -> Optio
 
 /// Hoe AI nu is ingesteld.
 #[tauri::command]
-pub fn ai_status() -> Result<Status, String> {
+pub fn ai_status() -> Result<Status, Problem> {
     status(&Settings::load()?)
 }
 
 /// Zet AI aan of uit. Uit haalt ook de verbinding uit elk AI-programma.
 #[tauri::command]
-pub fn ai_enable(on: bool) -> Result<Status, String> {
+pub fn ai_enable(on: bool) -> Result<Status, Problem> {
     let settings = Settings::change(|s| {
         s.enabled = on;
         s.chosen = true;
@@ -215,7 +216,7 @@ pub fn ai_enable(on: bool) -> Result<Status, String> {
 }
 
 #[tauri::command]
-pub fn ai_allow_app(id: String, allowed: bool) -> Result<Status, String> {
+pub fn ai_allow_app(id: String, allowed: bool) -> Result<Status, Problem> {
     let settings = Settings::change(|s| {
         s.chosen = true;
         s.blocked.retain(|b| *b != id);
@@ -227,13 +228,9 @@ pub fn ai_allow_app(id: String, allowed: bool) -> Result<Status, String> {
 }
 
 #[tauri::command]
-pub fn ai_connect(client: String, on: bool) -> Result<Status, String> {
-    let settings = Settings::load()?;
-    if on && !settings.enabled {
-        return Err("Zet AI eerst aan.".into());
-    }
+pub fn ai_connect(client: String, on: bool) -> Result<Status, Problem> {
     clients::connect(&client, on, &own_program()?)?;
-    status(&settings)
+    status(&Settings::load()?)
 }
 
 /// Zolang dit bestaat, gebruikt een AI de tool niet.

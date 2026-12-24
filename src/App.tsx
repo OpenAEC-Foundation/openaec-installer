@@ -1,127 +1,90 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import TitleBar from "./components/TitleBar";
-import SettingsDialog, { applyTextSize, applyTheme, themeId } from "./components/settings/SettingsDialog";
+import { invoke } from "@tauri-apps/api/core";
 import AiView from "./components/AiView";
+import AppLogo from "./components/AppLogo";
 import B2Icon from "./components/B2Icon";
 import Home from "./components/Home";
-import ToolLogo from "./components/ToolLogo";
-import WebToolView from "./components/WebToolView";
 import HuisstijlView from "./components/huisstijl/HuisstijlView";
-import type { CatalogTool } from "./data/catalog";
-import { AI_TAB, CATALOG_TAB, EMPTY_TABS, HUISSTIJL_TAB, closeTab, openTab, restoreTabs, toolForTab, type TabState } from "./lib/tabs";
+import SettingsView from "./components/SettingsView";
+import TitleBar from "./components/TitleBar";
+import WebTool from "./components/WebTool";
+import { appById } from "./data/catalog";
+import { useLauncher } from "./lib/launcher";
+import { usePreferences, type Preferences } from "./lib/preferences";
+import { closeTab, openTab, type TabState } from "./lib/tabs";
+import { appWindow, inTauri } from "./lib/tauri";
 import { useAi } from "./lib/useAi";
-import { useTools } from "./lib/useTools";
-import { getSetting, setSetting } from "./store";
-import "./themes.css";
 import "./App.css";
 
-const TABS_KEY = "openTabs";
-
-function App() {
-  const { t } = useTranslation();
-  const tools = useTools();
-  const ai = useAi(tools);
+export default function App({ saved }: { saved: Preferences }) {
+  const { t, i18n } = useTranslation();
+  const [preferences, change] = usePreferences(saved);
+  const view = useLauncher();
+  const ai = useAi(view.screen);
   const [search, setSearch] = useState("");
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [theme, setTheme] = useState("light");
-  // Geopende webtool-tabs (browserachtig; blijven bewaard tussen sessies).
-  const [tabs, setTabs] = useState<TabState>(EMPTY_TABS);
-  // Een klik op de tabs vóór de opstart-load mag niet overschreven worden.
-  const tabsTouchedRef = useRef(false);
 
+  // Het venster gaat pas open als er iets in staat.
+  useEffect(() => void appWindow?.show(), []);
+  // De tray en de meldingen spreken dezelfde taal.
   useEffect(() => {
-    getSetting("theme", "light").then((saved) => {
-      setTheme(themeId(saved));
-      applyTheme(saved);
-    });
-    getSetting("textSize", "standard").then(applyTextSize);
-    getSetting<Partial<TabState> | null>(TABS_KEY, null).then((saved) => {
-      if (!tabsTouchedRef.current) setTabs(restoreTabs(saved));
-    });
-  }, []);
+    if (inTauri) void invoke("set_language", { language: i18n.language });
+  }, [i18n.language]);
 
-  const changeTabs = useCallback((change: (prev: TabState) => TabState) => {
-    setTabs((prev) => {
-      const next = change(prev);
-      tabsTouchedRef.current = true;
-      void setSetting(TABS_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const select = (id: string) => changeTabs((prev) => ({ ...prev, active: id }));
-
-  const handleOpenTab = useCallback(
-    (tool: CatalogTool) => {
-      if (tool.webUrl) changeTabs((prev) => openTab(prev, tool.id));
-    },
-    [changeTabs],
-  );
+  const { open, active } = preferences.openTabs;
+  const changeTabs = (next: (now: TabState) => TabState) => change((now) => ({ openTabs: next(now.openTabs) }));
+  const select = (id: string) => changeTabs((now) => ({ ...now, active: id }));
+  const tabs = open.flatMap((id) => appById(id) ?? []);
 
   return (
     <>
       <TitleBar
-        active={tabs.active}
-        updateCount={tools.updateCount}
+        active={active}
+        updates={view.screen?.apps.filter((app) => app.status === "updateAvailable" && app.ready).length ?? 0}
         showAi={ai.status?.available !== false}
         search={search}
         onSelect={select}
         onSearch={(text) => {
           setSearch(text);
-          if (text && tabs.active !== CATALOG_TAB) select(CATALOG_TAB);
+          if (text && active !== "apps") select("apps");
         }}
-        onSettings={() => setSettingsOpen(true)}
       />
 
-      {tabs.open.length > 0 && (
+      {tabs.length > 0 && (
         <nav className="oa-document-tabs app-open" aria-label={t("nav.open")}>
-          {tabs.open.map((id) => {
-            const tool = toolForTab(id);
-            if (!tool) return null;
-            return (
-              <div key={id} className="oa-document-tab" aria-selected={tabs.active === id}>
-                <button aria-current={tabs.active === id ? "page" : undefined} title={tool.name} onClick={() => select(id)}>
-                  <ToolLogo tool={tool} size={16} />
-                  <span className="oa-truncate">{tool.name}</span>
-                </button>
-                <button
-                  className="oa-icon-button oa-icon-button--small"
-                  title={t("tabs.close")}
-                  aria-label={`${tool.name}: ${t("tabs.close")}`}
-                  onClick={() => changeTabs((prev) => closeTab(prev, id))}
-                >
-                  <B2Icon id="ui.close" />
-                </button>
-              </div>
-            );
-          })}
+          {tabs.map((app) => (
+            <div key={app.id} className="oa-document-tab" aria-selected={active === app.id}>
+              <button aria-current={active === app.id ? "page" : undefined} title={app.name} onClick={() => select(app.id)}>
+                <AppLogo app={app} size={16} />
+                <span className="oa-truncate">{app.name}</span>
+              </button>
+              <button
+                className="oa-icon-button oa-icon-button--small"
+                title={t("tabs.close")}
+                aria-label={`${app.name}: ${t("tabs.close")}`}
+                onClick={() => changeTabs((now) => closeTab(now, app.id))}
+              >
+                <B2Icon id="ui.close" />
+              </button>
+            </div>
+          ))}
         </nav>
       )}
 
-      <Home hidden={tabs.active !== CATALOG_TAB} tools={tools} aiConnected={!!ai.status?.enabled && ai.status.clients.some((c) => c.connected)} search={search} onResetSearch={() => setSearch("")} onOpenTab={handleOpenTab} />
-      <AiView hidden={tabs.active !== AI_TAB} ai={ai} />
-      <HuisstijlView hidden={tabs.active !== HUISSTIJL_TAB} />
-
-      {/* Open tabs blijven gemount zodat hun staat bewaard blijft bij wisselen. */}
-      {tabs.open.map((id) => {
-        const tool = toolForTab(id);
-        if (!tool?.webUrl) return null;
-        return <WebToolView key={id} tool={tool} hidden={tabs.active !== id} />;
-      })}
-
-      <SettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        theme={theme}
-        onThemeChange={setTheme}
-        latestVersion={tools.self.latest}
-        updates={tools.prefs}
-        onUpdatesChange={tools.changePrefs}
-        trayMissing={tools.trayMissing}
+      <Home
+        hidden={active !== "apps"}
+        view={view}
+        aiConnected={!!ai.status?.enabled && ai.status.clients.some((client) => client.connected)}
+        search={search}
+        onResetSearch={() => setSearch("")}
+        onOpenTab={(app) => changeTabs((now) => openTab(now, app.id))}
       />
+      <AiView hidden={active !== "ai"} ai={ai} />
+      <HuisstijlView hidden={active !== "huisstijl"} />
+      <SettingsView hidden={active !== "settings"} preferences={preferences} onChange={change} screen={view.screen} />
+      {tabs.map((app) => (
+        <WebTool key={app.id} app={app} hidden={active !== app.id} />
+      ))}
     </>
   );
 }
-
-export default App;
