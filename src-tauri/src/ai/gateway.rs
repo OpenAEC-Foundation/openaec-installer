@@ -9,6 +9,7 @@
 use super::apps::{listed, quiet, reach, Connection, Reach};
 use super::commands::{self, Commands};
 use super::{App, Settings};
+use openaec_command::link::WhenClosed;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -248,7 +249,7 @@ impl Gateway {
             return self.with(app, |c| Commands::read(app, c));
         }
         // Een eigen verbinding: een opdracht die in deze app loopt, houdt zoeken niet op.
-        let mut connection = Connection::open(app)?;
+        let mut connection = Connection::open(app, self.when_closed())?;
         let commands = Commands::read(app, &mut connection);
         std::thread::spawn(move || drop(connection));
         commands
@@ -287,6 +288,10 @@ impl Gateway {
         })
     }
 
+    fn when_closed(&self) -> WhenClosed {
+        (self.settings)().work.unwrap_or_default().when_app_closed
+    }
+
     /// Gebruik de open verbinding met een app, of maak er een. Is de app intussen
     /// gesloten, dan is de verbinding weg en maakt de volgende vraag een nieuwe:
     /// een opdracht herhalen we nooit zelf, want hij kan al uitgevoerd zijn.
@@ -298,7 +303,7 @@ impl Gateway {
         }
         let connection = match link.as_mut() {
             Some(connection) => connection,
-            None => link.insert(Connection::open(app)?),
+            None => link.insert(Connection::open(app, self.when_closed())?),
         };
         act(connection)
     }
@@ -371,7 +376,7 @@ mod tests {
 
     #[test]
     fn keeps_closed_what_the_user_closed() {
-        let apps = || vec![app("open-cad-studio", "/none"), app("open-calc-studio", "/none")];
+        let apps = || vec![app("open-cad-studio", "/none"), app("open-paint-studio", "/none")];
         let (failed, text) = ask(&gateway(false, &[], apps()), "openaec_apps", json!({}));
         assert!(failed && text.contains("asks the user"));
 
@@ -383,7 +388,7 @@ mod tests {
             assert!(failed && text.contains("does not let an AI"), "{text}");
         }
         assert!(ask(&partly, "openaec_command_search", json!({ "app": "open-pdf-studio" })).1.contains("not installed"));
-        assert!(ask(&partly, "openaec_command_search", json!({ "app": "open-calc-studio" })).1.contains("no AI connection yet"));
+        assert!(ask(&partly, "openaec_command_search", json!({ "app": "open-paint-studio" })).1.contains("no AI connection yet"));
     }
 
     /// Een nagebootste app die over stdin en stdout praat, met wat losse tekst ertussen.

@@ -16,7 +16,7 @@ mod world;
 mod tests;
 
 pub use snapshot::{Done, Snapshot, Step};
-pub use store::{Settings, Store};
+pub use store::{Settings, Store, TEXT_SIZES, THEMES};
 pub use world::{Computer, Next, World};
 
 use crate::catalog::{self, App};
@@ -260,9 +260,10 @@ impl Launcher {
         self.update_quietly();
     }
 
-    /// Schrijf op welke apps hun update aan de launcher mogen overlaten.
+    /// Schrijf op hoe de apps eruitzien, en welke hun update aan de launcher mogen overlaten.
     fn tell_apps(&self) {
         let state = lock(&self.state);
+        self.store.write_look(&state.settings.look);
         if state.installed.is_some() {
             self.store.write_updates(&state, folders::own_program().ok().as_deref(), self.world.now());
         }
@@ -275,6 +276,7 @@ impl Launcher {
     pub fn set_settings(&self, change: impl FnOnce(&mut Settings)) -> Settings {
         self.change(|s| {
             self.store.update("settings.json", &mut s.settings, change);
+            self.store.write_look(&s.settings.look);
             s.settings.clone()
         })
     }

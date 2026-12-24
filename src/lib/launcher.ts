@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { LAUNCHER } from "../data/catalog";
+import type { Look } from "./look";
 import { inTauri } from "./tauri";
 
 /** Wat er misging. De zin erbij staat in de vertalingen, onder `problem`. */
@@ -50,7 +51,7 @@ export interface AppState {
   last: Done | Problem | null;
 }
 
-export interface Settings {
+export interface Settings extends Look {
   automatic: boolean;
   notify: boolean;
   tray: boolean;

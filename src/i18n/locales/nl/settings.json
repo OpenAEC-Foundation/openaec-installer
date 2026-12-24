@@ -2,6 +2,7 @@
   "title": "Instellingen",
   "look": {
     "title": "Weergave",
+    "text": "Apps die dit kunnen, nemen het over van de launcher.",
     "theme": "Thema",
     "textSize": "Tekstgrootte",
     "language": "Taal",

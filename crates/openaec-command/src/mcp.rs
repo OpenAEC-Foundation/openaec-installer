@@ -4,6 +4,11 @@
 use crate::{run, search, Command, Host, Stopped, BATCH, FOUND};
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
+use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::time::Duration;
+
+/// How soon the open app has the document of a session without a window ([`Host::idle`]).
+const IDLE: Duration = Duration::from_secs(1);
 
 /// The versions of the protocol this server speaks, the newest first.
 pub(crate) const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -110,9 +115,18 @@ impl Server<'_> {
     }
 
     /// Serve until the assistant closes the connection.
-    pub fn serve(&mut self, input: impl BufRead, mut output: impl Write) {
-        for line in input.lines() {
-            let Ok(line) = line else { break };
+    pub fn serve(&mut self, input: impl BufRead + Send + 'static, mut output: impl Write) {
+        let (lines, read) = channel();
+        std::thread::spawn(move || input.lines().map_while(Result::ok).try_for_each(|line| lines.send(line)));
+        loop {
+            let line = match read.recv_timeout(IDLE) {
+                Ok(line) => line,
+                Err(RecvTimeoutError::Timeout) => {
+                    self.host.idle();
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+            };
             if line.trim().is_empty() {
                 continue;
             }

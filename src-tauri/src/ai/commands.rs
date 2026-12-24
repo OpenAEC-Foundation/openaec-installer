@@ -117,12 +117,17 @@ fn ask_all(mut ask: impl FnMut(Value) -> Result<Value, String>) -> Result<Vec<Co
     let names: Vec<String> = serde_json::from_value(ask(json!({}))?["names"].take()).map_err(|_| "The app did not list its commands.")?;
     let mut known: std::collections::HashMap<String, Command> = std::collections::HashMap::new();
     // Elke naam heeft een punt, dus dit geeft er zoveel als de app in één keer wil geven.
+    // De laatste daarvan kunnen zonder parameters zijn; die vraagt hij nog eens op naam.
     for name in std::iter::once(".").chain(names.iter().map(String::as_str)) {
-        if known.contains_key(name) {
+        if known.get(name).is_some_and(|c| !c.params.is_null()) {
             continue;
         }
         let found: Vec<Command> = serde_json::from_value(ask(json!({ "search": name, "max": 1000 }))?["commands"].take()).unwrap_or_default();
-        known.extend(found.into_iter().map(|c| (c.id.clone(), c)));
+        for command in found {
+            if !command.params.is_null() || !known.contains_key(&command.id) {
+                known.insert(command.id.clone(), command);
+            }
+        }
     }
     let bare = |id: String| Command { id, description: String::new(), params: Value::Null, needs_app: false, keywords: Vec::new() };
     Ok(names.into_iter().map(|id| known.remove(&id).unwrap_or_else(|| bare(id))).collect())
@@ -230,20 +235,22 @@ mod tests {
 
     #[test]
     fn asks_an_app_until_every_command_is_known() {
-        // Zoals Planner: hoogstens twee per antwoord, en `c.c` geeft hij nooit.
+        // Zoals Planner: hoogstens twee per antwoord, en `c.c` geeft hij nooit. Zoals Calc: bij
+        // een ruime vraag de laatste zonder parameters.
         let all = ["a.a", "a.b", "b.a", "b.b", "c.c"];
         let mut asked = 0;
         let list = ask_all(|arguments| {
             asked += 1;
             Ok(match arguments["search"].as_str() {
                 None => json!({ "names": all }),
-                Some(words) => json!({ "commands": all.iter().filter(|c| c.contains(words) && **c != "c.c").take(2).map(|c| json!({ "id": c, "description": "x", "params": {}, "needsApp": true, "changes": true })).collect::<Vec<_>>() }),
+                Some(words) => json!({ "commands": all.iter().filter(|c| c.contains(words) && **c != "c.c").take(2).map(|c| if words == "." && *c == "a.b" { json!({ "id": c, "description": "x" }) } else { json!({ "id": c, "description": "x", "params": {}, "needsApp": true, "changes": true }) }).collect::<Vec<_>>() }),
             })
         })
         .unwrap();
         assert_eq!(list.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), all);
         assert!(list[3].needs_app && list[4].description.is_empty());
-        assert_eq!(asked, 5);
+        assert!(list[1].params.is_object());
+        assert_eq!(asked, 6);
         assert!(ask_all(|_| Ok(json!({}))).is_err());
     }
 

@@ -5,53 +5,10 @@
   margin-inline: auto;
 }
 
-.card.settings-rows {
-  gap: 0;
-  padding: 0 20px;
-}
-
-.settings-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 32px;
-  min-height: 60px;
-  padding: 12px 0;
-}
-
-.settings-row + .settings-row {
-  border-top: 1px solid var(--oa-border);
-}
-
-label.settings-row {
-  cursor: pointer;
-}
-
-.settings-row-text {
-  display: grid;
-  gap: 2px;
+.settings-note {
+  margin: -6px 0 12px;
   font-size: var(--text-normal);
-  line-height: 1.45;
   color: var(--oa-text-secondary);
-}
-
-.settings-row-text b {
-  font-size: var(--text-normal);
-  font-weight: var(--oa-weight-medium);
-  color: var(--oa-text);
-}
-
-.settings-row .bar-group button {
-  padding: 0 14px;
-}
-
-.settings-row select {
-  width: 220px;
-  height: 36px;
-  padding-inline: 12px;
-  border-color: var(--oa-border);
-  border-radius: var(--oa-radius-medium);
-  font-size: var(--text-normal);
 }
 
 .card.settings-about {

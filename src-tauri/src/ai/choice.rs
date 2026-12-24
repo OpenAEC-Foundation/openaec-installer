@@ -7,8 +7,9 @@
 //! als het bestand ook tien minuten niet is aangeraakt. Daarom schrijft de
 //! installer het opnieuw bij elke start en vlak voor hij zichzelf bijwerkt.
 
-use super::Settings;
+use super::{Settings, Work};
 use crate::problem::Problem;
+use openaec_command::link::Settings as Choice;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -25,13 +26,39 @@ fn text(settings: &Settings, launcher: &Path) -> Value {
         .filter_map(|app| {
             let allow = settings.enabled && !settings.blocked.contains(&app.id);
             let key = app.key.clone()?;
-            // De launcher kan alles zonder venster. Een app gaat open, zodat de gebruiker ziet
-            // wat er met zijn werk gebeurt.
-            let closed = if key == "launcher" { "headless" } else { "launch" };
-            Some((key, json!({ "allow": allow, "whenAppClosed": closed, "readFolder": "", "writeFolder": "" })))
+            let mut app = json!(settings.work.clone().unwrap_or_default());
+            app["allow"] = allow.into();
+            // De launcher kan alles zonder venster.
+            if key == "launcher" {
+                app["whenAppClosed"] = "headless".into();
+            }
+            Some((key, app))
         })
         .collect();
     json!({ "version": 1, "launcher": launcher, "apps": apps })
+}
+
+/// Vanaf nu beslist de launcher over deze apps. Wat de gebruiker eerder in een app koos,
+/// blijft gelden, tot hij het hier verandert.
+pub fn take_over(settings: &mut Settings, before: &Settings, own: impl Fn(&str) -> Choice) {
+    if !settings.chosen {
+        return;
+    }
+    let ours = |id: &str| before.chosen && before.apps.iter().any(|app| app.id == id && app.key.is_some());
+    let new: Vec<(String, Choice)> = settings.apps.iter().filter(|app| !ours(&app.id)).filter_map(|app| Some((app.id.clone(), own(app.key.as_deref()?)))).collect();
+    for (id, _) in new.iter().filter(|(_, own)| !own.allow) {
+        if !settings.blocked.contains(id) {
+            settings.blocked.push(id.clone());
+        }
+    }
+    if settings.work.is_none() {
+        settings.work = new.into_iter().map(|(_, own)| Work::from(own)).find(|work| *work != Work::default());
+    }
+}
+
+/// Wat er in de instellingen van de app zelf staat.
+pub fn own(key: &str) -> Choice {
+    openaec_command::settings_dir(key).map(|folder| Choice::load(&folder)).unwrap_or_default()
 }
 
 pub fn write(settings: &Settings) -> Result<(), Problem> {
@@ -55,6 +82,7 @@ pub fn announce() {
 mod tests {
     use super::*;
     use crate::ai::App;
+    use openaec_command::link::WhenClosed;
 
     #[test]
     fn says_no_for_every_tool_that_is_off() {
@@ -64,7 +92,36 @@ mod tests {
         assert_eq!((&written["version"], &written["launcher"]), (&json!(1), &json!("/launcher")));
         assert_eq!((&written["apps"]["planner"]["allow"], &written["apps"]["calc"]["allow"]), (&json!(true), &json!(false)));
         assert_eq!(written["apps"].as_object().unwrap().len(), 2);
+        assert_eq!(written["apps"]["planner"]["whenAppClosed"], "launch");
+        settings.work = Some(Work { when_app_closed: WhenClosed::Headless, read_folder: "/r".into(), write_folder: String::new() });
+        assert_eq!(text(&settings, Path::new("/launcher"))["apps"]["planner"], json!({ "allow": true, "whenAppClosed": "headless", "readFolder": "/r", "writeFolder": "" }));
         settings.enabled = false;
         assert_eq!(text(&settings, Path::new("/launcher"))["apps"]["planner"]["allow"], false);
+    }
+
+    #[test]
+    fn keeps_what_was_chosen_in_the_apps() {
+        let app = |id: &str| App { id: id.into(), name: id.into(), exe: "/x".into(), key: Some(id.into()), cli: None };
+        let own = |key: &str| match key {
+            "off" => Choice { allow: false, ..Choice::default() },
+            "quiet" => Choice { when_app_closed: WhenClosed::Headless, write_folder: "/w".into(), ..Choice::default() },
+            _ => Choice::default(),
+        };
+        let mut settings = Settings { apps: vec![app("a"), app("off"), app("quiet")], ..Settings::default() };
+        // Tot de gebruiker hier kiest, verandert er niets.
+        let before = settings.clone();
+        take_over(&mut settings, &before, own);
+        assert_eq!(settings, before);
+        (settings.enabled, settings.chosen) = (true, true);
+        take_over(&mut settings, &before, own);
+        assert_eq!(settings.blocked, ["off"]);
+        assert_eq!(settings.work, Some(Work { when_app_closed: WhenClosed::Headless, read_folder: String::new(), write_folder: "/w".into() }));
+        // Wat de gebruiker daarna hier kiest, blijft staan.
+        let before = settings.clone();
+        settings.blocked.clear();
+        settings.work = Some(Work::default());
+        let chosen = settings.clone();
+        take_over(&mut settings, &before, own);
+        assert_eq!(settings, chosen);
     }
 }

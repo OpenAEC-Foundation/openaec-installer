@@ -449,7 +449,7 @@ fn two_launchers_do_not_undo_each_other() {
     assert_eq!((window.settings().automatic, window.settings().tray), (false, true));
     window.set_settings(|s| s.notify = false);
     command.scan();
-    assert_eq!(command.settings(), Settings { automatic: false, notify: false, tray: true });
+    assert_eq!(command.settings(), Settings { notify: false, tray: true, ..Settings::default() });
     fake.pc().download = Some(Problem::NotSigned);
     command.check(0);
     let _ = command.update(APP, Who::Nobody);
@@ -577,6 +577,22 @@ fn writes_down_which_apps_may_leave_their_update_to_the_launcher() {
     let next = new();
     assert!(next.settings().tray && next.snapshot().checked_at.is_some());
     assert_eq!(view(&next, APP).latest, Some("3.0".into()));
+}
+
+#[test]
+fn tells_the_apps_how_to_look() {
+    let folder = tempfile::tempdir().unwrap();
+    let new = || Launcher::with(Box::new(with(one())), Store(Some(folder.path().into())), || {});
+    let look = || serde_json::from_slice::<serde_json::Value>(&std::fs::read(folder.path().join("look.json")).unwrap()).unwrap();
+    // Van een versie die alleen de updates bewaarde.
+    std::fs::write(folder.path().join("settings.json"), r#"{ "automatic": true, "notify": true, "tray": false }"#).unwrap();
+    let launcher = new();
+    launcher.scan();
+    assert_eq!(look(), serde_json::json!({ "version": 1, "theme": "light", "textSize": "standard", "language": "auto" }));
+    launcher.set_settings(|s| s.look.theme = "dark".into());
+    assert_eq!(look()["theme"], "dark");
+    let next = new().settings();
+    assert_eq!((next.automatic, next.look.theme.as_str()), (true, "dark"));
 }
 
 #[test]

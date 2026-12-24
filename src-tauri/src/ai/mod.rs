@@ -21,6 +21,7 @@
 
 mod agent;
 mod apps;
+mod calc;
 mod choice;
 mod clients;
 mod commands;
@@ -32,6 +33,7 @@ use crate::installed::Installed;
 use crate::problem::Problem;
 use crate::system::is_running;
 use crate::version::{compare, older};
+use openaec_command::link::{self, WhenClosed};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -57,6 +59,22 @@ pub struct App {
     pub cli: Option<String>,
 }
 
+/// Hoe een AI in de apps werkt; één keuze voor alle apps samen.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Work {
+    pub when_app_closed: WhenClosed,
+    /// De map waar een AI uit mag openen en die waarin hij mag bewaren; leeg is Documenten.
+    pub read_folder: String,
+    pub write_folder: String,
+}
+
+impl From<link::Settings> for Work {
+    fn from(own: link::Settings) -> Self {
+        Self { when_app_closed: own.when_app_closed, read_folder: own.read_folder, write_folder: own.write_folder }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub enabled: bool,
@@ -67,6 +85,9 @@ pub struct Settings {
     /// Tools waar een AI niet bij mag.
     #[serde(default)]
     pub blocked: Vec<String>,
+    /// Tot de gebruiker hier kiest, is dit wat hij in een app koos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<Work>,
     #[serde(default)]
     pub apps: Vec<App>,
     /// Wat een agent aan de gebruiker vroeg.
@@ -119,6 +140,7 @@ impl Settings {
         let before = Self::load()?;
         let mut settings = before.clone();
         change(&mut settings);
+        choice::take_over(&mut settings, &before, choice::own);
         if settings != before {
             settings.save()?;
             choice::write(&settings)?;
@@ -147,6 +169,9 @@ pub struct Status {
     prompt: String,
     /// De agent die nu toestemming vraagt.
     asks: Option<String>,
+    work: Work,
+    /// De apps die zich aan de gekozen mappen houden.
+    keep_to_folders: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -180,6 +205,8 @@ fn status(settings: &Settings) -> Result<Status, Problem> {
         config: clients::config_text(&server),
         prompt: agent::prompt(&server),
         asks: settings.question.as_ref().filter(|q| q.is_open()).map(|q| q.name.clone()),
+        work: settings.work.clone().unwrap_or_default(),
+        keep_to_folders: settings.apps.iter().filter(|a| a.key.is_some() && a.id != catalog::launcher().id).map(|a| a.name.clone()).collect(),
     })
 }
 
@@ -204,7 +231,7 @@ fn found(app: &catalog::App, copies: &[crate::installed::Installation]) -> Optio
     let version = |i: &crate::installed::Installation| i.version.clone().unwrap_or_default();
     let newest = copies.iter().filter(|i| i.program.is_some()).max_by(|a, b| compare(&version(a), &version(b)))?;
     let standard = app.commands.as_ref().filter(|c| !older(&version(newest), &c.since));
-    Some(App { id: app.id.clone(), name: app.name.clone(), exe: newest.program.clone()?, key: standard.map(|c| c.key.clone()), cli: standard.map(|c| c.cli.clone()) })
+    Some(App { id: app.id.clone(), name: app.name.clone(), exe: newest.program.clone()?, key: standard.map(|c| c.key.clone()), cli: standard.and_then(|c| c.cli.clone()) })
 }
 
 /// Hoe AI nu is ingesteld.
@@ -240,9 +267,15 @@ pub fn ai_allow_app(id: String, allowed: bool) -> Result<Status, Problem> {
 }
 
 #[tauri::command]
+pub fn ai_work(work: Work) -> Result<Status, Problem> {
+    status(&Settings::change(|s| (s.chosen, s.work) = (true, Some(work)))?)
+}
+
+#[tauri::command]
 pub fn ai_connect(client: String, on: bool) -> Result<Status, Problem> {
     clients::connect(&client, on, &own_program()?)?;
-    status(&Settings::load()?)
+    // Wie een programma verbindt, wil dat het bij de apps kan.
+    status(&if on { Settings::change(|s| (s.enabled, s.chosen, s.question) = (true, true, None))? } else { Settings::load()? })
 }
 
 /// De gebruiker antwoordt een agent die toestemming vroeg.

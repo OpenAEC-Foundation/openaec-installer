@@ -15,7 +15,7 @@ De centrale hub voor de open source bouwsoftware van de [OpenAEC Foundation](htt
 - **Installeren en bijwerken met één klik**, zonder vragen. Staat een app open, dan wacht de launcher tot je haar sluit, en opent hij haar daarna weer. Er gaat dus nooit werk verloren
 - **Bijwerken vanuit de app zelf**: een app die de [afspraak](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint) volgt, laat het bijwerken aan de launcher over als die er is, en doet het anders zelf
 - **Vanzelf bijhouden**, als je dat aanzet: apps bijwerken zodra ze dicht zijn, een melding bij een nieuwe versie, en aan blijven in de tray
-- **Eén AI-verbinding**: laat je agent zichzelf verbinden, of verbind Claude, Codex, Cursor, VS Code en andere met één klik. Het AI-programma bereikt dan de launcher en alle apps die jij toestaat. Zie [Eén AI-verbinding](#eén-ai-verbinding)
+- **Eén AI-verbinding**: verbind Claude, Codex, Cursor, VS Code, Antigravity, OpenCode, Pi, Mistral Vibe en andere met één klik, of laat je agent zichzelf verbinden. Het AI-programma bereikt dan de launcher en alle apps die jij toestaat. Zie [Eén AI-verbinding](#eén-ai-verbinding)
 - **Alles is een opdracht**: wat het scherm kan, kan ook met `launcher-cli`. Zie [Opdrachten](#opdrachten)
 - **Webtools in tabbladen**, die blijven staan zoals je ze achterliet. Een webtool kan via de launcher projecten als bestand openen en bewaren
 - **Huisstijlmaker**: begin met de voorbeeldhuisstijl, pas alles in `brand.yaml` aan, bekijk een voorbeeld en sla het op. Rapporten uit elke OpenAEC-app op de computer gebruiken hem daarna. Zie [docs/huisstijl.md](docs/huisstijl.md)
@@ -100,7 +100,9 @@ De gebruiker vindt dezelfde opdracht op de AI-pagina, klaar om te plakken. Staat
 
 Een AI-programma start de installer zonder venster, met `--mcp` ([`src-tauri/src/ai`](src-tauri/src/ai)). Die MCP-server heeft drie tools: `openaec_apps` (welke apps mogen), `openaec_command_search` (zoekt in de opdrachten van alle apps tegelijk) en `openaec_command_run` (voert ze uit). Hij geeft een opdracht door aan de app zelf en start die als dat nodig is. De launcher is zelf ook zo'n app. De keuzes staan in `ai.json` in de map van de installer en gelden meteen.
 
-Een app die `commands` in de catalogus heeft, volgt de gewone afspraak. Voor de andere staat in `reach` in [`apps.rs`](src-tauri/src/ai/apps.rs) hoe ze te bereiken zijn; staat een app daar niet in, dan toont het scherm "Werkt nog niet met AI".
+Wat er gebeurt als een app dicht is, en in welke mappen een AI werkt, staat voor alle apps samen op de AI-pagina. De launcher schrijft dat in `agents.json`, waar elke app met `commands` in de catalogus het leest. Wat de gebruiker eerder in een app koos, neemt hij over.
+
+Een app met `cli` onder `commands` volgt de gewone afspraak. Voor de andere staat in `reach` in [`apps.rs`](src-tauri/src/ai/apps.rs) hoe ze te bereiken zijn; staat een app daar niet in, dan toont het scherm "Werkt nog niet met AI".
 
 ### Ondertekende updates
 
@@ -121,6 +123,10 @@ De launcher downloadt alleen van de releases van de eigen GitHub-repository van 
 - **Op Linux** vervangt de launcher de AppImage in zijn eigen map, met een plek in het menu.
 
 De launcher schrijft in `updates.json` welke apps hij kan bijwerken. Een app die daar bij staat, start hem met `--update <id>` als de gebruiker op Bijwerken klikt. `--check` ververst dat bestand zonder venster.
+
+### Thema, tekstgrootte en taal
+
+De launcher schrijft ze in `look.json`, naast `updates.json`: `{ "version": 1, "theme": "dark", "textSize": "standard", "language": "auto" }`. Een app die dat leest, neemt ze over, tenzij de gebruiker in die app zelf iets anders koos. `language` is een taalcode, of `auto` voor die van de computer.
 
 ## Release maken
 

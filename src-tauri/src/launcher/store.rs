@@ -1,10 +1,12 @@
 //! Wat de launcher bewaart, en wat de apps van hem lezen.
 //!
-//! - `settings.json`: wat de gebruiker over updates koos.
+//! - `settings.json`: wat de gebruiker koos.
 //! - `releases.json`: de nieuwste versies van de laatste controle.
 //! - `updates.json`: voor de apps zelf (OpenAEC-Blueprint, docs/updates). Een app die daar
 //!   met haar eigen programma bij staat, en waarvan de controle hooguit een dag oud is,
 //!   laat het bijwerken aan de launcher over. Anders werkt ze zichzelf bij.
+//! - `look.json`: ook voor de apps, het thema, de tekstgrootte en de taal. Een app neemt ze
+//!   over, tenzij de gebruiker in die app zelf iets anders koos.
 
 use super::State;
 use crate::{folders, locks};
@@ -24,11 +26,35 @@ pub struct Settings {
     pub notify: bool,
     /// Blijf na het sluiten van het venster in de tray.
     pub tray: bool,
+    #[serde(flatten)]
+    pub look: Look,
+}
+
+/// Hoe alle apps eruitzien.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Look {
+    /// Een van `THEMES`.
+    pub theme: String,
+    /// Een van `TEXT_SIZES`.
+    pub text_size: String,
+    /// Een taalcode, of `auto` voor die van de computer.
+    pub language: String,
+}
+
+/// De thema's van de huisstijl (`openaec-tokens.css`).
+pub const THEMES: [&str; 5] = ["light", "dark", "blueprint", "high-contrast-light", "high-contrast-dark"];
+pub const TEXT_SIZES: [&str; 3] = ["compact", "standard", "large"];
+
+impl Default for Look {
+    fn default() -> Self {
+        Self { theme: "light".into(), text_size: "standard".into(), language: "auto".into() }
+    }
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { automatic: false, notify: true, tray: false }
+        Self { automatic: false, notify: true, tray: false, look: Look::default() }
     }
 }
 
@@ -94,6 +120,14 @@ impl Store {
     fn write(&self, name: &str, value: &impl Serialize) {
         if let (Some(folder), Ok(text)) = (&self.0, serde_json::to_vec_pretty(value)) {
             let _ = folders::write(&folder.join(name), &text);
+        }
+    }
+
+    /// Alleen als er iets anders in komt te staan: een app die openstaat, let hierop.
+    pub fn write_look(&self, look: &Look) {
+        let new = json!({ "version": 1, "theme": look.theme, "textSize": look.text_size, "language": look.language });
+        if self.read::<Value>("look.json").as_ref() != Some(&new) {
+            self.write("look.json", &new);
         }
     }
 

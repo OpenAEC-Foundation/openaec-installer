@@ -6,7 +6,7 @@
 //! gebruiker. `ai.connect` vraagt het hem.
 
 use crate::ai;
-use crate::launcher::{Launcher, Next, Who};
+use crate::launcher::{Launcher, Next, Who, TEXT_SIZES, THEMES};
 use crate::problem::Problem;
 use openaec_command::{check, find, Command, Host};
 use serde::Serialize;
@@ -29,13 +29,16 @@ pub fn list() -> Vec<Command> {
             .param("client", json!({ "type": "string", "description": "The program, such as claude, codex, cursor or gemini. An agent that runs this itself can often leave it out." }))
             .changes()
             .keywords(&["mcp", "agent", "assistant", "claude", "codex", "register", "server"]),
-        Command::new("settings.get", "How the launcher handles updates.").keywords(&["preferences", "options"]),
-        Command::new("settings.set", "Change how the launcher handles updates. What is left out stays as it is.")
+        Command::new("settings.get", "The theme, text size and language, and how the launcher handles updates.").keywords(&["preferences", "options", "look", "dark mode"]),
+        Command::new("settings.set", "Change the theme, text size and language, or how the launcher handles updates. What is left out stays as it is. Apps that support it follow the theme, text size and language of the launcher, unless the person chose something else in the app.")
+            .param("theme", json!({ "type": "string", "enum": THEMES }))
+            .param("textSize", json!({ "type": "string", "enum": TEXT_SIZES }))
+            .param("language", json!({ "type": "string", "description": "A language code such as en or nl, or auto for the language of the computer." }))
             .param("automatic", yes("Update apps by themselves as soon as they are closed."))
             .param("notify", yes("Show a message when there is an update."))
             .param("tray", yes("Keep running in the tray after the window is closed."))
             .changes()
-            .keywords(&["preferences", "options", "automatic", "background", "notification"]),
+            .keywords(&["preferences", "options", "automatic", "background", "notification", "look", "appearance", "dark mode", "font size"]),
     ]
 }
 
@@ -98,6 +101,10 @@ impl Session {
                 set("automatic", &mut settings.automatic);
                 set("notify", &mut settings.notify);
                 set("tray", &mut settings.tray);
+                let set = |name: &str, to: &mut String| params[name].as_str().map(|new| *to = new.into());
+                set("theme", &mut settings.look.theme);
+                set("textSize", &mut settings.look.text_size);
+                set("language", &mut settings.look.language);
             })),
             other => return Err(Problem::Failed { detail: format!("{other} is in the list but does nothing.") }),
         })

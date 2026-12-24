@@ -13,15 +13,16 @@ import TitleBar from "./components/TitleBar";
 import WebTool from "./components/WebTool";
 import { appById } from "./data/catalog";
 import { useLauncher } from "./lib/launcher";
-import { usePreferences, type Preferences } from "./lib/preferences";
+import { applyLook } from "./lib/look";
+import { useTabs } from "./lib/start";
 import { closeTab, openTab, type TabState } from "./lib/tabs";
 import { inTauri } from "./lib/tauri";
 import { useAi } from "./lib/useAi";
 import "./App.css";
 
-export default function App({ saved }: { saved: Preferences }) {
+export default function App({ saved }: { saved: TabState }) {
   const { t, i18n } = useTranslation();
-  const [preferences, change] = usePreferences(saved);
+  const [{ open, active }, changeTabs] = useTabs(saved);
   const view = useLauncher();
   const ai = useAi(view.screen);
   const [search, setSearch] = useState("");
@@ -30,24 +31,27 @@ export default function App({ saved }: { saved: Preferences }) {
   useEffect(() => {
     if (inTauri) void invoke("show_window");
   }, []);
+  // Ook een opdracht of een agent kan het thema, de tekstgrootte of de taal veranderen.
+  const { theme, textSize, language } = view.screen?.settings ?? {};
+  useEffect(() => {
+    if (theme && textSize && language) void applyLook({ theme, textSize, language });
+  }, [theme, textSize, language]);
   // De tray en de meldingen spreken dezelfde taal.
   useEffect(() => {
     if (inTauri) void invoke("set_language", { language: i18n.language });
   }, [i18n.language]);
 
-  const { open, active } = preferences.openTabs;
-  const changeTabs = (next: (now: TabState) => TabState) => change((now) => ({ openTabs: next(now.openTabs) }));
   const select = (id: string) => changeTabs((now) => ({ ...now, active: id }));
   // Een agent vraagt toestemming, of een huisstijl houdt het sluiten tegen: laat dat zien.
   const asks = ai.status?.asks;
   useEffect(() => {
-    if (asks) change((now) => ({ openTabs: { ...now.openTabs, active: "ai" } }));
-  }, [asks, change]);
+    if (asks) changeTabs((now) => ({ ...now, active: "ai" }));
+  }, [asks, changeTabs]);
   useEffect(() => {
     if (!inTauri) return;
-    const stop = listen("unsaved", () => change((now) => ({ openTabs: { ...now.openTabs, active: "huisstijl" } })));
+    const stop = listen("unsaved", () => changeTabs((now) => ({ ...now, active: "huisstijl" })));
     return () => void stop.then((end) => end());
-  }, [change]);
+  }, [changeTabs]);
   const tabs = open.flatMap((id) => appById(id) ?? []);
   const updates = view.screen?.apps.filter((app) => app.status === "updateAvailable" && app.ready).length ?? 0;
 
@@ -96,7 +100,7 @@ export default function App({ saved }: { saved: Preferences }) {
       />
       <AiView hidden={active !== "ai"} ai={ai} />
       <HuisstijlView hidden={active !== "huisstijl"} />
-      <SettingsView hidden={active !== "settings"} preferences={preferences} onChange={change} screen={view.screen} />
+      <SettingsView hidden={active !== "settings"} screen={view.screen} />
       {tabs.map((app) => (
         <WebTool key={app.id} app={app} hidden={active !== app.id} />
       ))}

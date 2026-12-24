@@ -8,11 +8,14 @@
 //! bereiken is: hij praat over stdin en stdout als je hem met een argument start,
 //! of de open app luistert op deze computer (127.0.0.1). Gelezen in de code van de
 //! releases van december 2026. Een tool die daar niet staat, kan een AI nog niet
-//! bereiken: Open Calc Studio heeft er Node voor nodig, Open Pile Plan Studio
-//! schrijft zijn sleutel nergens op, en de andere hebben geen MCP-server in de app.
+//! bereiken: Open Pile Plan Studio schrijft zijn sleutel nergens op, en de andere
+//! hebben geen MCP-server in de app. De MCP-server van Open Calc Studio heeft Node
+//! nodig; daarom praat de launcher met de poort van de open app zelf (`calc`).
 
+use super::calc;
 use super::commands::Commands;
 use super::App;
+use openaec_command::link::WhenClosed;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -49,6 +52,7 @@ pub enum Endpoint {
     Planner,
     CalcSheet,
     Pdf,
+    Calc,
 }
 
 pub fn reach(app: &App) -> Option<Reach> {
@@ -77,6 +81,7 @@ fn old(id: &str) -> Option<Reach> {
         "open-planner-studio" => Reach::Http(Endpoint::Planner),
         "open-calculations-studio" => Reach::Http(Endpoint::CalcSheet),
         "open-pdf-studio" => Reach::Http(Endpoint::Pdf),
+        "open-calc-studio" => Reach::Http(Endpoint::Calc),
         _ => return None,
     })
 }
@@ -90,6 +95,8 @@ pub fn helper(app: &App) -> Option<PathBuf> {
     }
 }
 
+const CALC_PORT: u16 = 9742;
+
 /// Waar een open app luistert.
 #[derive(Debug, PartialEq)]
 struct Address {
@@ -99,7 +106,10 @@ struct Address {
 
 impl Endpoint {
     fn find(self) -> Option<Address> {
-        self.find_in(&data_dir()?)
+        self.find_in(&match self {
+            Self::Calc => openaec_command::settings_dir("open-calc-studio")?,
+            _ => data_dir()?,
+        })
     }
 
     /// De open app, als die nu luistert.
@@ -127,6 +137,19 @@ impl Endpoint {
                 Some(Address { port: port(&file["mcpPoort"]).unwrap_or(3879), token: Some(file["mcpToken"].as_str()?.into()) })
             }
             Self::Pdf => Some(Address { port: 9223, token: None }),
+            // Bestaat alleen als de app openstaat.
+            Self::Calc => {
+                let key = std::fs::read_to_string(data.join(format!("api-{CALC_PORT}.key"))).ok()?;
+                Some(Address { port: CALC_PORT, token: Some(key.trim().into()) })
+            }
+        }
+    }
+
+    /// Hiermee gestart zet de app zelf haar verbinding voor een AI aan.
+    fn flag(self) -> Option<String> {
+        match self {
+            Self::Planner => flag_in(&openaec_command::settings_dir("planner")?),
+            _ => None,
         }
     }
 
@@ -136,8 +159,15 @@ impl Endpoint {
             Self::Planner => "Ask the user to turn on two settings under Settings > Advanced in Open Planner Studio: Allow MCP connection, and Start bridge automatically.",
             Self::CalcSheet => "Ask the user to turn on the server under Settings > API and AI assistant in Open CalcSheet Studio.",
             Self::Pdf => "Ask the user to turn on the AI connection in the settings of Open PDF Studio.",
+            Self::Calc => "It may be too old; ask the user to update it in the OpenAEC Installer.",
         }
     }
+}
+
+/// Een app die dit kan, schrijft bij het starten zelf op hoe.
+fn flag_in(settings: &Path) -> Option<String> {
+    let file: Value = serde_json::from_slice(&std::fs::read(settings.join("program.json")).ok()?).ok()?;
+    file["launchFlag"].as_str().filter(|flag| flag.starts_with("--")).map(String::from)
 }
 
 /// De map waar Tauri-apps hun gegevens bewaren.
@@ -192,6 +222,7 @@ enum Line {
     /// `window`: deze server is het venster van de app zelf.
     Stdio { child: Child, input: Option<ChildStdin>, window: bool, output: Receiver<Value> },
     Http { client: reqwest::blocking::Client, url: String, token: Option<String>, session: Option<String> },
+    Calc(calc::Calc),
 }
 
 /// Sluit de verbinding. Elke server hoort te stoppen als zijn invoer sluit. Een
@@ -218,8 +249,13 @@ impl Drop for Connection {
 }
 
 impl Connection {
-    pub fn open(app: &App) -> Result<Self, String> {
+    /// `closed`: wat er gebeurt als de app dicht is. Een `<app>-cli` leest dat zelf. De
+    /// andere kunnen niet zonder venster in hun eigen bestanden werken; die gaan open.
+    pub fn open(app: &App, closed: WhenClosed) -> Result<Self, String> {
         let name = &app.name;
+        if closed == WhenClosed::Error && !matches!(reach(app), Some(Reach::Cli) | None) && !crate::system::is_running(&app.exe) {
+            return Err(format!("{name} is closed, and the user wants to open apps themselves. Ask the user to open {name}, then try again."));
+        }
         let line = match reach(app).ok_or_else(|| format!("{name} has no AI connection yet."))? {
             Reach::Cli => stdio(cli(app).ok_or("The app is gone.")?.arg("mcp"), name, false)?,
             Reach::Stdio(argument) => stdio(Command::new(&app.exe).arg(argument), name, false)?,
@@ -246,7 +282,7 @@ impl Connection {
     pub fn alive(&mut self) -> bool {
         match &mut self.line {
             Line::Stdio { child, .. } => matches!(child.try_wait(), Ok(None)) && !self.lost,
-            Line::Http { .. } => !self.lost,
+            Line::Http { .. } | Line::Calc(_) => !self.lost,
         }
     }
 
@@ -290,6 +326,7 @@ impl Connection {
                 }
             }
             Line::Http { .. } => self.post(&message, limit)?.ok_or("The app gave an empty answer.")?,
+            Line::Calc(calc) => json!({ "result": calc.answer(method, &message["params"], limit)? }),
         };
         self.lost = false;
         if let Some(error) = answer.get("error") {
@@ -303,6 +340,7 @@ impl Connection {
         match &mut self.line {
             Line::Stdio { input, .. } => send(input, &message),
             Line::Http { .. } => self.post(&message, START).map(|_| ()),
+            Line::Calc(_) => Ok(()),
         }
     }
 
@@ -390,16 +428,29 @@ fn http(app: &App, endpoint: Endpoint) -> Result<Line, String> {
         if crate::system::is_running(&app.exe) {
             return Err(format!("{} is open, but it does not let an AI in. {}", app.name, endpoint.hint()));
         }
-        crate::system::start(&app.exe).map_err(|e| format!("{} did not start: {e}", app.name))?;
+        let start = |flag: &Option<String>| crate::system::start_with(&app.exe, flag.as_deref().as_slice()).map_err(|e| format!("{} did not start: {e}", app.name));
+        let mut flag = endpoint.flag();
+        start(&flag)?;
         let until = Instant::now() + START;
         while found.is_none() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(500));
+            // Wat hij kan, schrijft een app pas op als hij voor het eerst openstaat. Een
+            // tweede start komt bij het open venster aan.
+            if flag.is_none() {
+                flag = endpoint.flag();
+                if flag.is_some() {
+                    start(&flag)?;
+                }
+            }
             found = endpoint.open();
         }
     }
     let address = found.ok_or_else(|| format!("{} was started, but it does not let an AI in. {}", app.name, endpoint.hint()))?;
     // Zonder proxy: dit verkeer blijft op deze computer.
     let client = reqwest::blocking::Client::builder().no_proxy().build().map_err(|e| e.to_string())?;
+    if endpoint == Endpoint::Calc {
+        return Ok(Line::Calc(calc::Calc::new(client, address.port, address.token.unwrap_or_default())));
+    }
     Ok(Line::Http { client, url: format!("http://127.0.0.1:{}/mcp", address.port), token: address.token, session: None })
 }
 
@@ -426,6 +477,14 @@ pub mod tests {
         assert_eq!(Endpoint::CalcSheet.find_in(dir.path()).unwrap().port, 4000);
         put(preferences, r#"{"mcpToken":"t","mcpAan":false}"#);
         assert_eq!(Endpoint::CalcSheet.find_in(dir.path()), None);
+
+        assert_eq!(flag_in(dir.path()), None);
+        put("program.json", r#"{"version":1,"program":"/a","launchFlag":"--ai"}"#);
+        assert_eq!(flag_in(dir.path()).as_deref(), Some("--ai"));
+
+        assert_eq!(Endpoint::Calc.find_in(dir.path()), None);
+        put("api-9742.key", "k\n");
+        assert_eq!(Endpoint::Calc.find_in(dir.path()), Some(Address { port: 9742, token: Some("k".into()) }));
     }
 
     #[test]

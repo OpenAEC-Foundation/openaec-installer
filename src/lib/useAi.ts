@@ -17,6 +17,19 @@ export interface AiStatus {
   prompt: string;
   /** De agent die nu toestemming vraagt. */
   asks: string | null;
+  work: AiWork;
+  /** De apps die zich aan de gekozen mappen houden. */
+  keepToFolders: string[];
+}
+
+export const WHEN_CLOSED = ["launch", "headless", "error"] as const;
+
+/** Hoe een AI in de apps werkt. */
+export interface AiWork {
+  whenAppClosed: (typeof WHEN_CLOSED)[number];
+  /** Leeg is de map Documenten. */
+  readFolder: string;
+  writeFolder: string;
 }
 
 export function useAi(screen: Screen | null) {
@@ -55,6 +68,7 @@ export function useAi(screen: Screen | null) {
     problem,
     enable: (on: boolean) => ask("ai_enable", { on }),
     allowApp: (id: string, allowed: boolean) => ask("ai_allow_app", { id, allowed }),
+    work: (work: AiWork) => ask("ai_work", { work }),
     answer: (allow: boolean) => ask("ai_answer", { allow }),
     connect: (client: string, on: boolean) => ask("ai_connect", { client, on }),
   };

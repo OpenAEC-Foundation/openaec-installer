@@ -2,6 +2,7 @@
   "title": "Settings",
   "look": {
     "title": "Appearance",
+    "text": "Apps that support this follow the launcher.",
     "theme": "Theme",
     "textSize": "Text size",
     "language": "Language",

@@ -32,19 +32,16 @@ pub fn entries(places: &[PathBuf]) -> Vec<Entry> {
 }
 
 fn read(file: &Path, text: &str) -> Option<Entry> {
+    let name = field(text, "Name").filter(|_| field(text, "Hidden") != Some("true"))?;
+    let program = field(text, "Exec").and_then(|exec| program(file, &words(exec)));
+    Some(Entry { file: file.into(), name: name.into(), program })
+}
+
+/// Eén gegeven uit een menu-item, als het is ingevuld.
+pub fn field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     // Na het eerste blok staan alleen nog acties, zoals Nieuw venster.
     let lines = text.lines().skip_while(|l| l.trim() != "[Desktop Entry]").skip(1).take_while(|l| !l.starts_with('['));
-    let (mut name, mut exec, mut hidden) = (None, None, false);
-    for (key, value) in lines.filter_map(|l| l.split_once('=')) {
-        match key.trim() {
-            "Name" => name = Some(value.trim().to_string()),
-            "Exec" => exec = Some(value.trim()),
-            "Hidden" => hidden = value.trim() == "true",
-            _ => {}
-        }
-    }
-    let program = exec.and_then(|exec| program(file, &words(exec)));
-    name.filter(|_| !hidden).map(|name| Entry { file: file.into(), name, program })
+    lines.filter_map(|l| l.split_once('=')).find(|(name, _)| name.trim() == key).map(|(_, value)| value.trim()).filter(|value| !value.is_empty())
 }
 
 fn program(entry: &Path, words: &[String]) -> Option<PathBuf> {

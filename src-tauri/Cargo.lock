@@ -1995,6 +1995,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jsonc-parser"
+version = "0.34.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37d02357f104f0cb7ef2b2d8c18b814af0350311618e8741ffb201d834fcc3f7"
+dependencies = [
+ "indexmap 2.14.0",
+ "serde_json",
+]
+
+[[package]]
 name = "jsonptr"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2571,6 +2581,7 @@ name = "openaec-installer"
 version = "2026.51.1"
 dependencies = [
  "base64 0.22.1",
+ "jsonc-parser",
  "minisign-verify",
  "openaec-command",
  "openaec-huisstijl",

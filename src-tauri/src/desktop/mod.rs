@@ -303,6 +303,10 @@ pub fn run(request: Request) {
         .setup(move |app| {
             download::clean();
             ai::start();
+            #[cfg(target_os = "linux")]
+            if let Ok(own) = crate::folders::own_program() {
+                crate::installed::linux::show_own(&own);
+            }
             if let Some(window) = app.get_webview_window("main") {
                 fit(&window);
             }
@@ -328,6 +332,7 @@ pub fn run(request: Request) {
             ai::ai_status,
             ai::ai_enable,
             ai::ai_allow_app,
+            ai::ai_work,
             ai::ai_connect,
             ai::ai_answer,
             huisstijl::huisstijl_example,

@@ -9,38 +9,75 @@
   color: var(--oa-success);
 }
 
-.card.ai-client {
-  gap: 4px;
-}
-
-.ai-client .oa-button {
-  justify-content: center;
-  height: 36px;
-  margin-top: auto;
-}
-
-.ai-client :is(.ai-note, .ai-connected) {
-  margin-bottom: 10px;
-}
-
-.card.ai-app {
+.card.ai-row {
   flex-direction: row;
   align-items: center;
+  min-height: 82px;
 }
 
-.card.ai-agent {
-  margin-top: 20px;
+.ai-row .oa-button {
+  flex: none;
+}
+
+/* Een leeg blok waar een programma bij kan. */
+.card.ai-add {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 82px;
+  font: var(--oa-weight-medium) var(--text-normal) / 1.3 var(--oa-font-body);
+  color: var(--oa-text-secondary);
+  background: none;
+  border: 1px dashed var(--oa-border-strong);
+  cursor: pointer;
+}
+
+.ai-add:hover {
+  color: var(--oa-text);
+  border-color: var(--oa-accent);
+}
+
+.ai-found h3,
+.ai-other h3 {
+  margin-bottom: 4px;
+  font-size: var(--text-normal);
+  font-weight: var(--oa-weight-semibold);
+}
+
+.ai-found ul {
+  list-style: none;
+}
+
+.ai-found li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+}
+
+.ai-found li + li {
+  border-top: 1px solid var(--oa-border);
+}
+
+.ai-other {
+  display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--oa-border);
 }
 
-.ai-agent h2 {
+.ai-other h3 {
   margin: 0;
 }
 
-.ai-agent pre {
+.ai-other pre {
   align-self: stretch;
-  margin: 4px 0;
   padding: 12px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -50,4 +87,31 @@
   background: var(--oa-workspace);
   border-radius: 6px;
   user-select: text;
+}
+
+.ai-link {
+  padding: 0;
+  font: inherit;
+  color: var(--oa-text);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.ai-folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--text-normal);
+}
+
+.ai-folder bdi {
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.ai-folder .oa-button {
+  flex: none;
 }

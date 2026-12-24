@@ -70,6 +70,7 @@
       "repo": "OpenAEC-Foundation/open-planner-studio",
       "registryName": "Open Planner Studio",
       "exeName": "open-planner-studio.exe",
+      "commands": { "key": "planner", "since": "2026.52.1" },
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4QUM4RjA4QTg3QzkwQ0QKUldUTmtIeW9DSStzS0RyRytOY0VQNVBqREY2cm5NakpIMlBnb2ZIVm8rWE12YmI0aTYyUlI0MnMK",
       "webUrl": "https://open-planner-studio.open-aec.com/",
       "siteUrl": "https://open-aec.com/open-planner-studio/"

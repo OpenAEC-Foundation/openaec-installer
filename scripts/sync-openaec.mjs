@@ -9,8 +9,6 @@
 //   src/openaec/openaec-fonts.css        de fonts, alleen WOFF2 (de webview leest dat)
 //   src/openaec/fonts/                   de WOFF2-bestanden en hun licenties
 //   public/icons/installer.svg           alleen de B2-iconen die de installer gebruikt
-//   crates/openaec-update/src/update_core.rs   het updatecontract van openaec-ui
-//                                        (crates/openaec-ui/src/design/update_core.rs)
 //   crates/openaec-huisstijl/            de crate van de bedrijfshuisstijl en de huisstijlmaker,
 //                                        met de voorbeeldhuisstijl (crates/openaec-huisstijl)
 //   crates/openaec-command/              opdrachten: de vorm, het zoeken, de opdrachtregel, de API en de
@@ -75,8 +73,6 @@ function files(web) {
     if (font.endsWith(".woff2") || font.endsWith(".txt")) out.set(join(ROOT, "src/openaec/fonts", font), readFileSync(join(web, "fonts", font)));
   }
   out.set(join(ROOT, "public/icons/installer.svg"), sprite(web));
-  const contract = readFileSync(join(web, "..", "crates/openaec-ui/src/design/update_core.rs"), "utf8");
-  out.set(join(ROOT, "crates/openaec-update/src/update_core.rs"), "// Copied from OpenAEC-Blueprint crates/openaec-ui/src/design/update_core.rs by scripts/sync-openaec.mjs; do not edit here.\n" + contract);
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
   for (const name of ["openaec-huisstijl", "openaec-command"]) {
     const crate = join(web, "..", "crates", name);

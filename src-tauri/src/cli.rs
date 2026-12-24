@@ -13,8 +13,9 @@ const HELP: &str = "
 
 For an AI agent:
 
-  connect [NAME]                        connect yourself to all apps of OpenAEC; NAME is the program you are, such as
-                                        claude or codex. The user allows it with one click
+  connect [NAME]                        here this connects you to all apps of OpenAEC at once; NAME is the program you
+                                        are, and may also be antigravity, opencode, pi or vibe. The user allows it with
+                                        one click
   call TOOL [JSON]                      use one tool of that connection right away: openaec_apps,
                                         openaec_command_search or openaec_command_run";
 

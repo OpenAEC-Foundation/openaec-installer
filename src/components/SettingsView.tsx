@@ -1,29 +1,23 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LAUNCHER } from "../data/catalog";
 import { LANGUAGES, languageName } from "../i18n/config";
 import { launcher, type Screen } from "../lib/launcher";
-import { TEXT_SIZES, THEMES, type Preferences } from "../lib/preferences";
+import { TEXT_SIZES, THEMES } from "../lib/look";
 import { visit } from "../lib/tauri";
 import AppLogo from "./AppLogo";
 import B2Icon, { GitHubMark } from "./B2Icon";
 import PageHead from "./PageHead";
 import Progress from "./Progress";
+import { Choice, Row } from "./Rows";
 import "./SettingsView.css";
 
 const UPDATES = ["automatic", "notify", "tray"] as const;
 const LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/";
 
-interface SettingsViewProps {
-  hidden: boolean;
-  preferences: Preferences;
-  onChange: (next: (now: Preferences) => Partial<Preferences>) => void;
-  screen: Screen | null;
-}
-
 /** De instellingen. Elke keuze geldt meteen, dus er is niets om op te slaan. */
-export default function SettingsView({ hidden, preferences, onChange, screen }: SettingsViewProps) {
+export default function SettingsView({ hidden, screen }: { hidden: boolean; screen: Screen | null }) {
   const { t } = useTranslation("settings");
+  const settings = screen?.settings;
 
   return (
     <main className="page settings" hidden={hidden}>
@@ -31,15 +25,16 @@ export default function SettingsView({ hidden, preferences, onChange, screen }: 
 
       <section aria-labelledby="settings-look">
         <h2 id="settings-look">{t("look.title")}</h2>
-        <div className="card settings-rows">
+        <p className="settings-note">{t("look.text")}</p>
+        <div className="card rows">
           <Row title={t("look.theme")}>
-            <Choice name={t("look.theme")} options={THEMES} value={preferences.theme} text={(theme) => t(`theme.${theme}`)} onChoose={(theme) => onChange(() => ({ theme }))} />
+            <Choice name={t("look.theme")} options={THEMES} value={settings?.theme} text={(theme) => t(`theme.${theme}`)} onChoose={(theme) => launcher.set({ theme })} />
           </Row>
           <Row title={t("look.textSize")}>
-            <Choice name={t("look.textSize")} options={TEXT_SIZES} value={preferences.textSize} text={(size) => t(`textSize.${size}`)} onChoose={(textSize) => onChange(() => ({ textSize }))} />
+            <Choice name={t("look.textSize")} options={TEXT_SIZES} value={settings?.textSize} text={(size) => t(`textSize.${size}`)} onChoose={(textSize) => launcher.set({ textSize })} />
           </Row>
           <Row title={t("look.language")}>
-            <select className="oa-field" aria-label={t("look.language")} value={preferences.language} onChange={(e) => onChange(() => ({ language: e.target.value }))}>
+            <select className="oa-field" aria-label={t("look.language")} disabled={!settings} value={settings?.language ?? "auto"} onChange={(e) => launcher.set({ language: e.target.value })}>
               <option value="auto">{t("look.computer")}</option>
               {LANGUAGES.map((code) => (
                 <option key={code} value={code}>
@@ -53,11 +48,11 @@ export default function SettingsView({ hidden, preferences, onChange, screen }: 
 
       <section aria-labelledby="settings-updates">
         <h2 id="settings-updates">{t("updates.title")}</h2>
-        <div className="card settings-rows">
+        <div className="card rows">
           {UPDATES.map((id) => (
             <Row key={id} label title={t(`updates.${id}`)} text={t(id === "tray" && screen?.trayMissing ? "updates.trayMissing" : `updates.${id}Text`)}>
               <span className="oa-switch">
-                <input type="checkbox" role="switch" disabled={!screen} checked={!!screen?.settings[id]} onChange={(e) => launcher.set({ [id]: e.target.checked })} />
+                <input type="checkbox" role="switch" disabled={!settings} checked={!!settings?.[id]} onChange={(e) => launcher.set({ [id]: e.target.checked })} />
               </span>
             </Row>
           ))}
@@ -94,41 +89,6 @@ export default function SettingsView({ hidden, preferences, onChange, screen }: 
         </div>
       </section>
     </main>
-  );
-}
-
-/** Eén instelling. Met `label` hoort de hele rij bij de schakelaar. */
-function Row({ title, text, label, children }: { title: string; text?: string; label?: boolean; children: ReactNode }) {
-  const Element = label ? "label" : "div";
-  return (
-    <Element className="settings-row">
-      <span className="settings-row-text">
-        <b>{title}</b>
-        {text && <span>{text}</span>}
-      </span>
-      {children}
-    </Element>
-  );
-}
-
-interface ChoiceProps<T extends string> {
-  name: string;
-  options: readonly T[];
-  value: T;
-  text: (option: T) => string;
-  onChoose: (option: T) => void;
-}
-
-/** Eén van een paar mogelijkheden, die allemaal te zien zijn. */
-function Choice<T extends string>({ name, options, value, text, onChoose }: ChoiceProps<T>) {
-  return (
-    <div className="bar-group" role="group" aria-label={name}>
-      {options.map((option) => (
-        <button key={option} aria-pressed={option === value} onClick={() => onChoose(option)}>
-          {text(option)}
-        </button>
-      ))}
-    </div>
   );
 }
 

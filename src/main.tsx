@@ -5,7 +5,7 @@ import "./openaec/openaec-fonts.css";
 import "./openaec/openaec-tokens.css";
 import "./openaec/openaec-components.css";
 import App from "./App";
-import { loadPreferences } from "./lib/preferences";
+import { start } from "./lib/start";
 
 // Het is een programma, geen webpagina: geen rechtermuisknopmenu en geen toetsen om te
 // herladen, te printen of de broncode te zien.
@@ -18,7 +18,7 @@ if (import.meta.env.PROD) {
   });
 }
 
-void loadPreferences().then((saved) =>
+void start().then((saved) =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App saved={saved} />

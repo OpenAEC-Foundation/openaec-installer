@@ -78,7 +78,7 @@ fn words(text: &str) -> Vec<String> {
     split.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty() && !SKIP.split(' ').any(|s| s == *w)).map(stem).collect()
 }
 
-/// The entries that match, best first, as (index, score). Entries that score the same keep their order.
+/// The entries that match, best first, as (index, score). A whole id is always the first. Entries that score the same keep their order.
 pub fn rank(entries: &[Entry], search: &str) -> Vec<(usize, f64)> {
     let mut seen = HashSet::new();
     let asked: Vec<String> = words(search).into_iter().filter(|w| seen.insert(w.clone())).collect();
@@ -126,7 +126,9 @@ pub fn rank(entries: &[Entry], search: &str) -> Vec<(usize, f64)> {
         })
         .filter(|(_, score)| *score > 0.0)
         .collect();
-    found.sort_by(|a, b| b.1.total_cmp(&a.1));
+    // Whoever knows the whole name means that one: `file.save`, not `file.saveAs`.
+    let named = |i: usize| entries[i].id.eq_ignore_ascii_case(search.trim());
+    found.sort_by(|a, b| named(b.0).cmp(&named(a.0)).then(b.1.total_cmp(&a.1)));
     found
 }
 
@@ -155,6 +157,13 @@ mod tests {
         assert_eq!(best(SOME, "remove tasks")[0], "task.delete");
         assert_eq!(best(SOME, "postpone the plan")[0], "project.move");
         assert_eq!(best(SOME, "new layer")[0], "layer.newLayer");
+    }
+
+    #[test]
+    fn a_whole_name_comes_first() {
+        let save: &[(&str, &str, &[&str])] = &[("file.saveAs", "Save to another file.", &["save"]), ("file.save", "Write the document to disk.", &[])];
+        assert_eq!(best(save, "file.save")[0], "file.save");
+        assert_eq!(best(save, " File.Save ")[0], "file.save");
     }
 
     #[test]

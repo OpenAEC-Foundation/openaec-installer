@@ -49,10 +49,20 @@ pub fn prompt(server: &Path) -> String {
 
 /// Welke agent dit programma startte: ze zetten elk een eigen variabele voor hun opdrachten.
 pub fn detect() -> Option<&'static str> {
-    [("CODEX_THREAD_ID", "codex"), ("CODEX_CI", "codex"), ("GEMINI_CLI", "gemini"), ("CURSOR_AGENT", "cursor"), ("OPENCODE", "opencode"), ("CLAUDECODE", "claude")]
-        .into_iter()
-        .find(|(name, _)| std::env::var_os(name).is_some())
-        .map(|(_, client)| client)
+    [
+        ("PI_CODING_AGENT", "pi"),
+        ("VIBE_SESSION", "vibe"),
+        ("CODEX_THREAD_ID", "codex"),
+        ("CODEX_CI", "codex"),
+        ("ANTIGRAVITY_AGENT", "antigravity"),
+        ("GEMINI_CLI", "gemini"),
+        ("CURSOR_AGENT", "cursor"),
+        ("OPENCODE", "opencode"),
+        ("CLAUDECODE", "claude"),
+    ]
+    .into_iter()
+    .find(|(name, _)| std::env::var_os(name).is_some())
+    .map(|(_, client)| client)
 }
 
 /// Vraag de gebruiker of `name` de apps mag gebruiken. De launcher komt ervoor naar voren.
@@ -113,11 +123,8 @@ pub fn connect(agent: Option<&str>) -> Result<Value, Problem> {
     let agent = agent.ok_or_else(|| Problem::Failed {
         detail: format!("Say which program you are: connect NAME, with one of {}. Any other name works too; you then get the setting to add yourself.", clients::ids().join(", ")),
     })?;
-    // Zoals hij zichzelf noemt: `Claude Code`, `gemini-cli`.
-    let id = agent.to_lowercase().replace(' ', "-");
-    let id = if id == "claude-code" { "claude" } else { id.trim_end_matches("-cli") };
-    let known = clients::name(id);
-    allowed(known.and(Some(id)), known.unwrap_or(agent))?;
+    let known = clients::named(agent);
+    allowed(known.map(|(id, _)| id), known.map_or(agent, |(_, name)| name))?;
     const TOOLS: &str = "you have the tools openaec_apps, openaec_command_search and openaec_command_run. Start with openaec_apps.";
     // De meeste agents zien een nieuwe verbinding pas in een volgende sessie.
     let now = "To go on without a new session, call the same tools with this program: call openaec_apps, call openaec_command_search '{\"search\":\"...\"}' and call openaec_command_run '{\"app\":\"...\",\"commands\":[{\"command\":\"...\",\"params\":{}}]}'. An app that was closed closes again after each call, so put commands that belong together in one call.";
@@ -130,7 +137,7 @@ pub fn connect(agent: Option<&str>) -> Result<Value, Problem> {
             "now": now,
         })
     };
-    let Some(name) = known else { return Ok(by_hand(format!("The launcher does not know where {agent} keeps its settings."))) };
+    let Some((id, name)) = known else { return Ok(by_hand(format!("The launcher does not know where {agent} keeps its settings."))) };
     match clients::connect(id, true, &server) {
         Ok(()) => Ok(json!({ "connected": true, "program": name, "next": format!("Start a new session of {name}, or restart it; then {TOOLS}"), "now": now })),
         Err(problem @ (Problem::BrokenSettings { .. } | Problem::OwnEntry { .. })) => Ok(by_hand(problem.to_string())),

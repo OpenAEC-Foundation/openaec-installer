@@ -47,7 +47,9 @@ pub enum Kind {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Standard {
     pub key: String,
-    pub cli: String,
+    /// Het programma voor de opdrachtregel. Zonder dit volgt de app alleen de keuzes op de
+    /// AI-pagina, en staat in `ai/apps.rs` hoe ze te bereiken is.
+    pub cli: Option<String>,
     pub since: String,
 }
 

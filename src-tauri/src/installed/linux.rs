@@ -5,7 +5,7 @@
 //! Een app die er op een andere manier op kwam, vindt hij via het menu.
 
 use super::menu::{self, Entry};
-use super::{Installation, Installed};
+use super::{appimage, Installation, Installed};
 use crate::catalog::{self, App};
 use crate::problem::Problem;
 use crate::setup::{Scope, Setup};
@@ -17,7 +17,22 @@ pub fn scan() -> Installed {
     let Some(data) = folders::data() else { return Installed::new() };
     let entries = menu::entries(&menu::places(&data));
     keep_one_shortcut(&data, &entries);
+    refresh_shortcuts(&data);
     scan_in(&data, &entries)
+}
+
+/// Zet ook de launcher zelf in het menu, als hij een losse AppImage is. Op Wayland heeft
+/// zijn venster anders geen pictogram.
+pub fn show_own(own: &Path) {
+    if let (true, Some(data)) = (is_appimage(own), folders::data()) {
+        let _ = write_own(&data, own);
+    }
+}
+
+fn write_own(data: &Path, own: &Path) -> std::io::Result<()> {
+    let icon = data.join("openaec-installer/icon.png");
+    write_new(&icon, include_bytes!("../../icons/icon.png"))?;
+    write_new(&data.join("applications/openaec-installer.desktop"), entry(&catalog::launcher().name, own, Some(&icon), "[Desktop Entry]\nStartupWMClass=openaec-installer").as_bytes())
 }
 
 /// Zet een AppImage neer als deze app.
@@ -108,6 +123,7 @@ fn place_in(data: &Path, app: &App, download: &Path) -> Result<(), Problem> {
         let _ = std::fs::remove_file(old);
     }
     // Zonder snelkoppeling in het menu werkt de app ook.
+    let _ = std::fs::write(theirs(data, app), appimage::entry(&program).unwrap_or_default());
     let _ = write_shortcut(data, app, &program);
     Ok(())
 }
@@ -126,15 +142,62 @@ fn remove_in(data: &Path, app: &App) -> Result<(), Problem> {
 
 /// De plek in het menu, met het pictogram van de app.
 fn write_shortcut(data: &Path, app: &App, program: &Path) -> std::io::Result<()> {
-    let path = shortcut(data, app);
-    std::fs::create_dir_all(path.parent().unwrap_or(data))?;
-    let mut entry = format!("[Desktop Entry]\nType=Application\nName={}\nExec=\"{}\"\nTerminal=false\nCategories=Office;Engineering;\n", app.name, program.display());
+    let mut icon = None;
     if let Some((_, extension, picture)) = LOGOS.iter().find(|(id, ..)| *id == app.id) {
-        let icon = folder(data, app).join(format!("icon.{extension}"));
-        std::fs::write(&icon, picture)?;
-        entry += &format!("Icon={}\n", icon.display());
+        let path = icon.insert(folder(data, app).join(format!("icon.{extension}")));
+        write_new(path, picture)?;
     }
-    std::fs::write(path, entry)
+    let theirs = std::fs::read_to_string(theirs(data, app)).unwrap_or_default();
+    write_new(&shortcut(data, app), entry(&app.name, program, icon.as_deref(), &theirs).as_bytes())
+}
+
+/// Het menu-item zoals het in de AppImage zit.
+fn theirs(data: &Path, app: &App) -> PathBuf {
+    folder(data, app).join("app.desktop")
+}
+
+/// Een snelkoppeling van een eerdere launcher krijgt wat er sindsdien bij kwam.
+fn refresh_shortcuts(data: &Path) {
+    for app in catalog::apps().filter(|app| shortcut(data, app).is_file()) {
+        if let [program] = appimages(&folder(data, app)).as_slice() {
+            let theirs = theirs(data, app);
+            if !theirs.exists() {
+                let _ = std::fs::write(theirs, appimage::entry(program).unwrap_or_default());
+            }
+            let _ = write_shortcut(data, app, program);
+        }
+    }
+}
+
+/// `theirs`: het menu-item van de app zelf. Daaruit komt hoe het venster zichzelf noemt,
+/// waaraan het bureaublad ziet welk pictogram erbij hoort, en welke bestanden de app opent.
+/// Het pictogram is een heel pad: een naam zoekt het bureaublad op in een lijst die
+/// verouderd kan zijn.
+fn entry(name: &str, program: &Path, icon: Option<&Path>, theirs: &str) -> String {
+    let theirs = |key| menu::field(theirs, key);
+    // Op deze plek zet het bureaublad de bestanden neer die de gebruiker opent.
+    let files = theirs("Exec").and_then(|exec| exec.split_whitespace().find(|word| ["%f", "%F", "%u", "%U"].contains(word)));
+    let mut entry = format!("[Desktop Entry]\nType=Application\nName={name}\nExec=\"{}\"", program.display());
+    if let Some(files) = files {
+        entry += &format!(" {files}");
+    }
+    entry += "\nTerminal=false\nCategories=Office;Engineering;\n";
+    let icon = icon.map(|icon| icon.display().to_string());
+    let more = [("Icon", icon.as_deref()), ("StartupWMClass", theirs("StartupWMClass")), ("MimeType", files.and(theirs("MimeType")))];
+    for (key, value) in more.into_iter().filter_map(|(key, value)| Some((key, value?))) {
+        entry += &format!("{key}={value}\n");
+    }
+    entry
+}
+
+/// Alleen als er iets anders in komt te staan: het bureaublad leest zijn menu bij elke
+/// wijziging opnieuw.
+fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if std::fs::read(path).is_ok_and(|now| now == bytes) {
+        return Ok(());
+    }
+    std::fs::create_dir_all(path.parent().unwrap_or(path))?;
+    std::fs::write(path, bytes)
 }
 
 fn executable(path: &Path) -> std::io::Result<()> {
@@ -184,6 +247,10 @@ mod tests {
         assert!(entry().contains(&format!("Exec=\"{}\"", program.display())));
         let icon = entry().lines().find_map(|l| l.strip_prefix("Icon=").map(PathBuf::from)).unwrap();
         assert!(icon.metadata().unwrap().len() > 100);
+        // Van een eerdere launcher, zonder de naam van het venster.
+        std::fs::write(theirs(data, app), "[Desktop Entry]\nStartupWMClass=planner\n").unwrap();
+        refresh_shortcuts(data);
+        assert!(entry().contains("\nStartupWMClass=planner\n") && entry().contains("Exec="));
 
         // 0.10 is nieuwer dan 0.9.
         assert_eq!(place("Open Planner Studio_0.10.0_amd64.AppImage").version.as_deref(), Some("0.10.0"));
@@ -192,6 +259,25 @@ mod tests {
         remove_in(data, app).unwrap();
         assert!(scan(data).is_empty() && !shortcut(data, app).exists());
         assert!(data.join("openaec-installer/apps").is_dir());
+    }
+
+    #[test]
+    fn takes_over_what_the_app_says_about_itself() {
+        let ours = |theirs: &str| entry("Open X", Path::new("/a b/X.AppImage"), None, theirs);
+        let text = ours("[Desktop Entry]\nName=x\nExec=x %F\nStartupWMClass=org.x\nMimeType=image/vnd.dwg;\n[Desktop Action new]\nExec=y\n");
+        assert!(text.contains("Name=Open X\nExec=\"/a b/X.AppImage\" %F\n") && text.contains("\nStartupWMClass=org.x\nMimeType=image/vnd.dwg;\n"));
+        // Een app die geen bestand aanneemt, opent er ook geen.
+        let text = ours("[Desktop Entry]\nExec=x\nMimeType=application/x;\n");
+        assert!(text.contains("X.AppImage\"\n") && !text.contains("MimeType"));
+    }
+
+    #[test]
+    fn puts_itself_in_the_menu() {
+        let home = tempfile::tempdir().unwrap();
+        write_own(home.path(), Path::new("/a/Open AEC.AppImage")).unwrap();
+        let [own] = &menu::entries(&[home.path().into()])[..] else { panic!() };
+        assert_eq!((own.name.as_str(), own.file.file_name().unwrap().to_str()), ("OpenAEC Installer", Some("openaec-installer.desktop")));
+        assert!(std::fs::read_to_string(&own.file).unwrap().contains("Exec=\"/a/Open AEC.AppImage\"\n"));
     }
 
     #[test]
