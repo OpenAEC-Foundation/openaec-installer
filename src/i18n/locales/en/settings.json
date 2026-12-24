@@ -35,6 +35,7 @@
     "available": "{{version}} is ready",
     "update": "Update",
     "source": "Source code",
-    "license": "License CC BY-SA 4.0"
+    "license": "License CC BY-SA 4.0",
+    "feedback": "Report a problem or idea"
   }
 }

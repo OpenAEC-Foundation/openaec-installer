@@ -73,6 +73,10 @@ jobs:
             args: '--target universal-apple-darwin'
 
     runs-on: ${{ matrix.platform }}
+    env:
+      # De schermbibliotheken komen van de computer zelf. Een deel meeleveren botst met
+      # een nieuwere Mesa: dan start de AppImage niet (EGL_BAD_PARAMETER, #9).
+      LINUXDEPLOY_EXCLUDED_LIBRARIES: 'libwayland-client.so*;libwayland-cursor.so*;libwayland-egl.so*;libwayland-server.so*;libxkbcommon.so*;libxcb-randr.so*;libxcb-render.so*;libxcb-shm.so*;libXau.so*;libXdmcp.so*'
 
     steps:
       - uses: actions/checkout@v4
@@ -122,6 +126,10 @@ jobs:
         with:
           args: ${{ matrix.args }}
           releaseId: ${{ needs.create-release.outputs.release_id }}
+
+      - name: Verify the AppImage
+        if: runner.os == 'Linux'
+        run: bash scripts/verify-appimage.sh src-tauri/target/release/bundle/appimage/*.AppImage
 
       - name: Build signed and notarized Tauri app (macOS)
         if: runner.os == 'macOS'

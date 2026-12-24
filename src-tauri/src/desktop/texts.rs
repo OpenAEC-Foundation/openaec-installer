@@ -2,17 +2,22 @@
 //! vensters om een bestand te kiezen. Ze komen uit dezelfde vertalingen als het scherm.
 
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-static TEXTS: LazyLock<[(&str, Value); 2]> = LazyLock::new(|| {
+/// Per taal wat er in `common.json` staat, uit `build.rs`.
+const FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/texts.rs"));
+
+static TEXTS: LazyLock<BTreeMap<&str, Value>> = LazyLock::new(|| {
     let read = |text: &str| serde_json::from_str(text).expect("de vertaling is geldige JSON; een test bewaakt dat");
-    [("nl", read(include_str!("../../../src/i18n/locales/nl/common.json"))), ("en", read(include_str!("../../../src/i18n/locales/en/common.json")))]
+    FILES.iter().map(|(language, text)| (*language, read(text))).collect()
 });
 
-/// De tekst met deze sleutel, zoals `tray.open`.
+/// De tekst met deze sleutel, zoals `tray.open`; staat hij er niet in deze taal, dan in het Engels.
 pub fn text(language: &str, key: &str) -> String {
-    let texts = TEXTS.iter().find(|(code, _)| *code == language).unwrap_or(&TEXTS[0]);
-    texts.1.pointer(&format!("/{}", key.replace('.', "/"))).and_then(Value::as_str).unwrap_or(key).into()
+    let place = format!("/{}", key.replace('.', "/"));
+    let find = |language: &str| TEXTS.get(language)?.pointer(&place)?.as_str();
+    find(language).or_else(|| find("en")).unwrap_or(key).into()
 }
 
 /// Een tekst met een aantal erin.
@@ -26,7 +31,8 @@ mod tests {
 
     #[test]
     fn every_text_is_there_in_every_language() {
-        for (language, _) in TEXTS.iter() {
+        assert_eq!(text("xx", "tray.quit"), text("en", "tray.quit"));
+        for language in TEXTS.keys() {
             for key in ["tray.open", "tray.quit", "tray.current", "home.check", "webFiles.open", "webFiles.save"] {
                 assert_ne!(text(language, key), key, "{language}");
             }

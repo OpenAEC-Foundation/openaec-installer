@@ -49,6 +49,7 @@ pub enum Next {
     /// Sluit; de setup wacht daarop en start de nieuwe launcher.
     Quit,
     /// Start opnieuw: de nieuwe staat er al.
+    #[cfg_attr(not(target_os = "linux"), expect(dead_code, reason = "alleen een AppImage vervangt zichzelf"))]
     Restart,
 }
 

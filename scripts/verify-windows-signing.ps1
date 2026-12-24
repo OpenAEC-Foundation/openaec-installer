@@ -33,7 +33,7 @@ try {
         throw 'Silent installation timed out'
     }
     if ($installer.ExitCode -ne 0) { throw "Installer exited with $($installer.ExitCode)" }
-    foreach ($name in 'openaec-installer.exe', 'uninstall.exe') {
+    foreach ($name in 'openaec-installer.exe', 'launcher-cli.exe', 'uninstall.exe') {
         if (-not (Test-Path (Join-Path $installDir $name))) { throw "$name ontbreekt na de installatie" }
     }
     Assert-AllSigned $installDir

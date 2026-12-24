@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 struct AppId(&'static str);
 
 /// The plugin for the app with catalogue id `app_id`, the id in the
-/// installer's catalogue (`src/data/catalog.ts`).
+/// installer's catalogue (`src/data/catalog.json`).
 pub fn init<R: Runtime>(app_id: &'static str) -> TauriPlugin<R> {
     Builder::<R>::new("openaec-update")
         .invoke_handler(tauri::generate_handler![check, update_now])

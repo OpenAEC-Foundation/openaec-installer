@@ -30,6 +30,9 @@ pub fn replace(current: &Path, download: &Path) -> Result<(), Problem> {
     executable(download).and_then(|()| move_file(download, current)).map_err(|e| Problem::failed("replace", e))
 }
 
+/// De pictogrammen van de apps, uit `build.rs`: (id, extensie, inhoud).
+const LOGOS: &[(&str, &str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/logos.rs"));
+
 fn data() -> Result<PathBuf, Problem> {
     folders::data().ok_or_else(|| Problem::failed("folder", "there is no home folder"))
 }
@@ -87,10 +90,17 @@ fn remove_in(data: &Path, app: &App) -> Result<(), Problem> {
     Ok(())
 }
 
+/// De plek in het menu, met het pictogram van de app.
 fn write_shortcut(data: &Path, app: &App, program: &Path) -> std::io::Result<()> {
     let path = shortcut(data, app);
     std::fs::create_dir_all(path.parent().unwrap_or(data))?;
-    std::fs::write(path, format!("[Desktop Entry]\nType=Application\nName={}\nExec=\"{}\"\nTerminal=false\nCategories=Office;Engineering;\n", app.name, program.display()))
+    let mut entry = format!("[Desktop Entry]\nType=Application\nName={}\nExec=\"{}\"\nTerminal=false\nCategories=Office;Engineering;\n", app.name, program.display());
+    if let Some((_, extension, picture)) = LOGOS.iter().find(|(id, ..)| *id == app.id) {
+        let icon = folder(data, app).join(format!("icon.{extension}"));
+        std::fs::write(&icon, picture)?;
+        entry += &format!("Icon={}\n", icon.display());
+    }
+    std::fs::write(path, entry)
 }
 
 fn executable(path: &Path) -> std::io::Result<()> {
@@ -132,6 +142,8 @@ mod tests {
         // Met aanhalingstekens, want er staan spaties in de naam.
         let entry = || std::fs::read_to_string(shortcut(data, app)).unwrap();
         assert!(entry().contains(&format!("Exec=\"{}\"", program.display())));
+        let icon = entry().lines().find_map(|l| l.strip_prefix("Icon=").map(PathBuf::from)).unwrap();
+        assert!(icon.metadata().unwrap().len() > 100);
 
         // 0.10 is nieuwer dan 0.9.
         assert_eq!(place("Open Planner Studio_0.10.0_amd64.AppImage").version.as_deref(), Some("0.10.0"));

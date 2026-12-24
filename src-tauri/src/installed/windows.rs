@@ -37,7 +37,7 @@ fn read(key: &str, entry: &RegKey, scope: Scope) -> Option<(&'static App, Instal
         version: text("DisplayVersion"),
         program: program(app, text("DisplayIcon"), text("InstallLocation"), uninstall.as_deref()),
         scope,
-        setup: setup(entry.get_value::<u32, _>("WindowsInstaller") == Ok(1), uninstall.as_deref(), inno),
+        setup: setup(entry.get_value::<u32, _>("WindowsInstaller").is_ok_and(|msi| msi == 1), uninstall.as_deref(), inno),
         old_name: old(app).then_some(name),
         uninstall,
     };

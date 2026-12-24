@@ -39,7 +39,7 @@ Stap 4 van [bijwerken via de installer](https://github.com/OpenAEC-Foundation/Op
      ```
 3. **`latest.json` maken.** Kopieer [`latest-json-workflow.yml`](latest-json-workflow.yml) naar `.github/workflows/latest-json.yml`. Die draait bij het publiceren van een release.
    - Publiceert de releaseworkflow de release zelf met `GITHUB_TOKEN`, dan start GitHub geen andere workflows. Zet in dat geval ook [`workflow-voorbeeld.yml`](workflow-voorbeeld.yml) als laatste job in de releaseworkflow.
-4. **Catalogus.** Pas na de eerste release mét `latest.json` gaat de publieke sleutel als `pubkey` in `src/data/catalog.ts` van de installer. Met een sleutel in de catalogus installeert de installer niets zonder kloppende handtekening.
+4. **Catalogus.** Pas na de eerste release mét `latest.json` gaat de publieke sleutel als `pubkey` in `src/data/catalog.json` van de installer. Met een sleutel in de catalogus installeert de installer niets zonder kloppende handtekening.
 
 ## Stil bijwerken
 

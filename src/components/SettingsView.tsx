@@ -98,6 +98,10 @@ export default function SettingsView({ hidden, preferences, onChange, screen }: 
               <GitHubMark />
               {t("about.source")}
             </button>
+            <button className="oa-button oa-button--quiet" onClick={() => visit(`https://github.com/${LAUNCHER.repo}/issues/new`)}>
+              <B2Icon id="ui.feedback" />
+              {t("about.feedback")}
+            </button>
             <button className="oa-button oa-button--quiet" onClick={() => visit(LICENSE)}>
               <B2Icon id="link.open-external" />
               {t("about.license")}

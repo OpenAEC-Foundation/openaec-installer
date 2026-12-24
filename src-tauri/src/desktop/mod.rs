@@ -63,7 +63,7 @@ impl Desktop {
             };
             link::Server::start(&folder, env!("CARGO_PKG_VERSION"), answer).ok()
         });
-        let desktop = Arc::new(Self { app, launcher, changed, language: Mutex::new("nl".into()), in_tray: AtomicBool::new(false), tray_missing: AtomicBool::new(false), _link: link });
+        let desktop = Arc::new(Self { app, launcher, changed, language: Mutex::new("en".into()), in_tray: AtomicBool::new(false), tray_missing: AtomicBool::new(false), _link: link });
         let painter = desktop.clone();
         std::thread::spawn(move || {
             let mut tray = None;

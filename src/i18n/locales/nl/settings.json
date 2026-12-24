@@ -35,6 +35,7 @@
     "available": "{{version}} staat klaar",
     "update": "Bijwerken",
     "source": "Broncode",
-    "license": "Licentie CC BY-SA 4.0"
+    "license": "Licentie CC BY-SA 4.0",
+    "feedback": "Probleem of idee melden"
   }
 }
