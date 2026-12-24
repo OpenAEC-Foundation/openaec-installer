@@ -24,7 +24,11 @@ fn text(settings: &Settings, launcher: &Path) -> Value {
         .iter()
         .filter_map(|app| {
             let allow = settings.enabled && !settings.blocked.contains(&app.id);
-            Some((app.key.clone()?, json!({ "allow": allow, "whenAppClosed": "launch", "readFolder": "", "writeFolder": "" })))
+            let key = app.key.clone()?;
+            // De launcher kan alles zonder venster. Een app gaat open, zodat de gebruiker ziet
+            // wat er met zijn werk gebeurt.
+            let closed = if key == "launcher" { "headless" } else { "launch" };
+            Some((key, json!({ "allow": allow, "whenAppClosed": closed, "readFolder": "", "writeFolder": "" })))
         })
         .collect();
     json!({ "version": 1, "launcher": launcher, "apps": apps })

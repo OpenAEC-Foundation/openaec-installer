@@ -88,15 +88,19 @@
     "notInstalled": "This app is not on this computer.",
     "programGone": "The program is gone. Install the app again.",
     "open": "This app is open. Save your work and close it first.",
-    "cannotTell": "Cannot tell whether this app is open. Remove it in the settings of Windows.",
+    "cannotTell": "It is not clear whether this app is open, so nothing was changed. Use the settings of Windows.",
     "stillRemoving": "Removing did not finish. Look in the settings of Windows.",
     "managedElsewhere": "This launcher was installed in another way. Update it there.",
     "unknownApp": "There is no such app ({{id}}).",
     "unreadable": "{{path}} cannot be read ({{detail}}).",
     "unwritable": "{{path}} cannot be written ({{detail}}).",
-    "brokenSettings": "{{path}} is damaged. Nothing in it was changed.",
+    "brokenSettings": "{{path}} cannot be understood: it is damaged or has comments in it. Nothing in it was changed.",
     "ownEntry": "{{path}} already has its own entry called OpenAEC. Nothing in it was changed.",
-    "failed": "That did not work ({{detail}})."
+    "failed": "That did not work ({{detail}}).",
+    "unsaved": "Your house style is not saved yet. Do that first.",
+    "notAllowed": "You did not give this agent permission.",
+    "notAnswered": "The question of the agent is not answered yet.",
+    "needsAdmin": "Windows asks an administrator for permission. Update this app on its own."
   },
   "self": {
     "available": "New version of the OpenAEC Installer",
@@ -147,7 +151,7 @@
     "text": "Your AI program gets one connection: OpenAEC. With it, it can open the apps below and work in them. An app you install later is included.",
     "on": "On",
     "off": "Off",
-    "clients": "AI programs",
+    "clients": "AI programs on this computer",
     "connect": "Connect",
     "disconnect": "Disconnect",
     "connected": "Connected",
@@ -162,7 +166,13 @@
     "unsupported": "Does not work with AI yet",
     "allow": "AI may use {{name}}",
     "afterUpdate": "Restart your AI program after the update, and OpenAEC works there again.",
-    "launcher": "Install and update apps"
+    "launcher": "Install and update apps",
+    "agent": "Let your agent do it",
+    "agentText": "Paste this to your agent. It connects itself, and all you do is give permission.",
+    "ask": "{{name}} wants to use your apps",
+    "askText": "{{name}} can then open your OpenAEC apps, work in them, and install and update apps. You can always turn it off again here.",
+    "allowAgent": "Allow",
+    "denyAgent": "Do not allow"
   },
   "tray": {
     "open": "Open OpenAEC Installer",
@@ -171,10 +181,13 @@
     "updates_one": "{{count}} update ready",
     "updates_other": "{{count}} updates ready",
     "ready_one": "An update is ready",
-    "ready_other": "{{count}} updates are ready"
+    "ready_other": "{{count}} updates are ready",
+    "finishing": "OpenAEC closes in a moment",
+    "finishingText": "Your apps are updated first."
   },
   "webFiles": {
     "open": "Open project",
-    "save": "Save project as"
+    "save": "Save project as",
+    "failed": "Opening or saving did not work ({{detail}})."
   }
 }

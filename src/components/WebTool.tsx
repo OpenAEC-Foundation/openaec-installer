@@ -16,6 +16,7 @@ export default function WebTool({ app, hidden }: { app: App; hidden: boolean }) 
   // Een frame van een ander adres is niet te herladen; een nieuw frame wel.
   const [load, setLoad] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState<string | null>(null);
   const disconnect = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => disconnect.current?.(), []);
   const url = app.webUrl!;
@@ -42,6 +43,15 @@ export default function WebTool({ app, hidden }: { app: App; hidden: boolean }) 
           <B2Icon id="link.open-external" />
         </button>
       </div>
+      {problem && (
+        <div className="oa-banner oa-banner--error" role="alert">
+          <B2Icon id="status.error" />
+          <span>{t("webFiles.failed", { detail: problem })}</span>
+          <button className="oa-icon-button" title={t("close")} aria-label={t("close")} onClick={() => setProblem(null)}>
+            <B2Icon id="ui.close" />
+          </button>
+        </div>
+      )}
       <iframe
         key={load}
         src={frameUrl(app, load)}
@@ -49,7 +59,7 @@ export default function WebTool({ app, hidden }: { app: App; hidden: boolean }) 
         allow="clipboard-read; clipboard-write; fullscreen"
         onLoad={(e) => {
           disconnect.current?.();
-          disconnect.current = connectFiles(e.currentTarget, app);
+          disconnect.current = connectFiles(e.currentTarget, app, setProblem);
           setLoading(false);
         }}
       />

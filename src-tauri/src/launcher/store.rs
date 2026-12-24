@@ -7,7 +7,7 @@
 //!   laat het bijwerken aan de launcher over. Anders werkt ze zichzelf bij.
 
 use super::State;
-use crate::folders;
+use crate::{folders, locks};
 use crate::release::Release;
 use crate::version::older;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -41,12 +41,20 @@ pub struct Versions {
     /// Per app de versie waarvan de gebruiker al een melding kreeg.
     pub told: BTreeMap<String, String>,
     /// Per app de versie die niet te vertrouwen was. Die biedt de launcher niet meer aan.
-    pub refused: BTreeMap<String, String>,
+    pub refused: BTreeMap<String, Refused>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Refused {
+    pub version: String,
+    /// In seconden sinds 1970. Het kan aan het netwerk of de klok gelegen hebben, dus de
+    /// weigering geldt een dag, of tot iemand op Controleren klikt.
+    pub at: u64,
 }
 
 impl Versions {
     pub fn refuses(&self, id: &str) -> bool {
-        self.refused.get(id).is_some_and(|version| self.apps.get(id).is_some_and(|known| known.release.version == *version))
+        self.refused.get(id).is_some_and(|refused| self.apps.get(id).is_some_and(|known| known.release.version == refused.version))
     }
 }
 
@@ -64,14 +72,26 @@ pub struct Known {
 pub struct Store(pub Option<PathBuf>);
 
 impl Store {
-    pub fn read<T: DeserializeOwned + Default>(&self, name: &str) -> T {
-        let read = |folder: &PathBuf| serde_json::from_slice(&std::fs::read(folder.join(name)).ok()?).ok();
-        self.0.as_ref().and_then(read).unwrap_or_default()
+    /// `None`: er is niets, of het is niet te lezen.
+    pub fn read<T: DeserializeOwned>(&self, name: &str) -> Option<T> {
+        serde_json::from_slice(&std::fs::read(self.0.as_ref()?.join(name)).ok()?).ok()
+    }
+
+    /// Wijzig wat er in een bestand staat. Een andere launcher, zoals die op de
+    /// opdrachtregel, kan er intussen in geschreven hebben: `value` begint dus bij wat er
+    /// nu staat.
+    pub fn update<T: Serialize + DeserializeOwned>(&self, name: &str, value: &mut T, change: impl FnOnce(&mut T)) {
+        let _one = self.0.as_ref().map(|_| locks::wait("store"));
+        if let Some(now) = self.read(name) {
+            *value = now;
+        }
+        change(value);
+        self.write(name, value);
     }
 
     /// Lukt bewaren niet, dan werkt de launcher door en vraagt hij het de volgende keer
     /// opnieuw.
-    pub fn write(&self, name: &str, value: &impl Serialize) {
+    fn write(&self, name: &str, value: &impl Serialize) {
         if let (Some(folder), Ok(text)) = (&self.0, serde_json::to_vec_pretty(value)) {
             let _ = folders::write(&folder.join(name), &text);
         }
@@ -80,7 +100,7 @@ impl Store {
     /// Alleen als er iets anders in komt te staan: apps lezen dit bij elke start.
     pub fn write_updates(&self, state: &State, launcher: Option<&Path>, now: u64) {
         let apps = for_apps(state);
-        let before: Value = self.0.as_ref().and_then(|f| serde_json::from_slice(&std::fs::read(f.join("updates.json")).ok()?).ok()).unwrap_or_default();
+        let before: Value = self.read("updates.json").unwrap_or_default();
         if before["apps"] != apps || before["installer"] != json!(launcher) {
             self.write("updates.json", &json!({ "version": 2, "checked": rfc3339(now), "installer": launcher, "apps": apps }));
         }

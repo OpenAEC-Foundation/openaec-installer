@@ -2,6 +2,7 @@
 //!
 //! - `--update <id>`: iemand klikte in die app op Bijwerken. Werk haar bij en open haar
 //!   daarna weer.
+//! - `--ai`: een AI vraagt of ze de apps mag gebruiken; laat die vraag zien.
 //! - `--check`: kijk zonder venster naar nieuwe versies en stop.
 //!
 //! Er is één launcher tegelijk open. Een tweede start geeft door wat hij wilde en haalt
@@ -16,6 +17,7 @@ use std::path::PathBuf;
 pub struct Request {
     pub update: Option<String>,
     pub check: bool,
+    pub ai: bool,
 }
 
 impl Request {
@@ -26,6 +28,7 @@ impl Request {
             match arg.as_str() {
                 "--update" => request.update = args.next_if(|id| !id.starts_with("--")),
                 "--check" => request.check = true,
+                "--ai" => request.ai = true,
                 _ => {}
             }
         }
@@ -109,7 +112,7 @@ mod tests {
     fn reads_the_arguments() {
         let read = |args: &[&str]| Request::read(args.iter().map(ToString::to_string));
         assert_eq!(read(&["--update", "open-calc-studio"]).update.as_deref(), Some("open-calc-studio"));
-        assert_eq!(read(&["--update", "--check"]), Request { update: None, check: true });
+        assert_eq!(read(&["--update", "--check"]), Request { check: true, ..Request::default() });
         assert_eq!(read(&["--other"]), Request::default());
     }
 }

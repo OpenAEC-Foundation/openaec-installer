@@ -2,8 +2,10 @@
 //! scherm, de opdrachtregel (`launcher-cli`), een AI en andere programma's gebruiken
 //! dezelfde lijst.
 //!
-//! Wat een AI mag, staat hier bewust niet bij: dat verandert alleen de gebruiker.
+//! Welke apps een AI mag gebruiken, staat hier bewust niet bij: dat verandert alleen de
+//! gebruiker. `ai.connect` vraagt het hem.
 
+use crate::ai;
 use crate::launcher::{Launcher, Next, Who};
 use crate::problem::Problem;
 use openaec_command::{check, find, Command, Host};
@@ -23,6 +25,10 @@ pub fn list() -> Vec<Command> {
         Command::new("apps.uninstall", "Remove an app from this computer. Files and settings of the person stay.").required("id", id()).changes().keywords(&["remove", "delete"]),
         Command::new("apps.cancel", "Stop a download, or stop waiting for an app to close.").required("id", id()).needs_app().keywords(&["abort", "stop"]),
         Command::new("launcher.update", "Update the OpenAEC Installer itself. It closes and opens again.").needs_app().changes().keywords(&["installer", "self", "upgrade"]),
+        Command::new("ai.connect", "Connect an AI program to all apps of OpenAEC. When AI is still off, the launcher asks the user first, and this waits for the answer.")
+            .param("client", json!({ "type": "string", "description": "The program, such as claude, codex, cursor or gemini. An agent that runs this itself can often leave it out." }))
+            .changes()
+            .keywords(&["mcp", "agent", "assistant", "claude", "codex", "register", "server"]),
         Command::new("settings.get", "How the launcher handles updates.").keywords(&["preferences", "options"]),
         Command::new("settings.set", "Change how the launcher handles updates. What is left out stays as it is.")
             .param("automatic", yes("Update apps by themselves as soon as they are closed."))
@@ -37,8 +43,15 @@ pub fn list() -> Vec<Command> {
 pub struct Session {
     pub launcher: Arc<Launcher>,
     pub who: Who,
-    /// Sluit of herstart de launcher, na het bijwerken van zichzelf. `None` zonder venster.
-    pub finish: Option<Arc<dyn Fn(Next) + Send + Sync>>,
+    /// `None` op de opdrachtregel.
+    pub window: Option<Arc<dyn Window>>,
+}
+
+/// Het venster van de launcher, voor als hij zichzelf bijwerkt.
+pub trait Window: Send + Sync {
+    /// Kan het nu dicht zonder dat er iets verloren gaat, of iemand het kwijt is?
+    fn may_close(&self, who: Who) -> Result<(), Problem>;
+    fn finish(&self, next: Next);
 }
 
 impl Session {
@@ -73,11 +86,12 @@ impl Session {
                 Value::Null
             }
             "launcher.update" => {
-                let finish = self.finish.as_ref().ok_or_else(|| Problem::Failed { detail: "launcher.update needs the open launcher.".into() })?;
-                let next = launcher.update_self()?;
-                finish(next);
+                let window = self.window.as_ref().ok_or_else(|| Problem::Failed { detail: "launcher.update needs the open launcher.".into() })?;
+                window.finish(launcher.update_self(&|| window.may_close(self.who))?);
                 Value::Null
             }
+            // Alleen de opdrachtregel weet welke agent hem startte.
+            "ai.connect" => ai::connect(params["client"].as_str().or_else(|| ai::detect().filter(|_| self.window.is_none())))?,
             "settings.get" => value(launcher.settings()),
             "settings.set" => value(launcher.set_settings(|settings| {
                 let set = |name: &str, to: &mut bool| *to = params[name].as_bool().unwrap_or(*to);

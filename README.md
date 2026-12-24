@@ -15,7 +15,7 @@ De centrale hub voor de open source bouwsoftware van de [OpenAEC Foundation](htt
 - **Installeren en bijwerken met één klik**, zonder vragen. Staat een app open, dan wacht de launcher tot je haar sluit, en opent hij haar daarna weer. Er gaat dus nooit werk verloren
 - **Bijwerken vanuit de app zelf**: een app die de [afspraak](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint) volgt, laat het bijwerken aan de launcher over als die er is, en doet het anders zelf
 - **Vanzelf bijhouden**, als je dat aanzet: apps bijwerken zodra ze dicht zijn, een melding bij een nieuwe versie, en aan blijven in de tray
-- **Eén AI-verbinding**: zet AI aan en verbind Claude, Cursor of LM Studio met één klik. Het AI-programma bereikt dan de launcher en alle apps die jij toestaat. Zie [Eén AI-verbinding](#eén-ai-verbinding)
+- **Eén AI-verbinding**: laat je agent zichzelf verbinden, of verbind Claude, Codex, Cursor, VS Code en andere met één klik. Het AI-programma bereikt dan de launcher en alle apps die jij toestaat. Zie [Eén AI-verbinding](#eén-ai-verbinding)
 - **Alles is een opdracht**: wat het scherm kan, kan ook met `launcher-cli`. Zie [Opdrachten](#opdrachten)
 - **Webtools in tabbladen**, die blijven staan zoals je ze achterliet. Een webtool kan via de launcher projecten als bestand openen en bewaren
 - **Huisstijlmaker**: begin met de voorbeeldhuisstijl, pas alles in `brand.yaml` aan, bekijk een voorbeeld en sla het op. Rapporten uit elke OpenAEC-app op de computer gebruiken hem daarna. Zie [docs/huisstijl.md](docs/huisstijl.md)
@@ -87,6 +87,16 @@ launcher-cli send apps.check                                     # in de open la
 De vorm is die van alle OpenAEC-apps ([`crates/openaec-command`](crates/openaec-command), uit OpenAEC-Blueprint). In de AppImage zit `launcher-cli` achter `--cli`. Een script of een AI sluit nooit een app en wacht er niet op: staat ze open, dan zegt de opdracht dat.
 
 ### Eén AI-verbinding
+
+**For an AI agent.** Connect yourself with one command; the user only has to click Allow:
+
+```bash
+launcher-cli connect            # you are recognised, or say it: launcher-cli connect codex
+```
+
+`launcher-cli` is next to the launcher: `%LOCALAPPDATA%\OpenAEC Installer\launcher-cli.exe` on Windows, `launcher-cli` on Linux with the .deb, and `<the AppImage> --cli connect` with the AppImage. The answer is JSON and says what to do next. A program the launcher does not know gets the MCP setting to add itself.
+
+De gebruiker vindt dezelfde opdracht op de AI-pagina, klaar om te plakken. Staat AI nog uit, dan komt de launcher naar voren met de vraag of deze agent de apps mag gebruiken ([`agent.rs`](src-tauri/src/ai/agent.rs)). Een agent kan AI dus nooit zelf aanzetten. Waar elk programma zijn verbindingen bewaart, staat in [`clients.rs`](src-tauri/src/ai/clients.rs).
 
 Een AI-programma start de installer zonder venster, met `--mcp` ([`src-tauri/src/ai`](src-tauri/src/ai)). Die MCP-server heeft drie tools: `openaec_apps` (welke apps mogen), `openaec_command_search` (zoekt in de opdrachten van alle apps tegelijk) en `openaec_command_run` (voert ze uit). Hij geeft een opdracht door aan de app zelf en start die als dat nodig is. De launcher is zelf ook zo'n app. De keuzes staan in `ai.json` in de map van de installer en gelden meteen.
 

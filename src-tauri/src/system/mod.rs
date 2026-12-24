@@ -16,10 +16,15 @@ pub use windows::{is_running, run};
 
 /// Start een app, los van de launcher: ze blijft open als de launcher sluit.
 pub fn start(program: &Path) -> Result<(), Problem> {
+    start_with(program, &[])
+}
+
+pub fn start_with(program: &Path, args: &[&str]) -> Result<(), Problem> {
     if !program.is_file() {
         return Err(Problem::ProgramGone);
     }
     let mut command = Command::new(program);
+    command.args(args);
     // Een app die schrijft op de uitvoer van een gesloten programma, kan vastlopen.
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     if let Some(folder) = program.parent() {

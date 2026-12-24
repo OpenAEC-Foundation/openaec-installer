@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -38,13 +39,19 @@ struct Gateway {
     /// De opdrachten van elke app, per versie bewaard in deze map.
     known: Mutex<HashMap<String, Known>>,
     folder: Option<PathBuf>,
+    /// Hoe het AI-programma zichzelf noemt.
+    client: Mutex<String>,
+    /// Vraag de gebruiker of dit AI-programma erbij mag.
+    ask: Box<dyn Fn(&str) + Send + Sync>,
+    asked: AtomicBool,
 }
 
 /// Draait tot het AI-programma de verbinding sluit.
 pub fn serve() {
     #[cfg(windows)]
     keep_pipes_private();
-    let gateway = Arc::new(Gateway::new(|| Settings::load().unwrap_or_default(), crate::folders::state().map(|d| d.join("commands"))));
+    let gateway = Gateway::new(Settings::now, crate::folders::state().map(|d| d.join("commands")));
+    let gateway = Arc::new(Gateway { ask: Box::new(|name| drop(super::agent::ask(None, name))), ..gateway });
     let output = Arc::new(Mutex::new(std::io::stdout()));
     let watcher = gateway.clone();
     std::thread::spawn(move || loop {
@@ -72,6 +79,17 @@ pub fn serve() {
     gateway.close();
 }
 
+/// Eén vraag, voor een agent die nog geen verbinding heeft: `launcher-cli call`.
+pub fn call(tool: &str, arguments: &Value) -> Result<String, String> {
+    let gateway = Gateway::new(Settings::now, crate::folders::state().map(|d| d.join("commands")));
+    let gateway = Gateway { ask: Box::new(|name| drop(super::agent::ask(None, name))), ..gateway };
+    let answer = gateway.call(tool, arguments);
+    gateway.close();
+    let answer = answer?;
+    let text = answer["content"].as_array().into_iter().flatten().filter_map(|part| part["text"].as_str()).collect::<Vec<_>>().join("\n");
+    if answer["isError"] == true { Err(text) } else { Ok(text) }
+}
+
 /// Op Windows erft elk programma dat de server start ook de pijpen naar het
 /// AI-programma. Een app die openblijft, houdt die dan vast.
 #[cfg(windows)]
@@ -88,7 +106,7 @@ fn keep_pipes_private() {
 
 impl Gateway {
     fn new(settings: impl Fn() -> Settings + Send + Sync + 'static, folder: Option<PathBuf>) -> Self {
-        Self { settings: Box::new(settings), links: Mutex::default(), known: Mutex::default(), folder }
+        Self { settings: Box::new(settings), links: Mutex::default(), known: Mutex::default(), folder, client: Mutex::default(), ask: Box::new(|_| {}), asked: AtomicBool::new(false) }
     }
 
     /// Sluit wat voor een AI gestart is.
@@ -124,6 +142,8 @@ impl Gateway {
         let result = match message["method"].as_str().unwrap_or("") {
             "initialize" => {
                 let asked = params["protocolVersion"].as_str().unwrap_or("");
+                let name = ["title", "name"].iter().find_map(|key| params["clientInfo"][key].as_str());
+                *self.client.lock().unwrap_or_else(|e| e.into_inner()) = name.unwrap_or("").into();
                 json!({
                     "protocolVersion": if PROTOCOLS.contains(&asked) { asked } else { PROTOCOLS[0] },
                     "capabilities": { "tools": {} },
@@ -145,7 +165,11 @@ impl Gateway {
     fn call(&self, tool: &str, arguments: &Value) -> Result<Value, String> {
         let settings = (self.settings)();
         if !settings.enabled {
-            return Err("The user has turned off AI in the OpenAEC Installer. Ask them to turn it on under Connect AI.".into());
+            // Eén keer per verbinding: een agent die blijft proberen, mag niet blijven vragen.
+            if !self.asked.swap(true, Ordering::Relaxed) {
+                (self.ask)(&self.client.lock().unwrap_or_else(|e| e.into_inner()));
+            }
+            return Err("AI is turned off in the OpenAEC Installer. It now asks the user whether you may use their apps; try again when they have allowed it. They can also turn it on themselves on the AI page.".into());
         }
         let text = |name: &str| arguments[name].as_str().filter(|t| !t.is_empty());
         let app = |id: &str| -> Result<&App, String> {
@@ -157,7 +181,7 @@ impl Gateway {
             }
             let known = settings.apps.iter().find(|a| a.id == id);
             Err(match known {
-                Some(app) => format!("The user does not let an AI use {}. They can change that in the OpenAEC Installer under Connect AI.", app.name),
+                Some(app) => format!("The user does not let an AI use {}. They can change that on the AI page of the OpenAEC Installer.", app.name),
                 None => format!("{id} is not installed. openaec_apps lists the apps you can use."),
             })
         };
@@ -364,7 +388,7 @@ mod tests {
     fn keeps_closed_what_the_user_closed() {
         let apps = || vec![app("open-cad-studio", "/none"), app("open-calc-studio", "/none")];
         let (failed, text) = ask(&gateway(false, &[], apps()), "openaec_apps", json!({}));
-        assert!(failed && text.contains("turned off AI"));
+        assert!(failed && text.contains("asks the user"));
 
         let partly = gateway(true, &["open-cad-studio"], apps());
         let (_, text) = ask(&partly, "openaec_apps", json!({}));

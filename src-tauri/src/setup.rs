@@ -101,9 +101,9 @@ impl Setup {
             (_, 0) => Ok(false),
             (Self::Msi, 3010 | 1641) => Ok(true),
             (Self::Msi, 1618) => Err(Problem::OtherSetup),
-            // Het beleid van de computer staat het niet toe, of het venster van Windows ging dicht.
-            (Self::Msi, 1625) => Err(Problem::NoPermission),
-            (Self::Msi, 1602) | (Self::Nsis, 1) | (Self::Inno, 2 | 5) => Err(Problem::Cancelled),
+            // Iemand klikte op Nee of Annuleren, of het beleid van de computer staat het niet toe.
+            (Self::Msi, 1602 | 1625) => Err(Problem::NoPermission),
+            (Self::Nsis, 1) | (Self::Inno, 2 | 5) => Err(Problem::Cancelled),
             (_, exit) => Err(Problem::SetupFailed { exit }),
         }
     }

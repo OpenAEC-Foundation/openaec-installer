@@ -21,6 +21,9 @@ struct Pc {
     log: Vec<String>,
     download: Option<Problem>,
     install: Option<Problem>,
+    /// Zo vaak is een andere setup nog bezig; daarna gaat dit programma open.
+    others: u32,
+    opened_meanwhile: Option<&'static str>,
     /// Doe dit na de eerstvolgende download.
     after_download: Option<Box<dyn FnOnce(&mut Pc) + Send>>,
 }
@@ -88,6 +91,19 @@ impl World for Fake {
         pc.log.push(format!("uninstall {}", installation.program.as_deref().unwrap_or(Path::new("?")).display()));
         pc.installed.get_mut(&app.id).unwrap().retain(|i| i != installation);
         Ok(())
+    }
+
+    fn turn(&self) -> Option<Box<dyn Any>> {
+        let mut pc = self.pc();
+        if pc.others == 0 {
+            return Some(Box::new(()));
+        }
+        pc.others -= 1;
+        if let Some(program) = pc.opened_meanwhile.filter(|_| pc.others == 0) {
+            let until = pc.clock + Duration::from_secs(30);
+            pc.open.insert(program.into(), until);
+        }
+        None
     }
 
     fn is_running(&self, program: &Path) -> bool {
@@ -214,6 +230,59 @@ fn nobody_watching_leaves_an_open_app_alone() {
 }
 
 #[test]
+fn an_app_opened_during_another_setup_is_not_closed() {
+    let new = |opened: &'static str| {
+        let fake = with(vec![copy("1.0", "C:/calc.exe", Scope::User, Setup::Nsis), copy("2.0", "D:/calc.exe", Scope::Machine, Setup::Nsis)]);
+        let launcher = fake.launcher();
+        fake.pc().others = 3;
+        fake.pc().opened_meanwhile = Some(opened);
+        (fake, launcher)
+    };
+    // Ook niet als het de andere installatie is: een setup sluit soms alles met die naam.
+    for program in ["C:/calc.exe", "D:/calc.exe"] {
+        let (fake, launcher) = new(program);
+        assert!(matches!(launcher.update(APP, Who::Person), Ok(Done::Updated { reopened: true, .. })));
+        assert!(fake.pc().clock >= Duration::from_secs(30));
+        let (fake, launcher) = new(program);
+        assert_eq!(launcher.update(APP, Who::Nobody), Err(Problem::Open));
+        assert_eq!(fake.log(), ["download exe-2.0"]);
+        let (fake, launcher) = new(program);
+        assert_eq!(launcher.uninstall(APP), Err(Problem::Open));
+        assert!(fake.log().is_empty());
+    }
+    // Zonder bekend programma is niet te zien of de app openstaat.
+    let fake = with(vec![Installation { program: None, ..one().remove(0) }]);
+    assert_eq!(fake.launcher().update(APP, Who::Person), Err(Problem::CannotTell));
+}
+
+#[test]
+fn the_launcher_does_not_close_while_it_is_busy() {
+    let fake = with(one());
+    let own = catalog::launcher().id.clone();
+    fake.pc().releases.insert(own, Ok(release("9999.0")));
+    let launcher = fake.launcher();
+    open(&fake, "C:/calc.exe", u64::MAX / 4);
+    let updating = std::thread::spawn({
+        let launcher = launcher.clone();
+        move || launcher.update(APP, Who::Person)
+    });
+    while view(&launcher, APP).work != Some(Step::Waiting) {
+        std::thread::yield_now();
+    }
+    assert!(launcher.working());
+    assert_eq!(launcher.update_self(&|| Ok(())), Err(Problem::OtherSetup));
+    launcher.cancel(APP);
+    let _ = updating.join();
+    assert_eq!(launcher.update_self(&|| Err(Problem::Unsaved)), Err(Problem::Unsaved));
+    fake.pc().others = 1;
+    assert_eq!(launcher.update_self(&|| Ok(())), Err(Problem::OtherSetup));
+    assert!(!launcher.working());
+    fake.log();
+    assert_eq!(launcher.update_self(&|| Ok(())), Ok(Next::Quit));
+    assert_eq!(fake.log(), ["download exe-9999.0", "replace exe-9999.0"]);
+}
+
+#[test]
 fn an_app_that_asked_always_comes_back_once() {
     // Zoals op Windows gezien: de download mislukt terwijl de app nog aan het sluiten is.
     for (closes_after, starts) in [(0, true), (4, true), (3600, false)] {
@@ -292,6 +361,14 @@ fn a_release_that_cannot_be_trusted_is_not_offered_again() {
     fake.log();
     launcher.tick();
     assert!(fake.log().is_empty());
+    // Het kan aan het netwerk gelegen hebben: na een dag, of als iemand erom vraagt, weer.
+    launcher.check_now();
+    assert!(view(&launcher, APP).ready);
+    assert_eq!(launcher.update(APP, Who::Person), Err(Problem::NotSigned));
+    fake.pc().clock += Duration::from_secs(DAY);
+    launcher.set_settings(|s| s.automatic = false);
+    launcher.tick();
+    assert!(view(&launcher, APP).ready);
     // De volgende versie krijgt een nieuwe kans.
     fake.pc().releases.insert(APP.into(), Ok(release("3.0")));
     launcher.check_now();
@@ -328,6 +405,59 @@ fn updates_by_itself_only_what_nobody_notices() {
 }
 
 #[test]
+fn says_so_when_an_update_does_not_go_by_itself() {
+    let new = || {
+        let fake = with(one());
+        let launcher = fake.launcher();
+        launcher.set_settings(|s| s.automatic = true);
+        (fake, launcher)
+    };
+    // Geen internet: de volgende keer weer, en geen nieuws.
+    let (fake, launcher) = new();
+    fake.pc().download = Some(Problem::Offline);
+    launcher.tick();
+    assert!(launcher.news().is_empty() && view(&launcher, APP).last.is_none());
+    fake.pc().download = None;
+    launcher.tick();
+    assert_eq!(fake.log(), ["download exe-2.0", "download exe-2.0", "install exe-2.0"]);
+    // Mislukt: dan moet iemand kijken.
+    let (fake, launcher) = new();
+    fake.pc().install = Some(Problem::SetupFailed { exit: 7 });
+    launcher.tick();
+    assert_eq!(launcher.news().len(), 1);
+    // De app staat altijd open, zoals een in de tray.
+    let (fake, launcher) = new();
+    open(&fake, "C:/calc.exe", u64::MAX / 4);
+    launcher.tick();
+    assert!(launcher.news().is_empty());
+    fake.pc().clock += Duration::from_secs(DAY);
+    launcher.tick();
+    assert_eq!(launcher.news().len(), 1);
+}
+
+#[test]
+fn two_launchers_do_not_undo_each_other() {
+    let folder = tempfile::tempdir().unwrap();
+    let fake = with(one());
+    let new = || Launcher::with(Box::new(fake.clone()), Store(Some(folder.path().into())), || {});
+    let (window, command) = (new(), new());
+    window.open();
+    window.set_settings(|s| s.automatic = true);
+    command.set_settings(|s| s.tray = true);
+    command.set_settings(|s| s.automatic = false);
+    window.tick();
+    assert_eq!((window.settings().automatic, window.settings().tray), (false, true));
+    window.set_settings(|s| s.notify = false);
+    command.scan();
+    assert_eq!(command.settings(), Settings { automatic: false, notify: false, tray: true });
+    fake.pc().download = Some(Problem::NotSigned);
+    command.check(0);
+    let _ = command.update(APP, Who::Nobody);
+    window.scan();
+    assert!(!view(&window, APP).ready);
+}
+
+#[test]
 fn an_app_that_is_open_does_not_hold_up_the_others() {
     let fake = with(one());
     fake.pc().releases.insert(OTHER.into(), Ok(release("2.0")));
@@ -347,6 +477,15 @@ fn an_app_that_is_open_does_not_hold_up_the_others() {
 }
 
 #[test]
+fn a_script_does_not_wait_for_an_administrator() {
+    let fake = with(vec![copy("1.0", "C:/a.exe", Scope::Machine, Setup::Msi)]);
+    let launcher = fake.launcher();
+    assert_eq!(launcher.update_all(Who::Nobody)[APP], Err(Problem::NeedsAdmin));
+    assert!(fake.log().is_empty());
+    assert_eq!(launcher.update_all(Who::Person)[APP], updated(false));
+}
+
+#[test]
 fn removes_every_installation_but_never_an_open_app() {
     let two = vec![copy("1.0", "C:/a.exe", Scope::User, Setup::Nsis), copy("1.0", "C:/b.exe", Scope::Machine, Setup::Msi)];
     let fake = with(two);
@@ -357,6 +496,11 @@ fn removes_every_installation_but_never_an_open_app() {
     assert_eq!(launcher.uninstall(APP), Ok(Done::Removed));
     assert_eq!(fake.log(), ["uninstall C:/a.exe", "uninstall C:/b.exe"]);
     assert_eq!(launcher.uninstall(APP), Err(Problem::NotInstalled));
+    assert!(view(&launcher, APP).last.is_some());
+    // Ze staat er weer, buiten de launcher om: dan is dat oud nieuws.
+    fake.pc().installed.insert(APP.into(), one());
+    launcher.scan();
+    assert!(view(&launcher, APP).last.is_none());
     // Zonder bekend programma is niet te zien of de app openstaat.
     let fake = with(vec![Installation { program: None, ..one().remove(0) }]);
     assert_eq!(fake.launcher().uninstall(APP), Err(Problem::CannotTell));
@@ -392,7 +536,7 @@ fn tells_about_an_update_once() {
     assert_eq!(launcher.news(), [("Open Calc Studio".to_string(), "2.0".to_string()), ("OpenAEC Installer".into(), "9999.0".into())]);
     assert!(launcher.news().is_empty());
     assert!(launcher.snapshot().launcher.ready);
-    assert_eq!(launcher.update_self(), Ok(Next::Quit));
+    assert_eq!(launcher.update_self(&|| Ok(())), Ok(Next::Quit));
     // Wat vanzelf gaat, is geen melding waard; en wie geen meldingen wil, krijgt er geen.
     fake.pc().releases.insert(APP.into(), Ok(release("3.0")));
     launcher.check_now();

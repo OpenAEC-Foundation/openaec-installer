@@ -42,11 +42,20 @@ pub fn write(path: &Path, bytes: &[u8]) -> Result<(), Problem> {
     new.persist(path).map(drop).map_err(|e| error(e.error))
 }
 
-/// Dit programma zelf, om te starten of te vervangen. In een AppImage is dat het bestand
-/// eromheen: het pad van het draaiende programma verdwijnt zodra de launcher sluit.
+/// De launcher zelf, om te starten of te vervangen, ook als dit de opdrachtregel ernaast is.
+/// In een AppImage is dat het bestand eromheen: het pad van het draaiende programma
+/// verdwijnt zodra de launcher sluit.
 pub fn own_program() -> Result<PathBuf, crate::problem::Problem> {
     let own = std::env::current_exe().map_err(|e| crate::problem::Problem::failed("own program", e))?;
+    let own = beside(own, Path::is_file);
     Ok(outside(own, var("APPIMAGE").filter(|p| p.is_file()), var("APPDIR")))
+}
+
+/// `launcher-cli` staat naast de launcher.
+fn beside(own: PathBuf, exists: impl Fn(&Path) -> bool) -> PathBuf {
+    let launcher = own.with_file_name(format!("openaec-installer{}", std::env::consts::EXE_SUFFIX));
+    let cli = own.file_stem().is_some_and(|name| name.eq_ignore_ascii_case("launcher-cli"));
+    if cli && exists(&launcher) { launcher } else { own }
 }
 
 /// APPIMAGE telt alleen als dit programma uit die AppImage komt: een andere app die de
@@ -67,6 +76,13 @@ mod tests {
         let path = |own: &str| outside(own.into(), Some("/apps/x.AppImage".into()), Some("/tmp/.mount_x".into()));
         assert_eq!(path("/tmp/.mount_x/usr/bin/openaec-installer"), Path::new("/apps/x.AppImage"));
         assert_eq!(path("/usr/bin/openaec-installer"), Path::new("/usr/bin/openaec-installer"));
+    }
+
+    #[test]
+    fn the_command_line_is_not_the_launcher() {
+        let path = |own: &str| beside(own.into(), |_| true).file_stem().unwrap().to_str().unwrap().to_string();
+        assert_eq!([path("/a/launcher-cli"), path("/a/OpenAEC-Installer")], ["openaec-installer", "OpenAEC-Installer"]);
+        assert_eq!(beside("/a/launcher-cli".into(), |_| false), Path::new("/a/launcher-cli"));
     }
 
     #[cfg(unix)]

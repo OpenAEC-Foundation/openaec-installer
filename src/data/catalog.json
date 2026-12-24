@@ -339,6 +339,7 @@
         "Open 3D Viewer Studio"
       ],
       "exeName": "open-3d-viewer.exe",
+      "assetPrefix": "open-3d-viewer_",
       "webUrl": "https://open-3d-viewer.open-aec.com/?product=modeller",
       "siteUrl": "https://open-aec.com/open-bim-suite/"
     },

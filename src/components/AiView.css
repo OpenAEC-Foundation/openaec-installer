@@ -27,3 +27,27 @@
   flex-direction: row;
   align-items: center;
 }
+
+.card.ai-agent {
+  margin-top: 20px;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ai-agent h2 {
+  margin: 0;
+}
+
+.ai-agent pre {
+  align-self: stretch;
+  margin: 4px 0;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--oa-text);
+  background: var(--oa-workspace);
+  border-radius: 6px;
+  user-select: text;
+}

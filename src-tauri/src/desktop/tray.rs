@@ -55,7 +55,7 @@ fn place(app: &AppHandle, Wanted { language, updates }: &Wanted) -> tauri::Resul
             super::show(app);
             app.state::<Arc<Desktop>>().spawn(|desktop| desktop.launcher.check_now());
         }
-        "quit" => app.exit(0),
+        "quit" => app.state::<Arc<Desktop>>().leave(),
         _ => {}
     })
     .on_tray_icon_event(|tray, event| {

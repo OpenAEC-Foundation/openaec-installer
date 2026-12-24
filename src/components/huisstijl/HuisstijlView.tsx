@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import B2Icon from "../B2Icon";
 import Dialog from "../Dialog";
 import Preview from "./Preview";
@@ -101,6 +103,15 @@ export default function HuisstijlView({ hidden }: { hidden: boolean }) {
     started.current = true;
     loadExample().then(show).catch(fail);
   }, [hidden, show, refreshOverview]);
+
+  // Sluiten wacht op een antwoord zolang dit niet bewaard is.
+  useEffect(() => {
+    if (!inTauri) return;
+    void invoke("set_unsaved", { unsaved: dirty });
+    if (!dirty) return;
+    const stop = listen("unsaved", () => setPending(() => () => void invoke("discard_and_leave")));
+    return () => void stop.then((end) => end());
+  }, [dirty]);
 
   // Controleren en brand.yaml bijwerken, kort na de laatste wijziging.
   useEffect(() => {

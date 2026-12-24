@@ -11,8 +11,9 @@
 use crate::catalog::App;
 use crate::problem::Problem;
 use crate::release::{client, File};
-use crate::{authenticode, folders, signature};
+use crate::{authenticode, folders, locks, signature};
 use reqwest::blocking::{Client, Response};
+use reqwest::Url;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -49,21 +50,25 @@ fn root() -> Result<PathBuf, Problem> {
     folders::state().map(|d| d.join("downloads")).ok_or_else(|| Problem::failed("folder", "there is no folder for downloads"))
 }
 
-/// Ruim op wat van een vorige keer bleef liggen.
+/// Ruim op wat van een vorige keer bleef liggen. Waar een andere launcher mee bezig is,
+/// zoals die op de opdrachtregel, blijft staan.
 pub fn clean() {
-    if let Ok(root) = root() {
-        let _ = std::fs::remove_dir_all(root);
+    let Some(folders) = root().ok().and_then(|root| std::fs::read_dir(root).ok()) else { return };
+    for folder in folders.flatten() {
+        if let Some(_claim) = locks::take(&folder.file_name().to_string_lossy()) {
+            let _ = std::fs::remove_dir_all(folder.path());
+        }
     }
 }
 
 /// `progress` krijgt hoeveel er binnen is en geeft `false` om te stoppen.
 pub fn fetch(app: &App, file: &File, progress: &mut dyn FnMut(u64, Option<u64>) -> bool) -> Result<Download, Problem> {
-    allowed(app, file)?;
+    let url = allowed(app, file)?;
     let client = client()?;
     let sign = match (&app.pubkey, &file.signature) {
         (None, _) => None,
         (Some(key), Some(sign)) => Some(signature::Check::new(key, sign)?),
-        (Some(key), None) => Some(signature::Check::new(key, &beside(&client, &file.url)?)?),
+        (Some(key), None) => Some(signature::Check::new(key, &beside(&client, &url)?)?),
     };
     let folder = root()?.join(&app.id);
     let disk = |e: std::io::Error| Problem::failed("download", e);
@@ -71,7 +76,7 @@ pub fn fetch(app: &App, file: &File, progress: &mut dyn FnMut(u64, Option<u64>) 
     std::fs::create_dir_all(&folder).map_err(disk)?;
     let mut download = Download { file: folder.join(&file.name), folder: Some(folder) };
 
-    let mut answer = get(&client, &file.url)?;
+    let mut answer = get(&client, url)?;
     let total = answer.content_length().or(file.size);
     let mut check = sign.as_ref().map(signature::Check::start).transpose()?;
     let mut out = std::fs::File::create(&download.file).map_err(disk)?;
@@ -102,16 +107,18 @@ pub fn fetch(app: &App, file: &File, progress: &mut dyn FnMut(u64, Option<u64>) 
     Ok(download)
 }
 
-fn allowed(app: &App, file: &File) -> Result<(), Problem> {
+/// Het adres, als het van de releases van de app is. Eerst ontleed, zodat hier hetzelfde
+/// adres wordt nagekeken als er straks opgehaald wordt.
+fn allowed(app: &App, file: &File) -> Result<Url, Problem> {
     let from = format!("https://github.com/{}/releases/", app.repo.as_deref().unwrap_or_default()).to_ascii_lowercase();
     let plain = !file.name.is_empty() && !file.name.contains(['/', '\\', ':']) && file.name != "..";
-    if plain && file.url.to_ascii_lowercase().starts_with(&from) && !file.url.contains("/../") {
-        return Ok(());
-    }
-    Err(Problem::failed("download", format!("{} is not a release of {}", file.url, app.name)))
+    Url::parse(&file.url)
+        .ok()
+        .filter(|url| plain && url.as_str().to_ascii_lowercase().starts_with(&from) && !url.path().to_ascii_lowercase().contains("%2f"))
+        .ok_or_else(|| Problem::failed("download", format!("{} is not a release of {}", file.url, app.name)))
 }
 
-fn get(client: &Client, url: &str) -> Result<Response, Problem> {
+fn get(client: &Client, url: Url) -> Result<Response, Problem> {
     let answer = client.get(url).send().map_err(|_| Problem::Offline)?;
     match answer.status().as_u16() {
         200 => Ok(answer),
@@ -120,8 +127,10 @@ fn get(client: &Client, url: &str) -> Result<Response, Problem> {
 }
 
 /// De handtekening staat als `.sig` naast het bestand.
-fn beside(client: &Client, url: &str) -> Result<String, Problem> {
-    match get(client, &format!("{url}.sig")) {
+fn beside(client: &Client, url: &Url) -> Result<String, Problem> {
+    let mut sign = url.clone();
+    sign.set_path(&format!("{}.sig", url.path()));
+    match get(client, sign) {
         Ok(answer) => answer.text().map_err(|_| Problem::Offline),
         Err(Problem::Github { status: 404 }) => Err(Problem::NotSigned),
         Err(problem) => Err(problem),
@@ -159,6 +168,9 @@ mod tests {
             ("http://github.com/OpenAEC-Foundation/open-calc-studio/releases/download/v1/a.exe", "a.exe"),
             ("https://github.com/OpenAEC-Foundation/open-calc-studio-fake/releases/a.exe", "a.exe"),
             ("https://github.com/OpenAEC-Foundation/open-calc-studio/releases/../../../x/a.exe", "a.exe"),
+            ("https://github.com/OpenAEC-Foundation/open-calc-studio/releases/%2e%2e/%2E%2e/%2e./x/a.exe", "a.exe"),
+            (r"https://github.com/OpenAEC-Foundation/open-calc-studio/releases/..\..\..\x\a.exe", "a.exe"),
+            ("https://github.com@evil.example/OpenAEC-Foundation/open-calc-studio/releases/a.exe", "a.exe"),
             (own, "../a.exe"),
             (own, r"C:\a.exe"),
             (own, ""),

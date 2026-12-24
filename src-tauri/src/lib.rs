@@ -21,6 +21,7 @@ mod download;
 mod folders;
 mod installed;
 mod launcher;
+mod locks;
 mod problem;
 mod release;
 mod setup;

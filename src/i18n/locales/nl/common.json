@@ -88,15 +88,19 @@
     "notInstalled": "Deze app staat niet op deze computer.",
     "programGone": "Het programma staat er niet meer. Installeer de app opnieuw.",
     "open": "Deze app staat open. Bewaar je werk en sluit de app eerst.",
-    "cannotTell": "Niet te zien of deze app openstaat. Verwijder de app via de instellingen van Windows.",
+    "cannotTell": "Niet te zien of deze app openstaat, dus er is niets veranderd. Regel het via de instellingen van Windows.",
     "stillRemoving": "Het verwijderen is niet afgerond. Kijk in de instellingen van Windows.",
     "managedElsewhere": "Deze launcher is op een andere manier geïnstalleerd. Werk hem daar bij.",
     "unknownApp": "Deze app bestaat niet ({{id}}).",
     "unreadable": "{{path}} is niet te lezen ({{detail}}).",
     "unwritable": "{{path}} is niet te schrijven ({{detail}}).",
-    "brokenSettings": "{{path}} is beschadigd. Er is niets aan veranderd.",
+    "brokenSettings": "{{path}} is niet te begrijpen: het is beschadigd of er staat commentaar in. Er is niets aan veranderd.",
     "ownEntry": "In {{path}} staat al een eigen regel met de naam OpenAEC. Er is niets aan veranderd.",
-    "failed": "Dat is niet gelukt ({{detail}})."
+    "failed": "Dat is niet gelukt ({{detail}}).",
+    "unsaved": "Je huisstijl is nog niet bewaard. Doe dat eerst.",
+    "notAllowed": "Je hebt deze agent geen toestemming gegeven.",
+    "notAnswered": "De vraag van de agent is nog niet beantwoord.",
+    "needsAdmin": "Hiervoor vraagt Windows een beheerder om toestemming. Werk deze app los bij."
   },
   "self": {
     "available": "Nieuwe versie van de OpenAEC Installer",
@@ -147,7 +151,7 @@
     "text": "Je AI-programma krijgt één verbinding: OpenAEC. Daarmee kan het de apps hieronder openen en erin werken. Een app die je later installeert, hoort er vanzelf bij.",
     "on": "Aan",
     "off": "Uit",
-    "clients": "AI-programma's",
+    "clients": "AI-programma's op deze computer",
     "connect": "Verbinden",
     "disconnect": "Verbinding verbreken",
     "connected": "Verbonden",
@@ -162,7 +166,13 @@
     "unsupported": "Werkt nog niet met AI",
     "allow": "AI mag {{name}} gebruiken",
     "afterUpdate": "Start je AI-programma na het bijwerken opnieuw, dan werkt OpenAEC daar weer.",
-    "launcher": "Apps installeren en bijwerken"
+    "launcher": "Apps installeren en bijwerken",
+    "agent": "Laat je agent het zelf doen",
+    "agentText": "Plak dit bij je agent. Hij verbindt zichzelf, en jij hoeft alleen toestemming te geven.",
+    "ask": "{{name}} wil je apps gebruiken",
+    "askText": "{{name}} kan dan je OpenAEC-apps openen, erin werken, en apps installeren en bijwerken. Je kunt het hier altijd weer uitzetten.",
+    "allowAgent": "Toestaan",
+    "denyAgent": "Niet toestaan"
   },
   "tray": {
     "open": "OpenAEC Installer openen",
@@ -171,10 +181,13 @@
     "updates_one": "{{count}} update staat klaar",
     "updates_other": "{{count}} updates staan klaar",
     "ready_one": "Er staat een update klaar",
-    "ready_other": "Er staan {{count}} updates klaar"
+    "ready_other": "Er staan {{count}} updates klaar",
+    "finishing": "OpenAEC sluit zo",
+    "finishingText": "Eerst worden je apps nog bijgewerkt."
   },
   "webFiles": {
     "open": "Project openen",
-    "save": "Project opslaan als"
+    "save": "Project opslaan als",
+    "failed": "Openen of opslaan is niet gelukt ({{detail}})."
   }
 }

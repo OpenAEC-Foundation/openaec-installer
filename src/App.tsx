@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import AiView from "./components/AiView";
 import AppLogo from "./components/AppLogo";
 import B2Icon from "./components/B2Icon";
@@ -34,6 +35,16 @@ export default function App({ saved }: { saved: Preferences }) {
   const { open, active } = preferences.openTabs;
   const changeTabs = (next: (now: TabState) => TabState) => change((now) => ({ openTabs: next(now.openTabs) }));
   const select = (id: string) => changeTabs((now) => ({ ...now, active: id }));
+  // Een agent vraagt toestemming, of een huisstijl houdt het sluiten tegen: laat dat zien.
+  const asks = ai.status?.asks;
+  useEffect(() => {
+    if (asks) change((now) => ({ openTabs: { ...now.openTabs, active: "ai" } }));
+  }, [asks, change]);
+  useEffect(() => {
+    if (!inTauri) return;
+    const stop = listen("unsaved", () => change((now) => ({ openTabs: { ...now.openTabs, active: "huisstijl" } })));
+    return () => void stop.then((end) => end());
+  }, [change]);
   const tabs = open.flatMap((id) => appById(id) ?? []);
 
   return (

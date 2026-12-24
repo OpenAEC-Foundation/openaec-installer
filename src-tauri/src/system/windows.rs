@@ -3,6 +3,7 @@ use crate::setup::{join, Call};
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_CANCELLED, ERROR_ELEVATION_REQUIRED, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
 use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, QueryFullProcessImageNameW, WaitForSingleObject, INFINITE, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
@@ -67,7 +68,8 @@ fn path_of(process: u32) -> Option<PathBuf> {
 /// Start een setup en wacht tot hij klaar is. Alleen een setup die beheerdersrechten
 /// nodig heeft, gaat via Windows zelf: dat vraagt de gebruiker om toestemming.
 pub fn run(call: &Call) -> Result<u32, Problem> {
-    match std::process::Command::new(&call.program).args(&call.args).status() {
+    // Wat een setup zegt, hoort niet tussen de antwoorden van `launcher-cli`.
+    match Command::new(&call.program).args(&call.args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status() {
         Ok(status) => Ok(status.code().map_or(u32::MAX, |code| code as u32)),
         Err(e) if e.raw_os_error() == Some(ERROR_ELEVATION_REQUIRED as i32) => run_as_admin(call),
         Err(e) => Err(Problem::failed("setup", e)),

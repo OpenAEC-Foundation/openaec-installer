@@ -1,6 +1,7 @@
 /** Verbinden met AI: hoe het is ingesteld, en de knoppen om dat te veranderen. */
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { Problem, Screen } from "./launcher";
 import { inTauri } from "./tauri";
 
@@ -12,6 +13,10 @@ export interface AiStatus {
   clients: { id: string; name: string; connected: boolean }[];
   /** Om zelf in een ander AI-programma te plakken. */
   config: string;
+  /** Wat je tegen een agent zegt, zodat hij zichzelf verbindt. */
+  prompt: string;
+  /** De agent die nu toestemming vraagt. */
+  asks: string | null;
 }
 
 export function useAi(screen: Screen | null) {
@@ -33,11 +38,24 @@ export function useAi(screen: Screen | null) {
     if (inTauri && installed !== null) void ask("ai_status");
   }, [installed, ask]);
 
+  // Een agent vraagt iets, of verbond zichzelf terwijl het venster op de achtergrond stond.
+  useEffect(() => {
+    if (!inTauri) return;
+    const look = () => void ask("ai_status");
+    const stop = listen("ai", look);
+    window.addEventListener("focus", look);
+    return () => {
+      void stop.then((end) => end());
+      window.removeEventListener("focus", look);
+    };
+  }, [ask]);
+
   return {
     status,
     problem,
     enable: (on: boolean) => ask("ai_enable", { on }),
     allowApp: (id: string, allowed: boolean) => ask("ai_allow_app", { id, allowed }),
+    answer: (allow: boolean) => ask("ai_answer", { allow }),
     connect: (client: string, on: boolean) => ask("ai_connect", { client, on }),
   };
 }

@@ -7,7 +7,7 @@ mod texts;
 mod tray;
 mod web_files;
 
-use crate::commands::Session;
+use crate::commands::{self, Session};
 use crate::launcher::{Launcher, Next, Snapshot, Who};
 use crate::problem::Problem;
 use crate::start::{self, Request};
@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
-use tauri::{AppHandle, Emitter, Manager, State, Window, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, Window, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 /// Zo vaak kijkt de launcher of er iets te doen is; in een ontwikkelbuild vaker, zodat
@@ -35,6 +35,10 @@ pub struct Desktop {
     in_tray: AtomicBool,
     /// Dit Linux heeft geen tray.
     tray_missing: AtomicBool,
+    /// Er staat een huisstijl op het scherm die nog niet bewaard is.
+    unsaved: AtomicBool,
+    /// Het venster is gesloten; de launcher stopt zodra zijn werk klaar is.
+    leaving: AtomicBool,
     /// Zo komt een programma op deze computer bij de open launcher.
     _link: Option<link::Server>,
 }
@@ -56,14 +60,14 @@ impl Desktop {
             let _ = tell.send(());
         }));
         let link = openaec_command::settings_dir("launcher").and_then(|folder| {
-            let session = Arc::new(Session { launcher: launcher.clone(), who: Who::Nobody, finish: Some(finish(&app)) });
+            let session = Arc::new(Session { launcher: launcher.clone(), who: Who::Nobody, window: Some(Arc::new(Main(app.clone()))) });
             let answer = move |request: link::Request| {
                 let result = session.run(&request.command, &request.params).map_err(|problem| problem.to_string());
                 request.answer(result);
             };
             link::Server::start(&folder, env!("CARGO_PKG_VERSION"), answer).ok()
         });
-        let desktop = Arc::new(Self { app, launcher, changed, language: Mutex::new("en".into()), in_tray: AtomicBool::new(false), tray_missing: AtomicBool::new(false), _link: link });
+        let desktop = Arc::new(Self { app, launcher, changed, language: Mutex::new("en".into()), in_tray: AtomicBool::new(false), tray_missing: AtomicBool::new(false), unsaved: AtomicBool::new(false), leaving: AtomicBool::new(false), _link: link });
         let painter = desktop.clone();
         std::thread::spawn(move || {
             let mut tray = None;
@@ -100,6 +104,25 @@ impl Desktop {
         std::thread::spawn(move || act(&desktop));
     }
 
+    /// De gebruiker wil weg. Eerst wat niet verloren mag gaan: een huisstijl die nog niet
+    /// bewaard is, en een app die net bijgewerkt wordt of daarop wacht.
+    fn leave(&self) {
+        if self.unsaved.load(Ordering::Relaxed) {
+            show(&self.app);
+            let _ = self.app.emit("unsaved", ());
+        } else if self.launcher.working() {
+            if let Some(window) = self.app.get_webview_window("main") {
+                let _ = window.hide();
+            }
+            if !self.leaving.swap(true, Ordering::Relaxed) {
+                let language = self.language();
+                let _ = self.app.notification().builder().title(texts::text(&language, "tray.finishing")).body(texts::text(&language, "tray.finishingText")).show();
+            }
+        } else {
+            self.app.exit(0);
+        }
+    }
+
     /// Een app vroeg om bijgewerkt te worden. Hoe het afloopt, staat op haar kaart.
     fn update(self: &Arc<Self>, id: String) {
         self.spawn(move |desktop| drop(desktop.launcher.update(&id, Who::FromApp)));
@@ -130,6 +153,9 @@ impl Desktop {
                 continue;
             }
             show(&desktop.app);
+            if request.ai {
+                let _ = desktop.app.emit("ai", ());
+            }
             if let Some(id) = request.update {
                 desktop.update(id);
             }
@@ -138,7 +164,11 @@ impl Desktop {
             desktop.launcher.open();
             let mut last = SystemTime::now();
             loop {
-                if last.elapsed().map_or(true, |passed| passed >= TICK) {
+                if desktop.leaving.load(Ordering::Relaxed) {
+                    if !desktop.launcher.working() {
+                        desktop.app.exit(0);
+                    }
+                } else if last.elapsed().map_or(true, |passed| passed >= TICK) {
                     last = SystemTime::now();
                     desktop.launcher.tick();
                     desktop.tell();
@@ -149,19 +179,33 @@ impl Desktop {
     }
 }
 
-/// Na het bijwerken van de launcher zelf.
-fn finish(app: &AppHandle) -> Arc<dyn Fn(Next) + Send + Sync> {
-    let app = app.clone();
-    Arc::new(move |next| match next {
-        Next::Quit => app.exit(0),
-        Next::Restart => {
-            start::release();
-            app.request_restart();
+struct Main(AppHandle);
+
+impl commands::Window for Main {
+    fn may_close(&self, who: Who) -> Result<(), Problem> {
+        // Een script of een AI sluit geen venster waar iemand naar kijkt.
+        if who == Who::Nobody && self.0.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(true)) {
+            return Err(Problem::Open);
         }
-    })
+        let unsaved = self.0.try_state::<Arc<Desktop>>().is_some_and(|d| d.unsaved.load(Ordering::Relaxed));
+        if unsaved { Err(Problem::Unsaved) } else { Ok(()) }
+    }
+
+    fn finish(&self, next: Next) {
+        match next {
+            Next::Quit => self.0.exit(0),
+            Next::Restart => {
+                start::release();
+                self.0.request_restart();
+            }
+        }
+    }
 }
 
 fn show(app: &AppHandle) {
+    if let Some(desktop) = app.try_state::<Arc<Desktop>>() {
+        desktop.leaving.store(false, Ordering::Relaxed);
+    }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -169,12 +213,29 @@ fn show(app: &AppHandle) {
     }
 }
 
+/// Past het venster niet op het scherm, zoals op een laptop met grote letters, dan wordt
+/// het zo groot als kan.
+fn fit(window: &WebviewWindow) {
+    let (Ok(Some(monitor)), Ok(size)) = (window.current_monitor(), window.outer_size()) else { return };
+    let space = monitor.work_area();
+    if size.width > space.size.width || size.height > space.size.height {
+        let fitting = PhysicalSize::new(size.width.min(space.size.width), size.height.min(space.size.height));
+        let middle = |start: i32, space: u32, size: u32| start + (space - size) as i32 / 2;
+        let _ = window.set_size(fitting);
+        let _ = window.set_position(PhysicalPosition::new(middle(space.position.x, space.size.width, fitting.width), middle(space.position.y, space.size.height, fitting.height)));
+    }
+}
+
 fn on_window(window: &Window, event: &WindowEvent) {
     let Some(desktop) = window.try_state::<Arc<Desktop>>() else { return };
     match event {
-        WindowEvent::CloseRequested { api, .. } if desktop.in_tray.load(Ordering::Relaxed) => {
+        WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            let _ = window.hide();
+            if desktop.in_tray.load(Ordering::Relaxed) {
+                let _ = window.hide();
+            } else {
+                desktop.leave();
+            }
         }
         // Iemand kan intussen zelf iets geïnstalleerd of verwijderd hebben.
         WindowEvent::Focused(true) => desktop.spawn(|d| d.launcher.scan()),
@@ -190,7 +251,7 @@ fn state(desktop: State<Arc<Desktop>>) -> Screen {
 /// Voer een opdracht uit, zoals de opdrachtregel en een AI dat ook doen.
 #[tauri::command]
 async fn run_command(desktop: State<'_, Arc<Desktop>>, id: String, params: Value) -> Result<Value, Problem> {
-    let session = Session { launcher: desktop.launcher.clone(), who: Who::Person, finish: Some(finish(&desktop.app)) };
+    let session = Session { launcher: desktop.launcher.clone(), who: Who::Person, window: Some(Arc::new(Main(desktop.app.clone()))) };
     tauri::async_runtime::spawn_blocking(move || session.run(&id, &params)).await.unwrap_or_else(|e| Err(Problem::failed("command", e)))
 }
 
@@ -206,6 +267,19 @@ fn set_language(desktop: State<Arc<Desktop>>, language: String) {
     desktop.repaint();
 }
 
+/// Het scherm zegt of er een huisstijl op staat die nog niet bewaard is.
+#[tauri::command]
+fn set_unsaved(desktop: State<Arc<Desktop>>, unsaved: bool) {
+    desktop.unsaved.store(unsaved, Ordering::Relaxed);
+}
+
+/// De gebruiker laat die huisstijl toch los.
+#[tauri::command]
+fn discard_and_leave(desktop: State<Arc<Desktop>>) {
+    desktop.unsaved.store(false, Ordering::Relaxed);
+    desktop.leave();
+}
+
 pub fn run(request: Request) {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -215,6 +289,10 @@ pub fn run(request: Request) {
         .manage(web_files::Files::default())
         .setup(move |app| {
             download::clean();
+            ai::start();
+            if let Some(window) = app.get_webview_window("main") {
+                fit(&window);
+            }
             let desktop = Desktop::new(app.handle().clone());
             app.manage(desktop.clone());
             desktop.watch();
@@ -229,12 +307,15 @@ pub fn run(request: Request) {
             run_command,
             dismiss,
             set_language,
+            set_unsaved,
+            discard_and_leave,
             web_files::web_file_open,
             web_files::web_file_save,
             ai::ai_status,
             ai::ai_enable,
             ai::ai_allow_app,
             ai::ai_connect,
+            ai::ai_answer,
             huisstijl::huisstijl_example,
             huisstijl::huisstijl_load,
             huisstijl::huisstijl_check,

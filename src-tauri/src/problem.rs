@@ -29,6 +29,8 @@ pub enum Problem {
     /// Er loopt al een andere installatie op deze computer.
     OtherSetup,
     NoPermission,
+    /// Hiervoor vraagt Windows een beheerder, en er kijkt niemand mee.
+    NeedsAdmin,
     SetupFailed { exit: u32 },
     NotInstalled,
     /// Het programma staat er niet meer.
@@ -42,6 +44,12 @@ pub enum Problem {
     /// Deze launcher is door iets anders geïnstalleerd en kan zichzelf niet bijwerken.
     ManagedElsewhere,
     UnknownApp { id: String },
+    /// De huisstijl op het scherm is nog niet bewaard.
+    Unsaved,
+    /// De gebruiker wil niet dat deze AI de apps gebruikt.
+    NotAllowed,
+    /// De gebruiker heeft nog niet geantwoord.
+    NotAnswered,
     /// Een bestand van de launcher of van een AI-programma.
     Unreadable { path: String, detail: String },
     Unwritable { path: String, detail: String },
@@ -81,14 +89,18 @@ impl fmt::Display for Problem {
             Self::Busy => write!(f, "This app is already being installed, updated or removed."),
             Self::OtherSetup => write!(f, "Another installation is running on this computer. Try again when it is done."),
             Self::NoPermission => write!(f, "The person did not give permission to install."),
+            Self::NeedsAdmin => write!(f, "Windows asks an administrator before it updates this app, so it was skipped. Update it on its own, or let the user do it in the OpenAEC Installer."),
             Self::SetupFailed { exit } => write!(f, "The setup stopped with code {exit}."),
             Self::NotInstalled => write!(f, "This app is not installed."),
             Self::ProgramGone => write!(f, "The program of this app was not found."),
             Self::Open => write!(f, "This app is open. Ask the person to save their work and close it."),
-            Self::CannotTell => write!(f, "It is not clear whether this app is open, so it was left alone. Remove it in the settings of Windows."),
+            Self::CannotTell => write!(f, "It is not clear whether this app is open, so nothing was changed. Use the settings of Windows."),
             Self::StillRemoving => write!(f, "The uninstaller did not finish. Look in the settings of Windows."),
             Self::ManagedElsewhere => write!(f, "This launcher was installed in another way and is updated there."),
             Self::UnknownApp { id } => write!(f, "There is no app {id}. apps.list gives them all."),
+            Self::Unsaved => write!(f, "The house style in the launcher has changes that are not saved."),
+            Self::NotAllowed => write!(f, "The user does not want this AI to use their apps. They can change that on the AI page of the OpenAEC Installer."),
+            Self::NotAnswered => write!(f, "The user has not answered yet. The OpenAEC Installer is asking them; run this again when they have allowed it."),
             Self::Unreadable { path, detail } => write!(f, "{path} cannot be read ({detail})."),
             Self::Unwritable { path, detail } => write!(f, "{path} cannot be written ({detail})."),
             Self::BrokenSettings { path } => write!(f, "{path} is not valid JSON. Nothing in it was changed."),

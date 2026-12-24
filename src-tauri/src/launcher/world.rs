@@ -8,7 +8,7 @@ use crate::installed::{self, Installation, Installed};
 use crate::problem::Problem;
 use crate::release::{self, File, Release};
 use crate::setup::{Scope, Setup};
-use crate::{ai, folders, system};
+use crate::{ai, folders, locks, system};
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -25,6 +25,9 @@ pub trait World: Send + Sync {
     /// opnieuw opstarten.
     fn install(&self, app: &App, setup: &Path, over: Option<&Installation>) -> Result<bool, Problem>;
     fn uninstall(&self, app: &App, installation: &Installation) -> Result<(), Problem>;
+    /// De beurt om een setup te starten: één tegelijk op de hele computer, want Windows
+    /// staat er ook maar één toe. `None`: een ander is bezig.
+    fn turn(&self) -> Option<Box<dyn Any>>;
     fn is_running(&self, program: &Path) -> bool;
     fn start(&self, program: &Path) -> Result<(), Problem>;
     /// Hoe de launcher zelf geïnstalleerd is; `None` als iets anders hem bijwerkt, zoals
@@ -55,21 +58,6 @@ pub enum Next {
 
 pub struct Computer;
 
-impl Computer {
-    /// Een slot dat ook voor een andere launcher op deze computer geldt, zoals die op de
-    /// opdrachtregel.
-    fn lock(name: &str) -> Option<std::fs::File> {
-        let folder = folders::state()?.join("locks");
-        std::fs::create_dir_all(&folder).ok()?;
-        std::fs::File::create(folder.join(name)).ok()
-    }
-
-    /// Eén setup tegelijk op de hele computer; Windows staat er ook maar één toe.
-    fn turn() -> Option<std::fs::File> {
-        Self::lock("setup").filter(|file| file.lock().is_ok())
-    }
-}
-
 impl World for Computer {
     fn installed(&self) -> Installed {
         installed::scan()
@@ -84,7 +72,6 @@ impl World for Computer {
     }
 
     fn install(&self, app: &App, setup: &Path, over: Option<&Installation>) -> Result<bool, Problem> {
-        let _turn = Self::turn();
         let kind = Setup::of(setup)?;
         if kind == Setup::AppImage {
             #[cfg(target_os = "linux")]
@@ -99,7 +86,6 @@ impl World for Computer {
     }
 
     fn uninstall(&self, app: &App, installation: &Installation) -> Result<(), Problem> {
-        let _turn = Self::turn();
         #[cfg(target_os = "linux")]
         if installation.setup == Setup::AppImage {
             return installed::linux::remove(app);
@@ -107,6 +93,10 @@ impl World for Computer {
         let _ = app;
         let command = installation.uninstall.as_deref().ok_or(Problem::CannotTell)?;
         installation.setup.verdict(system::run(&installation.setup.uninstall(command))?).map(drop)
+    }
+
+    fn turn(&self) -> Option<Box<dyn Any>> {
+        locks::take("setup").map(|turn| Box::new(turn) as Box<dyn Any>)
     }
 
     fn is_running(&self, program: &Path) -> bool {
@@ -142,12 +132,9 @@ impl World for Computer {
         if Setup::of(&download.file)? != setup {
             return Err(Problem::NoMatchingSetup);
         }
-        // De setup wacht tot deze launcher dicht is. Die van Tauri start met `/R` daarna
-        // de nieuwe.
+        // De setup wacht tot deze launcher dicht is, en start daarna de nieuwe.
         let mut call = setup.install(&download.keep(), Some(Scope::User));
-        if setup == Setup::Nsis {
-            call.args.push("/R".into());
-        }
+        call.args.push(if setup == Setup::Msi { "AUTOLAUNCHAPP=True" } else { "/R" }.into());
         std::process::Command::new(call.program).args(call.args).spawn().map_err(|e| Problem::failed("setup", e))?;
         // Tot de nieuwe launcher start.
         away.keep();
@@ -155,10 +142,7 @@ impl World for Computer {
     }
 
     fn claim(&self, app: &App) -> Result<Box<dyn Any>, Problem> {
-        match Self::lock(&app.id) {
-            Some(file) if matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock)) => Err(Problem::Busy),
-            file => Ok(Box::new(file)),
-        }
+        locks::take(&app.id).map(|claim| Box::new(claim) as Box<dyn Any>).ok_or(Problem::Busy)
     }
 
     fn keep_ai_away(&self, app: &App, programs: &[PathBuf]) -> Box<dyn Any> {

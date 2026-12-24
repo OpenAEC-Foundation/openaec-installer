@@ -35,12 +35,16 @@ pub fn check(setup: &Path, trusted: bool) -> Result<(), Problem> {
     }
 }
 
+const CRYPT_E_FILE_ERROR: i32 = 0x8009_2003_u32 as i32;
+
 #[cfg_attr(not(windows), allow(dead_code))]
 fn judge(signature: Signature, trusted: bool) -> Result<(), Problem> {
     match signature {
         Signature::Valid => Ok(()),
         Signature::Missing if trusted => Ok(()),
         Signature::Missing => Err(Problem::NotSigned),
+        // Windows kon het bestand niet lezen: dat zegt niets over de handtekening.
+        Signature::Wrong(code) if code == CRYPT_E_FILE_ERROR || (code as u32) >> 16 == 0x8007 => Err(Problem::failed("signature", format!("{code:#010x}"))),
         Signature::Wrong(code) => Err(Problem::BadSignature { detail: format!("{code:#010x}") }),
     }
 }
@@ -104,6 +108,7 @@ mod tests {
         assert_eq!(judge(Signature::Missing, true), Ok(()));
         assert_eq!(judge(Signature::Missing, false), Err(Problem::NotSigned));
         assert_eq!(judge(Signature::Wrong(-2146762496), true), Err(Problem::BadSignature { detail: "0x800b0100".into() }));
+        assert!(matches!(judge(Signature::Wrong(CRYPT_E_FILE_ERROR), true), Err(Problem::Failed { .. })));
     }
 
     #[cfg(windows)]

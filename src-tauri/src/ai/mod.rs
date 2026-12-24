@@ -11,11 +11,15 @@
 //! schakelaar. Is de installer er en heeft de gebruiker hier gekozen, dan telt die
 //! keuze: `choice.rs` schrijft haar op waar elke tool haar leest.
 //!
+//! Een agent kan ook zichzelf verbinden (`agent.rs`): één opdracht, en de gebruiker klikt
+//! op Toestaan.
+//!
 //! De keuzes staan in `ai.json` in de map van de installer. De server leest dat
 //! bestand bij elke vraag opnieuw, dus uitzetten werkt meteen, en een tool die
 //! net geïnstalleerd is hoort er meteen bij. Is het bestand stuk, dan mag een AI
 //! nergens bij: er kan in gestaan hebben dat het niet mocht.
 
+mod agent;
 mod apps;
 mod choice;
 mod clients;
@@ -23,18 +27,18 @@ mod commands;
 mod gateway;
 
 use crate::catalog;
-use crate::folders;
+use crate::{folders, locks};
 use crate::installed::Installed;
 use crate::problem::Problem;
 use crate::system::is_running;
 use crate::version::{compare, older};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, Once};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+pub use agent::{connect, detect};
 pub use choice::announce;
-pub use gateway::serve;
+pub use gateway::{call, serve};
 
 /// Zo start een AI-programma de server.
 pub const ARGUMENT: &str = "--mcp";
@@ -65,10 +69,13 @@ pub struct Settings {
     pub blocked: Vec<String>,
     #[serde(default)]
     pub apps: Vec<App>,
+    /// Wat een agent aan de gebruiker vroeg.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    question: Option<agent::Question>,
     /// Tools die net bijgewerkt of verwijderd worden. De server sluit wat hij
     /// ervan gestart heeft; anders wacht de installer op een app die de gebruiker
-    /// nergens ziet openstaan.
-    #[serde(default)]
+    /// nergens ziet openstaan. Dit staat niet in het bestand: het zijn sloten.
+    #[serde(skip)]
     pub paused: Vec<String>,
 }
 
@@ -98,10 +105,17 @@ impl Settings {
         folders::write(&path, &json)
     }
 
-    /// Wijzig de keuzes. Eén tegelijk: elke knop leest en schrijft hetzelfde bestand.
+    /// De keuzes, en waar een AI nu even niet bij kan.
+    fn now() -> Self {
+        let mut settings = Self::load().unwrap_or_default();
+        settings.paused = settings.apps.iter().map(|a| a.id.clone()).filter(|id| is_paused(id)).collect();
+        settings
+    }
+
+    /// Wijzig de keuzes. Eén tegelijk: elke knop, en elke andere launcher, leest en
+    /// schrijft hetzelfde bestand.
     fn change(change: impl FnOnce(&mut Self)) -> Result<Self, Problem> {
-        static ONE: Mutex<()> = Mutex::new(());
-        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let _one = locks::wait("ai");
         let before = Self::load()?;
         let mut settings = before.clone();
         change(&mut settings);
@@ -129,6 +143,10 @@ pub struct Status {
     clients: Vec<clients::ClientStatus>,
     /// Om zelf in een ander AI-programma te plakken.
     config: String,
+    /// Wat je tegen een agent zegt, zodat hij zichzelf verbindt.
+    prompt: String,
+    /// De agent die nu toestemming vraagt.
+    asks: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -144,10 +162,14 @@ fn own_program() -> Result<PathBuf, Problem> {
     folders::own_program().map_err(|e| Problem::failed("own program", e))
 }
 
+fn available(server: &Path) -> bool {
+    !std::env::var_os("SNAP").is_some_and(|snap| server.starts_with(snap))
+}
+
 fn status(settings: &Settings) -> Result<Status, Problem> {
     let server = own_program()?;
     Ok(Status {
-        available: !std::env::var_os("SNAP").is_some_and(|snap| server.starts_with(snap)),
+        available: available(&server),
         enabled: settings.enabled,
         apps: settings
             .apps
@@ -156,31 +178,20 @@ fn status(settings: &Settings) -> Result<Status, Problem> {
             .collect(),
         clients: clients::all(),
         config: clients::config_text(&server),
+        prompt: agent::prompt(&server),
+        asks: settings.question.as_ref().filter(|q| q.is_open()).map(|q| q.name.clone()),
     })
 }
 
 /// De apps die er nu staan, voor de server. De launcher hoort er zelf ook bij: een AI kan
 /// er apps mee installeren en bijwerken.
 pub fn set_apps(installed: &Installed) {
-    // Een pauze van een vorige keer telt niet meer: toen is de launcher gestopt terwijl
-    // hij een app bijwerkte.
-    static START: Once = Once::new();
-    let mut fresh = false;
-    START.call_once(|| fresh = true);
     let mut apps: Vec<App> = catalog::apps().filter_map(|app| found(app, installed.get(&app.id)?)).collect();
     if let Ok(exe) = own_program() {
         let app = catalog::launcher();
         apps.insert(0, App { id: app.id.clone(), name: app.name.clone(), exe, key: Some("launcher".into()), cli: Some("launcher-cli".into()) });
     }
-    let settings = Settings::change(|s| {
-        s.apps = apps;
-        if fresh {
-            s.paused.clear();
-        }
-    });
-    if fresh {
-        choice::announce();
-    }
+    let settings = Settings::change(|s| s.apps = apps);
     // De launcher kan nu ergens anders staan: de naam van een AppImage bevat de versie.
     if let (Ok(true), Ok(own)) = (settings.map(|s| s.enabled), own_program()) {
         clients::refresh(&own);
@@ -208,6 +219,7 @@ pub fn ai_enable(on: bool) -> Result<Status, Problem> {
     let settings = Settings::change(|s| {
         s.enabled = on;
         s.chosen = true;
+        s.question = None;
     })?;
     if !on {
         clients::disconnect_all()?;
@@ -233,37 +245,60 @@ pub fn ai_connect(client: String, on: bool) -> Result<Status, Problem> {
     status(&Settings::load()?)
 }
 
-/// Zolang dit bestaat, gebruikt een AI de tool niet.
-pub struct Pause(Option<String>);
+/// De gebruiker antwoordt een agent die toestemming vroeg.
+#[tauri::command]
+pub fn ai_answer(allow: bool) -> Result<Status, Problem> {
+    agent::answer(allow)?;
+    status(&Settings::load()?)
+}
 
-impl Drop for Pause {
-    fn drop(&mut self) {
-        if let Some(id) = &self.0 {
-            let _ = Settings::change(|s| s.paused.retain(|p| p != id));
-        }
+/// Zo lang blijft een pauze staan nadat dit programma stopte.
+const KEPT: u64 = 5 * 60;
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
+}
+
+fn pause_name(id: &str) -> String {
+    format!("ai-{id}")
+}
+
+fn is_paused(id: &str) -> bool {
+    locks::take(&pause_name(id)).is_none_or(|mut lock| lock.read().is_some_and(|since| now().saturating_sub(since) < KEPT))
+}
+
+/// Zolang dit bestaat, gebruikt een AI de tool niet.
+pub struct Pause(locks::Lock);
+
+impl Pause {
+    /// Laat de pauze nog even staan als dit programma stopt; de volgende start van de
+    /// launcher heft haar op.
+    pub fn keep(mut self) {
+        self.0.write(now());
     }
 }
 
-impl Pause {
-    /// Laat de pauze staan als dit programma stopt; de volgende start heft haar op.
-    pub fn keep(mut self) {
-        self.0 = None;
+/// De launcher staat er weer.
+pub fn start() {
+    if let Some(mut lock) = locks::take(&pause_name(&catalog::launcher().id)) {
+        lock.write(0);
     }
+    choice::announce();
 }
 
 /// Laat een AI de tool loslaten, zodat hij bij te werken of te verwijderen is.
 /// Wacht kort tot het deel dat voor de AI draaide, gesloten is. Staat de app ook
 /// gewoon open, dan blijft hij dat.
 pub fn pause(id: &str, programs: &[PathBuf]) -> Pause {
-    let settings = Settings::load().ok().filter(|s| s.enabled);
-    let Some(settings) = settings.filter(|_| Settings::change(|s| s.paused.push(id.into())).is_ok()) else { return Pause(None) };
+    let pause = Pause(locks::wait(&pause_name(id)));
+    let Some(settings) = Settings::load().ok().filter(|s| s.enabled) else { return pause };
     let helpers = settings.apps.iter().filter(|a| a.id == id).filter_map(apps::helper);
     let programs: Vec<PathBuf> = programs.iter().cloned().chain(helpers).collect();
     let until = Instant::now() + 2 * gateway::WATCH + Duration::from_secs(3);
     while Instant::now() < until && programs.iter().any(|p| is_running(p)) {
         std::thread::sleep(Duration::from_millis(200));
     }
-    Pause(Some(id.into()))
+    pause
 }
 
 #[cfg(test)]

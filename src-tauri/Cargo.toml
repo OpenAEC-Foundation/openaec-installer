@@ -30,6 +30,7 @@ openaec-huisstijl = { path = "../crates/openaec-huisstijl" }
 # Alles is een opdracht: het scherm, de opdrachtregel, MCP en de API, ook overgenomen.
 openaec-command = { path = "../crates/openaec-command" }
 serde = { version = "1", features = ["derive"] }
+toml_edit = "0.25"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "blocking"] }
 minisign-verify = "0.3"

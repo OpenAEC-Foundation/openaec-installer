@@ -5,7 +5,8 @@
  *
  * Bij elke keer laden krijgt het frame een eigen kanaal. Daarover stuurt het
  * `{action: "open"}` of `{id, json, suggested, saveAs}`, met een poort voor het antwoord:
- * `{opened}`, `{name}` of `{error}`. Paden komen er nooit in voor.
+ * `{opened}`, `{name}` of `{error}`. Paden komen er nooit in voor, ook niet in een fout:
+ * wat er misging, ziet alleen de gebruiker.
  */
 import { invoke } from "@tauri-apps/api/core";
 import type { App } from "../data/catalog";
@@ -33,7 +34,7 @@ const isSave = (data: unknown): data is Save => {
 };
 
 /** Geeft terug hoe je het kanaal weer sluit. */
-export function connectFiles(frame: HTMLIFrameElement, app: App): (() => void) | undefined {
+export function connectFiles(frame: HTMLIFrameElement, app: App, onProblem: (detail: string | null) => void): (() => void) | undefined {
   const { files, webUrl } = app;
   if (!files || !frame.contentWindow) return;
   const { origin } = new URL(webUrl!);
@@ -44,6 +45,7 @@ export function connectFiles(frame: HTMLIFrameElement, app: App): (() => void) |
     // Een tabblad op de achtergrond mag geen venster openen.
     if (busy || !frame.isConnected || frame.closest("[hidden]")) return { error: "Not available right now." };
     busy = true;
+    onProblem(null);
     try {
       if ((data as { action?: string } | null)?.action === "open") return { opened: await invoke("web_file_open", { toolId: app.id }) };
       if (!isSave(data)) return { error: "Unknown request." };
@@ -51,7 +53,8 @@ export function connectFiles(frame: HTMLIFrameElement, app: App): (() => void) |
       const file = await invoke<{ name: string } | null>("web_file_save", { toolId: app.id, token, saveAs, suggested, json });
       return { name: file?.name ?? null };
     } catch (error) {
-      return { error: String(error) };
+      onProblem(String(error));
+      return { error: "This did not work. The launcher shows why." };
     } finally {
       busy = false;
     }

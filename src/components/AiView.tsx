@@ -6,17 +6,19 @@ import { problemMessage } from "../lib/message";
 import type { Ai } from "../lib/useAi";
 import AppLogo from "./AppLogo";
 import B2Icon from "./B2Icon";
+import Dialog from "./Dialog";
 import PageHead from "./PageHead";
 import "./AiView.css";
 
 /**
- * Verbinden met AI. Eén schakelaar voor alles; daaronder de AI-programma's op deze
- * computer, en per app of een AI erbij mag. De launcher hoort daar zelf ook bij.
+ * Verbinden met AI. Eén schakelaar voor alles; daaronder hoe een agent zichzelf verbindt,
+ * de AI-programma's op deze computer, en per app of een AI erbij mag. De launcher hoort
+ * daar zelf ook bij.
  */
 export default function AiView({ hidden, ai }: { hidden: boolean; ai: Ai }) {
   const { t } = useTranslation();
   const clock = useClock();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   // Een AI-programma leest zijn instellingen alleen bij het starten.
   const [restart, setRestart] = useState<string | null>(null);
   const { status } = ai;
@@ -24,8 +26,8 @@ export default function AiView({ hidden, ai }: { hidden: boolean; ai: Ai }) {
 
   const copy = async (text: string) => {
     await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopied(text);
+    setTimeout(() => setCopied(null), 2000);
   };
 
   return (
@@ -41,6 +43,36 @@ export default function AiView({ hidden, ai }: { hidden: boolean; ai: Ai }) {
           <B2Icon id="status.error" />
           <span>{t(problem.key, problem.params)}</span>
         </div>
+      )}
+
+      {status?.asks && (
+        <Dialog
+          title={t("ai.ask", { name: status.asks })}
+          onClose={() => void ai.answer(false)}
+          actions={
+            <>
+              <button className="oa-button" onClick={() => void ai.answer(false)}>
+                {t("ai.denyAgent")}
+              </button>
+              <button className="oa-button oa-button--primary" onClick={() => void ai.answer(true)}>
+                {t("ai.allowAgent")}
+              </button>
+            </>
+          }
+        >
+          <p>{t("ai.askText", { name: status.asks })}</p>
+        </Dialog>
+      )}
+
+      {status && (
+        <section aria-labelledby="ai-agent" className="card ai-agent">
+          <h2 id="ai-agent">{t("ai.agent")}</h2>
+          <p className="ai-note">{t("ai.agentText")}</p>
+          <pre>{status.prompt}</pre>
+          <button className="oa-button oa-button--primary" onClick={() => void copy(status.prompt)}>
+            {t(copied === status.prompt ? "ai.copied" : "ai.copy")}
+          </button>
+        </section>
       )}
 
       {status?.enabled && (
@@ -68,7 +100,7 @@ export default function AiView({ hidden, ai }: { hidden: boolean; ai: Ai }) {
                 <span className="app-name">{t("ai.other")}</span>
                 <span className="ai-note">{t("ai.otherText")}</span>
                 <button className="oa-button" title={status.config} onClick={() => void copy(status.config)}>
-                  {t(copied ? "ai.copied" : "ai.copy")}
+                  {t(copied === status.config ? "ai.copied" : "ai.copy")}
                 </button>
               </li>
             </ul>

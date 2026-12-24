@@ -27,18 +27,20 @@ use crate::release::{File, Release};
 use crate::setup::Setup;
 use crate::version::{compare, older};
 use crate::folders;
+use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use store::{untold, Known, Versions};
+use store::{untold, Known, Refused, Versions};
 
 /// Zo lang telt een controle als vers als iemand de launcher opent.
 const FRESH: u64 = 60 * 60;
 /// Zo vaak kijkt een launcher die openblijft. Een app laat het bijwerken aan hem over
 /// zolang de controle hooguit een dag oud is.
 const EVERY: u64 = 6 * 60 * 60;
+const DAY: u64 = 24 * 60 * 60;
 /// Zo vaak kijkt hij of een app al dicht is, of er al ruimte is.
 const POLL: Duration = Duration::from_millis(500);
 /// Zo lang krijgt een uninstaller om zichzelf uit het register te halen.
@@ -82,6 +84,8 @@ pub struct State {
     /// Wat vanzelf bijwerken al probeerde: (app, versie). Mislukt het, dan niet elke
     /// tien minuten opnieuw.
     tried: BTreeSet<(String, String)>,
+    /// Sinds wanneer vanzelf bijwerken wacht tot een app dicht is.
+    held: BTreeMap<(String, String), u64>,
 }
 
 impl State {
@@ -115,6 +119,14 @@ impl State {
         self.update_ready(&app.id) && self.updatable(&app.id).iter().all(|(i, _)| world::without_questions(app, i) && i.program.is_some())
     }
 
+    /// Komt deze update er vanzelf wel? Niet als het al mislukte, of als de app al een dag
+    /// openstaat: dan moet iemand iets doen.
+    fn takes_care_of(&self, app: &App, now: u64) -> bool {
+        let Some(release) = self.release(&app.id).filter(|_| self.settings.automatic && self.can_update_itself(app)) else { return false };
+        let update = (app.id.clone(), release.version.clone());
+        !self.tried.contains(&update) && self.held.get(&update).is_none_or(|since| now.saturating_sub(*since) < DAY)
+    }
+
     fn own_update(&self) -> Option<&Release> {
         self.release(&catalog::launcher().id).filter(|r| older(env!("CARGO_PKG_VERSION"), &r.version))
     }
@@ -142,7 +154,7 @@ impl Launcher {
     }
 
     fn with(world: Box<dyn World>, store: Store, changed: impl Fn() + Send + Sync + 'static) -> Self {
-        let state = State { versions: store.read("releases.json"), settings: store.read("settings.json"), ..State::default() };
+        let state = State { versions: store.read("releases.json").unwrap_or_default(), settings: store.read("settings.json").unwrap_or_default(), ..State::default() };
         Self { world, store, state: Mutex::new(state), changed: Box::new(changed), checking: Mutex::default(), downloading: Mutex::default() }
     }
 
@@ -150,6 +162,10 @@ impl Launcher {
         let result = change(&mut lock(&self.state));
         (self.changed)();
         result
+    }
+
+    fn change_versions(&self, change: impl FnOnce(&mut Versions)) {
+        self.change(|s| self.store.update("releases.json", &mut s.versions, change));
     }
 
     // Kijken
@@ -164,7 +180,25 @@ impl Launcher {
         let same = lock(&self.state).installed.as_ref() == Some(&installed);
         if !same {
             self.world.tell_ai(&installed);
-            self.change(|s| s.installed = Some(installed));
+            self.change(|s| {
+                // Hoe een opdracht afliep, klopt niet meer als er buiten de launcher om iets
+                // veranderde.
+                let (before, work) = (s.installed.take().unwrap_or_default(), &s.work);
+                s.last.retain(|id, _| work.contains_key(id) || before.get(id) == installed.get(id));
+                s.installed = Some(installed);
+            });
+        }
+        // Een andere launcher, zoals die op de opdrachtregel, kan iets gewijzigd hebben.
+        let (settings, versions) = (self.store.read("settings.json"), self.store.read("releases.json"));
+        let new = {
+            let state = lock(&self.state);
+            settings.as_ref().is_some_and(|s| *s != state.settings) || versions.as_ref().is_some_and(|v| *v != state.versions)
+        };
+        if new {
+            self.change(|s| {
+                s.settings = settings.unwrap_or_else(|| s.settings.clone());
+                s.versions = versions.unwrap_or_else(|| s.versions.clone());
+            });
         }
         self.tell_apps();
     }
@@ -188,19 +222,21 @@ impl Launcher {
             s.checking = false;
             s.rounds += 1;
             s.unreachable.clear();
-            for (id, release) in found {
-                match release {
-                    Ok(release) => {
-                        s.versions.checked_at = Some(now);
-                        s.versions.apps.insert(id, Known { release, checked_at: now });
-                    }
-                    // Wat al bekend was, blijft staan.
-                    Err(problem) => {
-                        s.unreachable.insert(id, problem);
+            self.store.update("releases.json", &mut s.versions, |versions| {
+                versions.refused.retain(|_, refused| age > 0 && now.saturating_sub(refused.at) < DAY);
+                for (id, release) in found {
+                    match release {
+                        Ok(release) => {
+                            versions.checked_at = Some(now);
+                            versions.apps.insert(id, Known { release, checked_at: now });
+                        }
+                        // Wat al bekend was, blijft staan.
+                        Err(problem) => {
+                            s.unreachable.insert(id, problem);
+                        }
                     }
                 }
-            }
-            self.store.write("releases.json", &s.versions);
+            });
         });
         self.tell_apps();
     }
@@ -238,8 +274,7 @@ impl Launcher {
 
     pub fn set_settings(&self, change: impl FnOnce(&mut Settings)) -> Settings {
         self.change(|s| {
-            change(&mut s.settings);
-            self.store.write("settings.json", &s.settings);
+            self.store.update("settings.json", &mut s.settings, change);
             s.settings.clone()
         })
     }
@@ -247,19 +282,19 @@ impl Launcher {
     /// De updates waar de gebruiker nog niets van weet, als naam en versie. Ze gelden
     /// daarna als gemeld. Wat vanzelf bijgewerkt wordt, is geen melding waard.
     pub fn news(&self) -> Vec<(String, String)> {
+        let now = self.world.now();
         let mut state = lock(&self.state);
         if !state.settings.notify {
             return Vec::new();
         }
         let ready = catalog::apps()
-            .filter(|app| state.update_ready(&app.id) && !(state.settings.automatic && state.can_update_itself(app)))
+            .filter(|app| state.update_ready(&app.id) && !state.takes_care_of(app, now))
             .filter_map(|app| Some((app.id.clone(), state.release(&app.id)?.version.clone())))
             .chain(state.own_update().map(|r| (catalog::launcher().id.clone(), r.version.clone())))
             .collect();
         let news = untold(ready, &state.versions.told);
         if !news.is_empty() {
-            state.versions.told.extend(news.iter().cloned());
-            self.store.write("releases.json", &state.versions);
+            self.store.update("releases.json", &mut state.versions, |v| v.told.extend(news.iter().cloned()));
         }
         let name = |id: &str| catalog::app(id).unwrap_or(catalog::launcher()).name.clone();
         news.into_iter().map(|(id, version)| (name(&id), version)).collect()
@@ -273,6 +308,10 @@ impl Launcher {
         self.change(|s| {
             if s.work.contains_key(&app.id) {
                 return Err(Problem::Busy);
+            }
+            // De launcher gaat zo dicht.
+            if s.work.get(&catalog::launcher().id).is_some_and(|own| own.step == Step::Installing) {
+                return Err(Problem::OtherSetup);
             }
             s.last.remove(&app.id);
             s.work.insert(app.id.clone(), Work { step, cancel: cancel.clone() });
@@ -298,6 +337,7 @@ impl Launcher {
             let release = job.release(false)?;
             let file = release.files.first().ok_or(Problem::NothingForSystem)?;
             let setup = job.download(file)?;
+            let (_turn, _) = job.when_closed(&[], false)?;
             job.step(Step::Installing);
             let restart = self.world.install(app, &setup.file, None)?;
             Ok(Done::Installed { version: release.version, restart })
@@ -315,7 +355,12 @@ impl Launcher {
             }
         });
         // De app sloot zich hiervoor, of doet dat zo. Laat niemand zonder zitten.
-        if who == Who::FromApp && !matches!(result, Ok(Done::Updated { .. })) {
+        if who == Who::FromApp && result == Err(Problem::Busy) {
+            while lock(&self.state).work.contains_key(id) || matches!(self.world.claim(app), Err(Problem::Busy)) {
+                self.world.sleep(POLL);
+            }
+            self.reopen(id);
+        } else if who == Who::FromApp && !matches!(result, Ok(Done::Updated { .. })) {
             let mut waited = if result == Err(Problem::Cancelled) { CLOSING } else { Duration::ZERO };
             let open = || self.newest_program(id).is_some_and(|p| self.world.is_running(&p));
             while open() && waited < CLOSING {
@@ -327,14 +372,17 @@ impl Launcher {
         result
     }
 
-    /// Werk alles bij. Apps die dicht zijn hoeven niet te wachten op een die openstaat.
+    /// Werk alles bij. Apps die dicht zijn hoeven niet te wachten op een die openstaat. Een
+    /// script of een AI blijft niet hangen op een vraag van Windows aan een beheerder.
     pub fn update_all(&self, who: Who) -> BTreeMap<String, Result<Done, Problem>> {
         let apps: Vec<&App> = {
             let state = lock(&self.state);
             catalog::apps().filter(|app| state.update_ready(&app.id)).collect()
         };
         std::thread::scope(|scope| {
-            let updating: Vec<_> = apps.iter().map(|app| (app, scope.spawn(|| self.update(&app.id, who)))).collect();
+            let updating: Vec<_> = apps.iter().map(|app| (app, scope.spawn(|| {
+                if who == Who::Nobody && !lock(&self.state).can_update_itself(app) { Err(Problem::NeedsAdmin) } else { self.update(&app.id, who) }
+            }))).collect();
             updating.into_iter().filter_map(|(app, done)| Some((app.id.clone(), done.join().ok()?))).collect()
         })
     }
@@ -350,16 +398,22 @@ impl Launcher {
             });
             app.filter(|_| state.settings.automatic).and_then(|app| Some((app.id.clone(), state.release(&app.id)?.version.clone())))
         };
-        let mut open = Vec::new();
+        // Dat de app openstond, of dat er geen internet was, zegt niets over de volgende keer.
+        let mut later = Vec::new();
         while let Some((id, version)) = next() {
             lock(&self.state).tried.insert((id.clone(), version.clone()));
-            if matches!(self.update(&id, Who::Nobody), Err(Problem::Open | Problem::Busy)) {
-                // Dat de app openstond, is geen nieuws. De volgende keer weer.
-                self.change(|s| s.last.remove(&id));
-                open.push((id, version));
+            let result = self.update(&id, Who::Nobody);
+            if matches!(result, Err(Problem::Open | Problem::Busy | Problem::OtherSetup | Problem::Offline | Problem::Github { .. } | Problem::RateLimited { .. })) {
+                self.change(|s| {
+                    s.last.remove(&id);
+                    if result == Err(Problem::Open) {
+                        s.held.entry((id.clone(), version.clone())).or_insert(self.world.now());
+                    }
+                });
+                later.push((id, version));
             }
         }
-        lock(&self.state).tried.retain(|t| !open.contains(t));
+        lock(&self.state).tried.retain(|t| !later.contains(t));
     }
 
     /// Verwijder elke installatie van een app. Bestanden en instellingen blijven staan.
@@ -371,16 +425,10 @@ impl Launcher {
             if copies.is_empty() {
                 return Err(Problem::NotInstalled);
             }
-            // Windows let bij een MSI zelf op of de app openstaat; een andere uninstaller
-            // laat dan half werk achter.
-            if copies.iter().any(|i| i.program.is_none() && i.setup != Setup::Msi) {
-                return Err(Problem::CannotTell);
-            }
-            let programs: Vec<PathBuf> = copies.iter().filter_map(|i| i.program.clone()).collect();
+            let programs = programs(&copies)?;
             let _away = self.world.keep_ai_away(app, &programs);
-            if programs.iter().any(|p| self.world.is_running(p)) {
-                return Err(Problem::Open);
-            }
+            let (_turn, _) = job.when_closed(&programs, false)?;
+            job.step(Step::Removing);
             copies.iter().try_for_each(|copy| job.remove(copy))?;
             Ok(Done::Removed)
         })
@@ -414,16 +462,29 @@ impl Launcher {
         });
     }
 
-    /// Werk de launcher zelf bij. Wie dit aanroept, sluit of herstart hem daarna.
-    pub fn update_self(&self) -> Result<Next, Problem> {
+    /// Loopt er iets dat verloren gaat als de launcher nu stopt?
+    pub fn working(&self) -> bool {
+        !lock(&self.state).work.is_empty()
+    }
+
+    /// Werk de launcher zelf bij. Wie dit aanroept, sluit of herstart hem daarna;
+    /// `may_close` zegt of dat kan. Ander werk gaat voor.
+    pub fn update_self(&self, may_close: &dyn Fn() -> Result<(), Problem>) -> Result<Next, Problem> {
         let app = catalog::launcher();
+        let alone = |s: &State| if s.work.len() > 1 { Err(Problem::OtherSetup) } else { may_close() };
         let mut next = None;
         self.work(app, Step::Queued, |job| {
+            alone(&lock(&self.state))?;
             let (setup, scope) = self.world.own_setup().ok_or(Problem::ManagedElsewhere)?;
             let release = job.release(false)?;
             let file = release.matching(setup, scope).ok_or(Problem::NoMatchingSetup)?;
             let download = job.download(file)?;
-            job.step(Step::Installing);
+            let _turn = self.world.turn().ok_or(Problem::OtherSetup)?;
+            self.change(|s| {
+                alone(s)?;
+                s.work.insert(app.id.clone(), Work { step: Step::Installing, cancel: job.cancel.clone() });
+                Ok(())
+            })?;
             next = Some(self.world.replace_self(setup, download)?);
             Ok(Done::Updated { version: release.version, reopened: false, restart: false })
         })?;
@@ -445,6 +506,16 @@ fn known(id: &str) -> Result<&'static App, Problem> {
     catalog::app(id).ok_or_else(|| Problem::UnknownApp { id: id.into() })
 }
 
+/// De programma's van deze installaties. Een setup sluit soms elke app met dezelfde naam,
+/// dus ook een installatie die zelf niet verandert moet dicht zijn. Bij een MSI let
+/// Windows zelf op; bij een andere soort is het zonder programma niet te zien.
+fn programs(copies: &[Installation]) -> Result<Vec<PathBuf>, Problem> {
+    if copies.iter().any(|i| i.program.is_none() && i.setup != Setup::Msi) {
+        return Err(Problem::CannotTell);
+    }
+    Ok(copies.iter().filter_map(|i| i.program.clone()).collect())
+}
+
 /// Een lopende opdracht voor één app.
 struct Job<'a> {
     launcher: &'a Launcher,
@@ -454,11 +525,14 @@ struct Job<'a> {
 
 impl Job<'_> {
     fn step(&self, step: Step) {
-        self.launcher.change(|s| {
-            if let Some(work) = s.work.get_mut(&self.app.id) {
-                work.step = step;
-            }
-        });
+        let same = lock(&self.launcher.state).work.get(&self.app.id).is_some_and(|work| work.step == step);
+        if !same {
+            self.launcher.change(|s| {
+                if let Some(work) = s.work.get_mut(&self.app.id) {
+                    work.step = step;
+                }
+            });
+        }
     }
 
     fn go_on(&self) -> Result<(), Problem> {
@@ -480,10 +554,7 @@ impl Job<'_> {
         match launcher.world.releases(&[self.app]).remove(id).unwrap_or(Err(Problem::Offline)) {
             Ok(release) => {
                 let at = launcher.world.now();
-                launcher.change(|s| {
-                    s.versions.apps.insert(id.clone(), Known { release: release.clone(), checked_at: at });
-                    launcher.store.write("releases.json", &s.versions);
-                });
+                launcher.change_versions(|v| drop(v.apps.insert(id.clone(), Known { release: release.clone(), checked_at: at })));
                 Ok(release)
             }
             Err(problem) => known().ok_or(problem),
@@ -508,10 +579,10 @@ impl Job<'_> {
             !self.cancel.load(Ordering::Relaxed)
         });
         if matches!(result, Err(Problem::NotSigned | Problem::BadSignature { .. })) {
-            self.launcher.change(|s| {
-                if let Some(version) = s.release(&self.app.id).map(|r| r.version.clone()) {
-                    s.versions.refused.insert(self.app.id.clone(), version);
-                    self.launcher.store.write("releases.json", &s.versions);
+            let at = self.launcher.world.now();
+            self.launcher.change_versions(|v| {
+                if let Some(version) = v.apps.get(&self.app.id).map(|known| known.release.version.clone()) {
+                    v.refused.insert(self.app.id.clone(), Refused { version, at });
                 }
             });
         }
@@ -532,55 +603,64 @@ impl Job<'_> {
         if plan.is_empty() {
             return if outdated { Err(Problem::NoMatchingSetup) } else { Ok(Done::Current { version: release.version }) };
         }
+        let copies = self.copies();
+        if who == Who::Nobody && copies.iter().any(|i| i.program.is_none()) {
+            return Err(Problem::CannotTell);
+        }
+        let programs = programs(&copies)?;
+        if who == Who::Nobody && self.is_open(&programs) {
+            return Err(Problem::Open);
+        }
         let (mut restart, mut reopen) = (false, false);
         let mut downloaded: Option<(&File, Download)> = None;
         for (installation, file) in &plan {
-            if who == Who::Nobody {
-                self.must_be_closed(installation)?;
-            }
             if downloaded.as_ref().is_none_or(|(before, _)| *before != file) {
                 downloaded = Some((file, self.download(file)?));
             }
             let Some((_, setup)) = &downloaded else { continue };
-            reopen |= self.update_one(installation, setup, who, &mut restart)?;
+            let _away = self.launcher.world.keep_ai_away(self.app, &programs);
+            // Een AppImage kan vervangen worden terwijl ze openstaat: de open app houdt het
+            // oude bestand vast. Een app die zelf om de update vroeg, sluit zich.
+            let may_stay = installation.setup == Setup::AppImage && who == Who::Person;
+            let (_turn, was_open) = self.when_closed(if may_stay { &[] } else { &programs }, who != Who::Nobody)?;
+            self.step(Step::Installing);
+            restart |= self.launcher.world.install(self.app, &setup.file, Some(installation))?;
+            reopen |= was_open;
         }
         self.launcher.scan();
         self.remove_old_name(&release.version);
         Ok(Done::Updated { version: release.version, reopened: reopen || who == Who::FromApp, restart })
     }
 
-    fn must_be_closed(&self, installation: &Installation) -> Result<(), Problem> {
-        let program = installation.program.as_ref().ok_or(Problem::CannotTell)?;
-        if self.launcher.world.is_running(program) { Err(Problem::Open) } else { Ok(()) }
+    fn is_open(&self, programs: &[PathBuf]) -> bool {
+        programs.iter().any(|p| self.launcher.world.is_running(p))
     }
 
-    /// Geeft terug of de app openstond, en dus weer open moet.
-    fn update_one(&self, installation: &Installation, setup: &Download, who: Who, restart: &mut bool) -> Result<bool, Problem> {
+    /// De beurt om een setup te starten, en of er op de app gewacht is. Een setup sluit een
+    /// app die openstaat, en dan gaat open werk verloren. Daarom kijkt dit nog een keer als
+    /// het de beurt heeft: iemand kan de app tijdens een andere setup geopend hebben.
+    /// Zonder `wait` is een open app een fout.
+    fn when_closed(&self, programs: &[PathBuf], wait: bool) -> Result<(Box<dyn Any>, bool), Problem> {
         let world = &self.launcher.world;
-        let programs = installation.program.as_slice();
-        let _away = world.keep_ai_away(self.app, programs);
-        if who == Who::Nobody {
-            // Ze kan tijdens het downloaden geopend zijn.
-            self.must_be_closed(installation)?;
-        }
-        // Een AppImage kan vervangen worden terwijl ze openstaat: de open app houdt het
-        // oude bestand vast. Een app die zelf om de update vroeg, sluit zich.
-        let may_stay = installation.setup == Setup::AppImage && who == Who::Person;
-        let mut was_open = false;
-        if !may_stay {
-            while programs.iter().any(|p| world.is_running(p)) {
-                self.go_on()?;
-                if !was_open {
-                    was_open = true;
-                    self.step(Step::Waiting);
+        let mut waited = false;
+        loop {
+            self.go_on()?;
+            if self.is_open(programs) {
+                if !wait {
+                    return Err(Problem::Open);
                 }
-                world.sleep(POLL);
+                waited = true;
+                self.step(Step::Waiting);
+            } else if let Some(turn) = world.turn() {
+                if !self.is_open(programs) {
+                    return Ok((turn, waited));
+                }
+                continue;
+            } else {
+                self.step(Step::Queued);
             }
+            world.sleep(POLL);
         }
-        self.go_on()?;
-        self.step(Step::Installing);
-        *restart |= world.install(self.app, &setup.file, Some(installation))?;
-        Ok(was_open)
     }
 
     /// De app heette eerst anders, en de nieuwe staat nu naast de oude: dan kan de oude
@@ -588,8 +668,14 @@ impl Job<'_> {
     fn remove_old_name(&self, version: &str) {
         let copies = self.copies();
         let renamed = copies.iter().any(|i| i.old_name.is_none() && i.version.as_ref().is_some_and(|v| !older(v, version)));
-        for old in copies.iter().filter(|i| renamed && i.old_name.is_some()) {
-            let _ = self.remove(old);
+        let old: Vec<Installation> = copies.into_iter().filter(|i| renamed && i.old_name.is_some()).collect();
+        if old.is_empty() {
+            return;
+        }
+        if let Ok((_turn, _)) = programs(&old).and_then(|programs| self.when_closed(&programs, false)) {
+            for copy in &old {
+                let _ = self.remove(copy);
+            }
         }
     }
 
