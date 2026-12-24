@@ -8,6 +8,7 @@ import B2Icon from "./components/B2Icon";
 import Home from "./components/Home";
 import HuisstijlView from "./components/huisstijl/HuisstijlView";
 import SettingsView from "./components/SettingsView";
+import StatusBar from "./components/StatusBar";
 import TitleBar from "./components/TitleBar";
 import WebTool from "./components/WebTool";
 import { appById } from "./data/catalog";
@@ -48,12 +49,13 @@ export default function App({ saved }: { saved: Preferences }) {
     return () => void stop.then((end) => end());
   }, [change]);
   const tabs = open.flatMap((id) => appById(id) ?? []);
+  const updates = view.screen?.apps.filter((app) => app.status === "updateAvailable" && app.ready).length ?? 0;
 
   return (
     <>
       <TitleBar
         active={active}
-        updates={view.screen?.apps.filter((app) => app.status === "updateAvailable" && app.ready).length ?? 0}
+        updates={updates}
         showAi={ai.status?.available !== false}
         search={search}
         onSelect={select}
@@ -98,6 +100,7 @@ export default function App({ saved }: { saved: Preferences }) {
       {tabs.map((app) => (
         <WebTool key={app.id} app={app} hidden={active !== app.id} />
       ))}
+      <StatusBar screen={view.screen} updates={updates} />
     </>
   );
 }

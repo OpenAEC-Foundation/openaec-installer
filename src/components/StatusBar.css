@@ -1,0 +1,23 @@
+/* Iets hoger dan in de apps, zoals de hele launcher. */
+.statusbar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 20px;
+  height: 30px;
+  padding: 0 32px;
+  border-top: 1px solid var(--oa-border);
+  background: var(--oa-statusbar);
+  color: var(--oa-statusbar-text);
+  font: var(--oa-weight-regular) var(--text-small) / 1 var(--oa-font-body);
+  white-space: nowrap;
+}
+
+.statusbar-updates {
+  font-weight: var(--oa-weight-medium);
+  color: var(--oa-accent-text);
+}
+
+.statusbar-end {
+  margin-left: auto;
+}

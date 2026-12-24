@@ -45,11 +45,9 @@ fn place(app: &AppHandle, Wanted { language, updates }: &Wanted) -> tauri::Resul
         tray.set_menu(Some(menu))?;
         return tray.set_tooltip(Some(status));
     }
-    let mut tray = TrayIconBuilder::with_id(ID).menu(&menu).show_menu_on_left_click(false).tooltip(status);
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
-    tray.on_menu_event(|app, event| match event.id.as_ref() {
+    // Een eigen tekening: het logo zelf heeft te dunne lijnen voor deze maat.
+    let icon = tauri::include_image!("icons/tray.png");
+    TrayIconBuilder::with_id(ID).icon(icon).menu(&menu).show_menu_on_left_click(false).tooltip(status).on_menu_event(|app, event| match event.id.as_ref() {
         "open" => super::show(app),
         "check" => {
             super::show(app);

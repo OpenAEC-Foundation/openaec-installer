@@ -9,11 +9,8 @@
   margin: 0;
 }
 
-.home-checked {
+.home-actions {
   margin-left: auto;
-  font-size: var(--text-small);
-  color: var(--oa-text-secondary);
-  white-space: nowrap;
 }
 
 .home-spin {

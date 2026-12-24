@@ -68,7 +68,6 @@ export default function Home({ hidden, view, aiConnected, search, onResetSearch,
     return menu.filter((action) => action !== false);
   };
 
-  const checked = screen?.checking ? t("home.checking") : screen?.checkedAt ? t("home.checked", { time: clock(screen.checkedAt) }) : t("home.notChecked");
   const everywhere = screen?.problem ?? null;
   const problem = everywhere && problemMessage(everywhere, clock);
   const openTab = (app: App) => {
@@ -90,19 +89,16 @@ export default function Home({ hidden, view, aiConnected, search, onResetSearch,
           <div className="home-head">
             <h2 id={`home-${id}`}>{t(`home.${id}`)}</h2>
             {index === 0 && (
-              <>
-                <span className="home-checked">{checked}</span>
-                <div className="bar-group">
-                  <button disabled={updates === 0} onClick={launcher.updateAll}>
-                    {t("home.updateAll")}
-                  </button>
-                  <button className="bar-icon" disabled={!screen || screen.checking} title={t("home.check")} aria-label={t("home.check")} onClick={launcher.check}>
-                    <span className={screen?.checking ? "home-spin" : undefined}>
-                      <B2Icon id="ui.check-updates" />
-                    </span>
-                  </button>
-                </div>
-              </>
+              <div className="bar-group home-actions">
+                <button disabled={updates === 0} onClick={launcher.updateAll}>
+                  {t("home.updateAll")}
+                </button>
+                <button className="bar-icon" disabled={!screen || screen.checking} title={t("home.check")} aria-label={t("home.check")} onClick={launcher.check}>
+                  <span className={screen?.checking ? "home-spin" : undefined}>
+                    <B2Icon id="ui.check-updates" />
+                  </span>
+                </button>
+              </div>
             )}
           </div>
           <ul className="card-grid">

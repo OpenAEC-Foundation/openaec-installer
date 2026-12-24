@@ -57,7 +57,7 @@ export default function Menu({ label, actions }: { label: string; actions: MenuA
   return (
     <div className="menu" ref={root}>
       <button ref={button} className="oa-icon-button" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={!!open} onClick={toggle}>
-        <B2Icon id="ui.more" size={24} />
+        <Dots />
       </button>
       {open && (
         <div className={`oa-menu menu-list menu-list--${open}`} role="menu">
@@ -81,5 +81,16 @@ export default function Menu({ label, actions }: { label: string; actions: MenuA
         </div>
       )}
     </div>
+  );
+}
+
+/** Drie losse puntjes: `ui.more` uit de set heeft er een kader om, en dat lijkt zo klein op een teken dat ontbreekt. */
+function Dots() {
+  return (
+    <svg className="oa-icon" width={20} height={20} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <circle cx="4" cy="10" r="1.6" />
+      <circle cx="10" cy="10" r="1.6" />
+      <circle cx="16" cy="10" r="1.6" />
+    </svg>
   );
 }

@@ -22,13 +22,20 @@
     "web": "Web tools",
     "updateAll": "Update all",
     "check": "Check for updates",
-    "checking": "Checking…",
-    "checked": "Checked at {{time}}",
-    "notChecked": "Not checked yet",
     "nothing": "Nothing found.",
     "reset": "Show everything",
     "by": "By",
     "version": "Version"
+  },
+  "status": {
+    "installed_one": "{{count}} app installed",
+    "installed_other": "{{count}} apps installed",
+    "updates_one": "{{count}} update",
+    "updates_other": "{{count}} updates",
+    "version": "Installer {{version}}",
+    "checking": "Checking…",
+    "checked": "Checked at {{time}}",
+    "notChecked": "Not checked yet"
   },
   "actions": {
     "install": "Install",

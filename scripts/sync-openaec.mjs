@@ -40,7 +40,7 @@ export const ICONS = {
     "link.open-external", "status.error", "status.info", "status.success", "status.warning",
     "ui.close", "ui.settings", "view.search",
     "report.branding", "file.new", "file.open", "file.save", "edit.undo",
-    "ui.more", "ai.connection-details", "view.grid",
+    "ai.connection-details", "view.grid",
     "window.close", "window.maximize", "window.minimize", "window.restore",
   ],
   pdf: ["ui.check-updates", "ui.feedback", "file.reveal", "file.save-as", "edit.delete"],

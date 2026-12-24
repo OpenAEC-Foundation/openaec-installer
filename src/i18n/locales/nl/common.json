@@ -22,13 +22,20 @@
     "web": "Webtools",
     "updateAll": "Alles bijwerken",
     "check": "Controleren op updates",
-    "checking": "Controleren…",
-    "checked": "Gecontroleerd om {{time}}",
-    "notChecked": "Nog niet gecontroleerd",
     "nothing": "Niets gevonden.",
     "reset": "Alles tonen",
     "by": "Door",
     "version": "Versie"
+  },
+  "status": {
+    "installed_one": "{{count}} app geïnstalleerd",
+    "installed_other": "{{count}} apps geïnstalleerd",
+    "updates_one": "{{count}} update",
+    "updates_other": "{{count}} updates",
+    "version": "Installer {{version}}",
+    "checking": "Controleren…",
+    "checked": "Gecontroleerd om {{time}}",
+    "notChecked": "Nog niet gecontroleerd"
   },
   "actions": {
     "install": "Installeren",
