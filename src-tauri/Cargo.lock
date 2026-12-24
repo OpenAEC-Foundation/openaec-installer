@@ -2578,7 +2578,7 @@ dependencies = [
 
 [[package]]
 name = "openaec-installer"
-version = "2026.52.0"
+version = "2026.52.1"
 dependencies = [
  "base64 0.22.1",
  "jsonc-parser",

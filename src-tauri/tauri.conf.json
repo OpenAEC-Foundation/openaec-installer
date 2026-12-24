@@ -1,12 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "OpenAEC Installer",
-  "version": "2026.52.0",
+  "version": "2026.52.1",
   "identifier": "com.openaec.installer",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:3020",
     "beforeBuildCommand": "npm run build",
+    "beforeBundleCommand": "node scripts/before-bundle.mjs",
     "frontendDist": "../dist"
   },
   "app": {
@@ -44,7 +45,7 @@
     ],
     "windows": {
       "wix": {
-        "version": "26.52.0"
+        "version": "26.52.1"
       },
       "nsis": {
         "installMode": "currentUser",
