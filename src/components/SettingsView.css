@@ -1,109 +1,8 @@
+/* Een smalle kolom: de keuze staat dicht bij haar naam. */
 .page.settings > * {
-  max-width: 1200px;
-}
-
-.settings-themes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 16px;
-}
-
-.settings-theme {
-  position: relative;
-  display: grid;
-  gap: 8px;
-  font-size: var(--text-normal);
-  text-align: center;
-  color: var(--oa-text-secondary);
-  cursor: pointer;
-}
-
-.settings-theme input {
-  position: absolute;
-  inset: 0;
-  appearance: none;
-  cursor: pointer;
-}
-
-.settings-theme:hover .miniature {
-  outline: 1px solid var(--oa-border-strong);
-}
-
-.settings-theme:has(:checked) {
-  font-weight: var(--oa-weight-semibold);
-  color: var(--oa-text);
-}
-
-.settings-theme:has(:checked) .miniature {
-  outline: 2px solid var(--oa-accent);
-  outline-offset: 2px;
-}
-
-.settings-theme:has(:focus-visible) .miniature {
-  outline: 2px solid var(--oa-focus);
-  outline-offset: 2px;
-}
-
-/* Deze krijgt zijn kleuren van zijn eigen data-oa-theme. */
-.miniature {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  padding: 0 8px 8px;
-  overflow: hidden;
-  border: 1px solid var(--oa-border);
-  border-radius: var(--oa-radius-medium);
-  background: var(--oa-frame);
-}
-
-.miniature i {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-}
-
-.miniature-bar {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 18px;
-  margin: 0 -8px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--oa-border);
-  background: var(--oa-panel);
-}
-
-.miniature-bar i {
-  width: 22px;
-  background: var(--oa-text-secondary);
-}
-
-.miniature-bar i:first-child {
-  width: 6px;
-  height: 6px;
-  background: var(--oa-accent);
-}
-
-.miniature-card {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  height: 26px;
-  padding: 5px;
-  border: 1px solid var(--oa-border);
-  border-radius: 3px;
-  background: var(--oa-raised);
-}
-
-.miniature-card i {
-  width: 20px;
-  background: var(--oa-text);
-}
-
-.miniature-card i + i {
-  width: 12px;
-  background: var(--oa-accent);
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
 }
 
 .card.settings-rows {
@@ -142,9 +41,17 @@ label.settings-row {
   color: var(--oa-text);
 }
 
+.settings-row .bar-group button {
+  padding: 0 14px;
+}
+
 .settings-row select {
   width: 220px;
   height: 36px;
+  padding-inline: 12px;
+  border-color: var(--oa-border);
+  border-radius: var(--oa-radius-medium);
+  font-size: var(--text-normal);
 }
 
 .card.settings-about {

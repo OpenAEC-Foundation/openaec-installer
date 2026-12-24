@@ -1,7 +1,12 @@
-.home-toolbar {
+.home-head {
   display: flex;
   align-items: center;
   gap: 14px;
+  margin-bottom: 12px;
+}
+
+.page .home-head h2:not(.oa-heading) {
+  margin: 0;
 }
 
 .home-checked {

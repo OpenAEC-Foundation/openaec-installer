@@ -1,21 +1,23 @@
 {
   "title": "Settings",
+  "look": {
+    "title": "Appearance",
+    "theme": "Theme",
+    "textSize": "Text size",
+    "language": "Language",
+    "computer": "Same as the computer"
+  },
   "theme": {
-    "title": "Theme",
     "light": "Light",
     "dark": "Dark",
     "blueprint": "Blueprint",
-    "high-contrast-light": "High contrast light",
-    "high-contrast-dark": "High contrast dark"
+    "high-contrast-light": "Contrast light",
+    "high-contrast-dark": "Contrast dark"
   },
-  "reading": {
-    "title": "Text",
-    "textSize": "Text size",
+  "textSize": {
     "compact": "Compact",
     "standard": "Standard",
-    "large": "Large",
-    "language": "Language",
-    "computer": "Same as the computer"
+    "large": "Large"
   },
   "updates": {
     "title": "Updates",

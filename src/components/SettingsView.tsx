@@ -29,34 +29,18 @@ export default function SettingsView({ hidden, preferences, onChange, screen }: 
     <main className="page settings" hidden={hidden}>
       <PageHead title={t("title")} />
 
-      <section aria-labelledby="settings-theme">
-        <h2 id="settings-theme">{t("theme.title")}</h2>
-        <div className="settings-themes" role="radiogroup" aria-labelledby="settings-theme">
-          {THEMES.map((theme) => (
-            <label key={theme} className="settings-theme">
-              <input type="radio" name="theme" checked={preferences.theme === theme} onChange={() => onChange(() => ({ theme }))} />
-              <Miniature theme={theme} />
-              <span>{t(`theme.${theme}`)}</span>
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section aria-labelledby="settings-reading">
-        <h2 id="settings-reading">{t("reading.title")}</h2>
+      <section aria-labelledby="settings-look">
+        <h2 id="settings-look">{t("look.title")}</h2>
         <div className="card settings-rows">
-          <Row title={t("reading.textSize")}>
-            <div className="bar-group" role="group" aria-label={t("reading.textSize")}>
-              {TEXT_SIZES.map((textSize) => (
-                <button key={textSize} aria-pressed={preferences.textSize === textSize} onClick={() => onChange(() => ({ textSize }))}>
-                  {t(`reading.${textSize}`)}
-                </button>
-              ))}
-            </div>
+          <Row title={t("look.theme")}>
+            <Choice name={t("look.theme")} options={THEMES} value={preferences.theme} text={(theme) => t(`theme.${theme}`)} onChoose={(theme) => onChange(() => ({ theme }))} />
           </Row>
-          <Row title={t("reading.language")}>
-            <select className="oa-field" aria-label={t("reading.language")} value={preferences.language} onChange={(e) => onChange(() => ({ language: e.target.value }))}>
-              <option value="auto">{t("reading.computer")}</option>
+          <Row title={t("look.textSize")}>
+            <Choice name={t("look.textSize")} options={TEXT_SIZES} value={preferences.textSize} text={(size) => t(`textSize.${size}`)} onChoose={(textSize) => onChange(() => ({ textSize }))} />
+          </Row>
+          <Row title={t("look.language")}>
+            <select className="oa-field" aria-label={t("look.language")} value={preferences.language} onChange={(e) => onChange(() => ({ language: e.target.value }))}>
+              <option value="auto">{t("look.computer")}</option>
               {LANGUAGES.map((code) => (
                 <option key={code} value={code}>
                   {languageName(code)}
@@ -127,21 +111,24 @@ function Row({ title, text, label, children }: { title: string; text?: string; l
   );
 }
 
-/** De launcher in het klein, in de kleuren van het thema zelf. */
-function Miniature({ theme }: { theme: Preferences["theme"] }) {
+interface ChoiceProps<T extends string> {
+  name: string;
+  options: readonly T[];
+  value: T;
+  text: (option: T) => string;
+  onChoose: (option: T) => void;
+}
+
+/** Eén van een paar mogelijkheden, die allemaal te zien zijn. */
+function Choice<T extends string>({ name, options, value, text, onChoose }: ChoiceProps<T>) {
   return (
-    <span className="miniature" data-oa-theme={theme} aria-hidden="true">
-      <span className="miniature-bar">
-        <i />
-        <i />
-      </span>
-      {[0, 1, 2, 3].map((n) => (
-        <span key={n} className="miniature-card">
-          <i />
-          <i />
-        </span>
+    <div className="bar-group" role="group" aria-label={name}>
+      {options.map((option) => (
+        <button key={option} aria-pressed={option === value} onClick={() => onChoose(option)}>
+          {text(option)}
+        </button>
       ))}
-    </span>
+    </div>
   );
 }
 

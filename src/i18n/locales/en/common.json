@@ -20,12 +20,6 @@
     "installed": "Installed",
     "available": "Not installed",
     "web": "Web tools",
-    "filter": "Kind",
-    "filters": {
-      "all": "All apps",
-      "desktop": "Desktop",
-      "web": "Web tools"
-    },
     "updateAll": "Update all",
     "check": "Check for updates",
     "checking": "Checking…",

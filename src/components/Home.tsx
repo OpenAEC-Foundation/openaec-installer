@@ -14,8 +14,6 @@ import LauncherUpdate from "./LauncherUpdate";
 import type { MenuAction } from "./Menu";
 import "./Home.css";
 
-const FILTERS = ["all", "desktop", "web"] as const;
-
 interface HomeProps {
   hidden: boolean;
   view: LauncherView;
@@ -33,7 +31,6 @@ interface HomeProps {
 export default function Home({ hidden, view, aiConnected, search, onResetSearch, onOpenTab }: HomeProps) {
   const { t, i18n } = useTranslation();
   const clock = useClock();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [details, setDetails] = useState<App | null>(null);
   const [removal, setRemoval] = useState<App | null>(null);
   const { screen, state } = view;
@@ -41,7 +38,7 @@ export default function Home({ hidden, view, aiConnected, search, onResetSearch,
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const found = APPS.filter((app) => {
     const text = [app.name, app.author, inLanguage(app.tagline, i18n.language), inLanguage(app.description, i18n.language), t(`categories.${app.category}`)].join(" ").toLowerCase();
-    return (filter === "all" || app.kind === filter) && words.every((word) => text.includes(word));
+    return words.every((word) => text.includes(word));
   });
   const installed = (app: App) => !!state(app.id)?.copies.length;
   const groups = [
@@ -81,26 +78,6 @@ export default function Home({ hidden, view, aiConnected, search, onResetSearch,
 
   return (
     <main className="page" hidden={hidden}>
-      <div className="home-toolbar">
-        <div className="bar-group" role="group" aria-label={t("home.filter")}>
-          {FILTERS.map((id) => (
-            <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>
-              {t(`home.filters.${id}`)}
-            </button>
-          ))}
-        </div>
-        <span className="home-checked">{checked}</span>
-        <div className="bar-group">
-          <button disabled={updates === 0} onClick={launcher.updateAll}>
-            {t("home.updateAll")}
-          </button>
-          <button className="bar-icon" disabled={!screen || screen.checking} title={t("home.check")} aria-label={t("home.check")} onClick={launcher.check}>
-            <span className={screen?.checking ? "home-spin" : undefined}>
-              <B2Icon id="ui.check-updates" />
-            </span>
-          </button>
-        </div>
-      </div>
       {problem && (
         <div className="oa-banner oa-banner--warning" role="status">
           <B2Icon id="status.warning" />
@@ -108,9 +85,26 @@ export default function Home({ hidden, view, aiConnected, search, onResetSearch,
         </div>
       )}
       {screen && <LauncherUpdate state={screen.launcher} aiConnected={aiConnected} />}
-      {groups.map(({ id, apps }) => (
+      {groups.map(({ id, apps }, index) => (
         <section key={id} aria-labelledby={`home-${id}`}>
-          <h2 id={`home-${id}`}>{t(`home.${id}`)}</h2>
+          <div className="home-head">
+            <h2 id={`home-${id}`}>{t(`home.${id}`)}</h2>
+            {index === 0 && (
+              <>
+                <span className="home-checked">{checked}</span>
+                <div className="bar-group">
+                  <button disabled={updates === 0} onClick={launcher.updateAll}>
+                    {t("home.updateAll")}
+                  </button>
+                  <button className="bar-icon" disabled={!screen || screen.checking} title={t("home.check")} aria-label={t("home.check")} onClick={launcher.check}>
+                    <span className={screen?.checking ? "home-spin" : undefined}>
+                      <B2Icon id="ui.check-updates" />
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
           <ul className="card-grid">
             {apps.map((app) => (
               <AppCard key={app.id} app={app} state={state(app.id)} everywhere={everywhere} menu={menuFor(app)} onDetails={setDetails} onOpenTab={onOpenTab} />
@@ -121,13 +115,7 @@ export default function Home({ hidden, view, aiConnected, search, onResetSearch,
       {groups.length === 0 && (
         <div className="oa-empty">
           <span>{t("home.nothing")}</span>
-          <button
-            className="oa-button"
-            onClick={() => {
-              onResetSearch();
-              setFilter("all");
-            }}
-          >
+          <button className="oa-button" onClick={onResetSearch}>
             {t("home.reset")}
           </button>
         </div>

@@ -1,21 +1,23 @@
 {
   "title": "Instellingen",
+  "look": {
+    "title": "Weergave",
+    "theme": "Thema",
+    "textSize": "Tekstgrootte",
+    "language": "Taal",
+    "computer": "Zoals de computer"
+  },
   "theme": {
-    "title": "Thema",
     "light": "Licht",
     "dark": "Donker",
     "blueprint": "Blueprint",
-    "high-contrast-light": "Hoog contrast licht",
-    "high-contrast-dark": "Hoog contrast donker"
+    "high-contrast-light": "Contrast licht",
+    "high-contrast-dark": "Contrast donker"
   },
-  "reading": {
-    "title": "Tekst",
-    "textSize": "Tekstgrootte",
+  "textSize": {
     "compact": "Compact",
     "standard": "Standaard",
-    "large": "Groot",
-    "language": "Taal",
-    "computer": "Zoals de computer"
+    "large": "Groot"
   },
   "updates": {
     "title": "Updates",

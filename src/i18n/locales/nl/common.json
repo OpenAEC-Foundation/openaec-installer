@@ -20,12 +20,6 @@
     "installed": "Geïnstalleerd",
     "available": "Niet geïnstalleerd",
     "web": "Webtools",
-    "filter": "Soort",
-    "filters": {
-      "all": "Alle apps",
-      "desktop": "Programma's",
-      "web": "Webtools"
-    },
     "updateAll": "Alles bijwerken",
     "check": "Controleren op updates",
     "checking": "Controleren…",
