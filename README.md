@@ -104,7 +104,7 @@ Een app die `commands` in de catalogus heeft, volgt de gewone afspraak. Voor de 
 
 ### Ondertekende updates
 
-Levert de release van een app een ondertekende `latest.json` (Tauri: `bundle.createUpdaterArtifacts` plus de secrets `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)`), zet dan de publieke sleutel als `pubkey` in de catalogus; die is gelijk aan `plugins.updater.pubkey` in haar `tauri.conf.json`. Met een sleutel start de launcher niets zonder kloppende handtekening. Zet hem alleen als `latest.json` dezelfde soort setup aanbiedt als de release zelf.
+Levert de release van een app een ondertekende `latest.json` (Tauri: bij de release `bundle.createUpdaterArtifacts` plus de secrets `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)`), zet dan de publieke sleutel als `pubkey` in de catalogus; die is gelijk aan `plugins.updater.pubkey` in haar `tauri.conf.json`. Met een sleutel start de launcher niets zonder kloppende handtekening. Zet hem alleen als `latest.json` dezelfde soort setup aanbiedt als de release zelf.
 
 De nieuwste versies komen uit één releasebestand (`releases.json`, elk kwartier ververst) en uit de `latest.json` van de app; de nieuwste van de twee wint. Is het releasebestand er niet of ouder dan zes uur, dan vraagt de launcher het aan de GitHub API.
 
