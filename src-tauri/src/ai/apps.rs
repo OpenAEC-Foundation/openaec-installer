@@ -1,22 +1,30 @@
 //! Hoe een AI bij elke tool komt, en de verbinding ermee.
 //!
-//! Een tool heeft een eigen MCP-server in een van twee vormen: hij praat over
-//! stdin en stdout als je hem met een argument start, of de open app luistert op
-//! deze computer (127.0.0.1). Gelezen in de code van de releases van december
-//! 2026. Een tool die hier niet staat, kan een AI nog niet bereiken: Open Calc
-//! Studio heeft er Node voor nodig, Open Pile Plan Studio schrijft zijn sleutel
-//! nergens op, en de andere hebben geen MCP-server in de app.
+//! De vaste manier (OpenAEC-Blueprint, docs/opdrachten.md): naast de app staat
+//! `<app>-cli`, en `<app>-cli mcp` is zijn MCP-server. Die zoekt zelf of de app
+//! openstaat. Een app doet zo mee zodra zijn `cli` in de catalogus staat.
+//!
+//! Tijdelijk, tot een app zover is, staat in `old` hoe zijn eigen MCP-server te
+//! bereiken is: hij praat over stdin en stdout als je hem met een argument start,
+//! of de open app luistert op deze computer (127.0.0.1). Gelezen in de code van de
+//! releases van december 2026. Een tool die daar niet staat, kan een AI nog niet
+//! bereiken: Open Calc Studio heeft er Node voor nodig, Open Pile Plan Studio
+//! schrijft zijn sleutel nergens op, en de andere hebben geen MCP-server in de app.
 
+use super::commands::Commands;
 use super::App;
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-/// Zo lang mag een tool doen over starten.
-const START: Duration = Duration::from_secs(45);
+/// Zo lang mag een tool doen over starten. Langer dan de 45 seconden die een
+/// `<app>-cli` zelf op zijn app wacht.
+const START: Duration = Duration::from_secs(60);
+/// Zo lang mag een `<app>-cli` doen over zijn lijst met opdrachten.
+const LIST: Duration = Duration::from_secs(20);
 /// Zo lang krijgt een server zonder venster om zelf te stoppen.
 const STOP: Duration = Duration::from_secs(2);
 /// Zo lang mag één opdracht duren: een groot model openen of een pdf maken kost tijd.
@@ -24,6 +32,8 @@ const CALL: Duration = Duration::from_secs(600);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Reach {
+    /// `<app>-cli mcp`.
+    Cli,
     /// De app zelf, met dit argument.
     Stdio(&'static str),
     /// Ook zo, maar dit is het venster van de app zelf.
@@ -41,7 +51,24 @@ pub enum Endpoint {
     Pdf,
 }
 
-pub fn reach(id: &str) -> Option<Reach> {
+pub fn reach(app: &App) -> Option<Reach> {
+    cli(app).map(|_| Reach::Cli).or_else(|| old(&app.id))
+}
+
+/// Het programma voor de opdrachtregel dat bij de app hoort. In een AppImage zit
+/// het erin, achter `--cli`.
+fn cli(app: &App) -> Option<Command> {
+    let name = app.cli.as_ref()?;
+    if app.exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("appimage")) {
+        let mut command = Command::new(&app.exe);
+        command.arg("--cli");
+        return Some(command);
+    }
+    let program = app.exe.with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+    program.is_file().then(|| Command::new(program))
+}
+
+fn old(id: &str) -> Option<Reach> {
     Some(match id {
         "open-cad-studio" | "open-pointcloud-studio" | "open-geotechniek-studio" => Reach::Stdio("--mcp"),
         "open-office-studio" => Reach::Window("--mcp-stdio"),
@@ -56,7 +83,7 @@ pub fn reach(id: &str) -> Option<Reach> {
 
 /// De programma's van een tool die voor een AI kunnen draaien, naast de app zelf.
 pub fn beside(id: &str, exe: &str) -> Option<String> {
-    match reach(id) {
+    match old(id) {
         Some(Reach::Beside(program)) => Some(Path::new(exe).with_file_name(program).to_string_lossy().into_owned()),
         _ => None,
     }
@@ -74,11 +101,19 @@ impl Endpoint {
         self.find_in(&data_dir()?)
     }
 
+    /// De open app, als die nu luistert.
+    fn open(self) -> Option<Address> {
+        let address = self.find()?;
+        let socket = std::net::SocketAddr::from(([127, 0, 0, 1], address.port));
+        std::net::TcpStream::connect_timeout(&socket, Duration::from_secs(1)).ok()?;
+        Some(address)
+    }
+
     fn find_in(self, data: &Path) -> Option<Address> {
         let read = |path: PathBuf| std::fs::read(path).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
         let port = |v: &Value| v.as_u64().and_then(|p| u16::try_from(p).ok()).filter(|p| *p != 0);
         match self {
-            // Bestaat alleen als de app openstaat met de AI-modus aan.
+            // Bestaat alleen als de app openstaat en een AI erbij mag.
             Self::Planner => {
                 let file = read(data.join("org.openaec.planner/mcp/runtime.json"))?;
                 Some(Address { port: port(&file["port"])?, token: Some(file["token"].as_str()?.into()) })
@@ -97,7 +132,7 @@ impl Endpoint {
     /// Wat de gebruiker kan doen als de app openstaat maar niet antwoordt.
     fn hint(self) -> &'static str {
         match self {
-            Self::Planner => "Ask the user to turn on AI mode in the settings of Open Planner Studio.",
+            Self::Planner => "Ask the user to turn on two settings under Settings > Advanced in Open Planner Studio: Allow MCP connection, and Start bridge automatically.",
             Self::CalcSheet => "Ask the user to turn on the server under Settings > API and AI assistant in Open CalcSheet Studio.",
             Self::Pdf => "Ask the user to turn on the AI connection in the settings of Open PDF Studio.",
         }
@@ -113,6 +148,34 @@ fn data_dir() -> Option<PathBuf> {
         var("HOME").map(|h| h.join("Library/Application Support"))
     } else {
         var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))
+    }
+}
+
+/// De lijst met opdrachten, van een app die hem zonder venster geeft.
+pub fn listed(app: &App) -> Option<Commands> {
+    let mut command = cli(app)?;
+    command.args(["commands", "--json"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    no_console(&mut command);
+    let mut child = command.spawn().ok()?;
+    let mut output = child.stdout.take()?;
+    let (send, receive) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = Vec::new();
+        let _ = output.read_to_end(&mut text);
+        let _ = send.send(text);
+    });
+    let text = receive.recv_timeout(LIST);
+    let _ = child.kill();
+    let _ = child.wait();
+    Commands::from_cli(app, &text.ok()?)
+}
+
+/// Is de lijst van deze app te lezen zonder dat er een venster opengaat?
+pub fn quiet(app: &App) -> bool {
+    match reach(app) {
+        Some(Reach::Cli | Reach::Stdio(_) | Reach::Beside(_)) => true,
+        Some(Reach::Http(endpoint)) => endpoint.open().is_some(),
+        Some(Reach::Window(_)) | None => false,
     }
 }
 
@@ -156,7 +219,8 @@ impl Drop for Connection {
 impl Connection {
     pub fn open(app: &App) -> Result<Self, String> {
         let name = &app.name;
-        let line = match reach(&app.id).ok_or_else(|| format!("{name} has no AI connection yet."))? {
+        let line = match reach(app).ok_or_else(|| format!("{name} has no AI connection yet."))? {
+            Reach::Cli => stdio(cli(app).ok_or("The app is gone.")?.arg("mcp"), name, false)?,
             Reach::Stdio(argument) => stdio(Command::new(&app.exe).arg(argument), name, false)?,
             Reach::Window(argument) => {
                 // De app draait maar één keer: een tweede start geeft alleen een
@@ -282,14 +346,21 @@ fn send(input: &mut Option<ChildStdin>, message: &Value) -> Result<(), String> {
     input.as_mut().and_then(|input| writeln!(input, "{message}").and_then(|_| input.flush()).ok()).ok_or_else(|| "The app closed the connection.".into())
 }
 
-fn stdio(command: &mut Command, name: &str, window: bool) -> Result<Line, String> {
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+/// Op Windows krijgt een programma voor de opdrachtregel anders een zwart venster.
+fn no_console(command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
+fn stdio(command: &mut Command, name: &str, window: bool) -> Result<Line, String> {
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    no_console(command);
     let mut child = command.spawn().map_err(|e| format!("{name} did not start: {e}."))?;
     let (input, output) = (child.stdin.take(), child.stdout.take());
     let (Some(input), Some(output)) = (input, output) else {
@@ -312,13 +383,7 @@ fn stdio(command: &mut Command, name: &str, window: bool) -> Result<Line, String
 
 /// Zoek de open app. Staat hij dicht, dan start hij eerst.
 fn http(app: &App, endpoint: Endpoint) -> Result<Line, String> {
-    let open = || {
-        let address = endpoint.find()?;
-        let socket = std::net::SocketAddr::from(([127, 0, 0, 1], address.port));
-        std::net::TcpStream::connect_timeout(&socket, Duration::from_secs(1)).ok()?;
-        Some(address)
-    };
-    let mut found = open();
+    let mut found = endpoint.open();
     if found.is_none() {
         let exe = app.exe.to_string_lossy();
         if crate::installer::is_running(&exe) {
@@ -328,7 +393,7 @@ fn http(app: &App, endpoint: Endpoint) -> Result<Line, String> {
         let until = Instant::now() + START;
         while found.is_none() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(500));
-            found = open();
+            found = endpoint.open();
         }
     }
     let address = found.ok_or_else(|| format!("{} was started, but it does not let an AI in. {}", app.name, endpoint.hint()))?;
@@ -374,7 +439,6 @@ pub mod tests {
     /// Een nagebootste open app: controleert de sleutel en de sessie.
     #[test]
     fn talks_to_an_open_app_over_http() {
-        use std::io::Read;
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || {

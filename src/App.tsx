@@ -116,6 +116,9 @@ function App() {
         theme={theme}
         onThemeChange={setTheme}
         latestVersion={tools.self.latest}
+        updates={tools.prefs}
+        onUpdatesChange={tools.changePrefs}
+        trayMissing={tools.trayMissing}
       />
     </>
   );

@@ -65,6 +65,22 @@ impl Feed {
     }
 }
 
+/// De verbinding met GitHub, voor controleren en downloaden. Blijft het stil, dan
+/// geeft hij het op; anders wacht een controle of update voor altijd. De grens
+/// geldt per stuk dat binnenkomt, dus een grote download mag zo lang duren als nodig.
+pub fn client() -> Result<reqwest::Client, String> {
+    client_with(std::time::Duration::from_secs(15))
+}
+
+fn client_with(silence: std::time::Duration) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .connect_timeout(silence)
+        .read_timeout(silence)
+        .build()
+        .map_err(|e| format!("http client: {e}"))
+}
+
 /// Haal het releasebestand op; `None` als dat niet lukt of als het te oud is.
 async fn fetch_feed(client: &reqwest::Client) -> Option<Feed> {
     let url = std::env::var("OPENAEC_RELEASE_FEED").unwrap_or_else(|_| FEED_URL.to_string());
@@ -137,14 +153,9 @@ pub struct Variant {
 }
 
 pub async fn fetch_all(repos: Vec<RepoRef>) -> Vec<ReleaseInfo> {
-    let client = match reqwest::Client::builder().user_agent(USER_AGENT).build() {
+    let client = match client() {
         Ok(c) => c,
-        Err(e) => {
-            return repos
-                .into_iter()
-                .map(|r| error_info(r.id, format!("http client: {e}")))
-                .collect()
-        }
+        Err(e) => return repos.into_iter().map(|r| error_info(r.id, e.clone())).collect(),
     };
 
     let feed = fetch_feed(&client).await;
@@ -485,6 +496,21 @@ fn error_info(id: String, error: String) -> ReleaseInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Een server die de verbinding aanneemt en dan niets zegt, hield de controle
+    /// voor altijd vast.
+    #[test]
+    fn a_silent_server_does_not_hold_the_check() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", server.local_addr().unwrap());
+        tauri::async_runtime::block_on(async {
+            let client = client_with(std::time::Duration::from_millis(200)).unwrap();
+            let start = std::time::Instant::now();
+            let limit = std::time::Duration::from_secs(10);
+            assert!(client.get(url).timeout(limit).send().await.is_err());
+            assert!(start.elapsed() < limit / 2, "de controle bleef hangen");
+        });
+    }
 
     #[test]
     fn parses_version_from_tauri_asset() {

@@ -1,10 +1,6 @@
-//! Updates through the OpenAEC Installer for Tauri apps (OpenAEC-Blueprint#33).
-//!
-//! The installer is the one place for updates: an app does not go online and
-//! installs nothing itself. It reads the installer's status file, shows in its
-//! title bar that a newer version is ready, and "Bijwerken" closes the app and
-//! hands the update to the installer, which updates silently in the same kind
-//! of setup and starts the app again.
+//! Updates for Tauri apps (OpenAEC-Blueprint#33): an app updates itself, and
+//! leaves it to the OpenAEC Installer (the launcher) when that keeps this copy up
+//! to date.
 //!
 //! In the app:
 //!
@@ -16,16 +12,17 @@
 //! with `"openaec-update:default"` in the capabilities, and in the frontend:
 //!
 //! ```js
-//! if (await invoke("plugin:openaec-update|installer_present")) {
-//!   const available = await invoke("plugin:openaec-update|check"); // null or { latest, current, … }
-//!   // After the close plan (save or discard changes):
-//!   await invoke("plugin:openaec-update|update_now");
+//! const { via, update } = await invoke("plugin:openaec-update|check");
+//! if (via === "own") {
+//!   // The app's own updater, as without the launcher.
+//! } else if (update) {
+//!   // Show the notice. After a click and the close plan (save or discard changes):
+//!   await invoke("plugin:openaec-update|update_now"); // closes the app
 //! }
 //! ```
 //!
-//! Without the installer (`installer_present` is false), and on platforms the
-//! installer cannot update yet (macOS, .deb and .rpm), an app keeps its own
-//! updater.
+//! The plugin never starts the launcher by itself; only `update_now` does. The
+//! launcher opens the app again after the update.
 //!
 //! The contract in `update_core.rs` is the same file as
 //! `openaec_ui::design::update` in OpenAEC-Blueprint, copied by

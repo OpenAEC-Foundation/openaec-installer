@@ -65,6 +65,8 @@ export interface ReleaseInfo {
   source?: "manifest" | "api" | null;
   /** Alle soorten setup in de release, voor een update in dezelfde soort. */
   variants?: ReleaseVariant[];
+  /** Wanneer deze versie voor het laatst echt is opgehaald (epoch-ms); zie updates.ts. */
+  checkedAt?: number;
 }
 
 export interface InstallOutcome {
@@ -80,8 +82,11 @@ export interface InstallOutcome {
 }
 
 export interface UpdateOutcome {
-  /** updated — stil bijgewerkt (Windows); installed — AppImage vervangen (Linux). */
-  mode: "updated" | "installed" | "selfReplaced";
+  /**
+   * updated — stil bijgewerkt (Windows); installed — AppImage vervangen (Linux);
+   * open — niets gedaan, want de tool staat open (alleen met `when: "closed"`).
+   */
+  mode: "updated" | "installed" | "open";
   /** De tool stond open en is na het bijwerken weer gestart. */
   relaunched: boolean;
   /** Windows moet opnieuw opstarten om het af te ronden (MSI). */
@@ -89,6 +94,12 @@ export interface UpdateOutcome {
   /** De installatie onder de oude naam van de tool is na de update verwijderd. */
   removedLegacy?: boolean;
 }
+
+/**
+ * Wie om de update vroeg: iemand in de installer, iemand in de tool zelf (die
+ * sluit zich dan en moet altijd weer open), of niemand (alleen als de tool dicht is).
+ */
+export type UpdateWhen = "asked" | "fromApp" | "closed";
 
 export interface UpdatePhase {
   id: string;
@@ -180,6 +191,7 @@ export async function updateTool(args: {
   allowUnsigned?: boolean | null;
   exePath?: string | null;
   legacyUninstall?: string | null;
+  when: UpdateWhen;
 }): Promise<UpdateOutcome> {
   return invoke<UpdateOutcome>("update_tool", {
     id: args.id,
@@ -193,6 +205,7 @@ export async function updateTool(args: {
     kind: args.variant.kind,
     exePath: args.exePath ?? null,
     legacyUninstall: args.legacyUninstall ?? null,
+    when: args.when,
   });
 }
 
@@ -218,6 +231,7 @@ export function onDownloadProgress(
 export interface LaunchRequest {
   update: string | null;
   check: boolean;
+  show: boolean;
 }
 
 /** Eenmalig de opdracht van deze start, daarna doorgegeven opdrachten van een tweede start. */
@@ -225,16 +239,37 @@ export async function takeLaunchRequest(): Promise<LaunchRequest | null> {
   return invoke<LaunchRequest | null>("take_launch_request");
 }
 
-/**
- * Schrijf `updates.json`: per tool de nieuwste versie en de releasepagina. Apps
- * lezen dit bij het starten en tonen dan "Versie … staat klaar" (OpenAEC-Blueprint#33).
- */
-export async function writeUpdateStatus(releases: ReleaseInfo[]): Promise<void> {
-  const apps: Record<string, { latest: string; page_url?: string }> = {};
-  for (const r of releases) {
-    if (r.ok && r.version) apps[r.id] = r.pageUrl ? { latest: r.version, page_url: r.pageUrl } : { latest: r.version };
-  }
+/** Eén tool in `updates.json` (src-tauri/src/launch.rs). */
+export interface AppStatus {
+  latest: string;
+  page_url?: string;
+  checked_at: number;
+  copies: string[];
+}
+
+/** Schrijf `updates.json`, waarin een app leest of de installer haar bijwerkt (OpenAEC-Blueprint#33). */
+export async function writeUpdateStatus(apps: Record<string, AppStatus>): Promise<void> {
   await invoke("write_update_status", { apps });
+}
+
+/** Start de installer opnieuw, nadat hij zijn eigen AppImage heeft vervangen. */
+export async function restartInstaller(): Promise<void> {
+  await invoke("restart");
+}
+
+/** Zet het icoon in de tray of haal het weg (`null`). Geeft terug of het er staat. */
+export async function setTray(labels: { open: string; check: string; quit: string; status: string } | null): Promise<boolean> {
+  return invoke<boolean>("tray", { labels });
+}
+
+/** Een melding van het systeem. */
+export async function notify(title: string, body: string): Promise<void> {
+  await invoke("notify", { title, body });
+}
+
+/** `launch-request`: een tweede start gaf iets door. `tick`: elke tien minuten. `check-now`: uit de tray. */
+export function onBackground(event: "launch-request" | "tick" | "check-now", handler: () => void): Promise<UnlistenFn> {
+  return listen(event, () => handler());
 }
 
 /** Sluit de installer (na `--check`). */
@@ -254,7 +289,7 @@ export interface AiStatus {
 }
 
 /** Geef door welke apps er staan, en lees hoe AI is ingesteld. */
-export function getAiStatus(apps: { id: string; name: string; exe: string }[]): Promise<AiStatus> {
+export function getAiStatus(apps: { id: string; name: string; exe: string; key?: string; cli?: string }[]): Promise<AiStatus> {
   return invoke("ai_status", { apps });
 }
 

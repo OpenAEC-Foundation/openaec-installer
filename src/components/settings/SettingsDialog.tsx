@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { LANGUAGES, changeLanguage } from "../../i18n/config";
 import { compareVersions } from "../../lib/status";
+import { UPDATE_PREFS, type UpdatePrefs } from "../../lib/updates";
 import { getSetting, setSetting } from "../../store";
 import Modal from "../Modal";
 import ThemedSelect from "../ThemedSelect";
@@ -18,7 +19,7 @@ const THEME_OPTIONS = [
   { value: "high-contrast-light", labelKey: "appearance.highContrastLight", swatches: ["#FFFFFF", "#FFFFFF", "#92400E", "#000000"] },
 ];
 
-const TAB_IDS = ["general", "appearance", "about"] as const;
+const TAB_IDS = ["general", "updates", "appearance", "about"] as const;
 
 /** Het 0.4-thema bij een bewaarde waarde, ook voor de namen van eerdere versies. */
 export function themeId(theme?: string): string {
@@ -47,6 +48,10 @@ interface SettingsDialogProps {
   onThemeChange: (theme: string) => void;
   /** Laatste beschikbare versie van de installer zelf (null = onbekend). */
   latestVersion?: string | null;
+  updates: UpdatePrefs;
+  onUpdatesChange: (prefs: UpdatePrefs) => void;
+  /** Het icoon moest in de tray komen, maar dit systeem heeft er geen. */
+  trayMissing: boolean;
 }
 
 export default function SettingsDialog({
@@ -55,6 +60,9 @@ export default function SettingsDialog({
   theme,
   onThemeChange,
   latestVersion,
+  updates,
+  onUpdatesChange,
+  trayMissing,
 }: SettingsDialogProps) {
   const { t } = useTranslation("settings");
   const { t: tCommon } = useTranslation("common");
@@ -64,6 +72,7 @@ export default function SettingsDialog({
   const [draftTheme, setDraftTheme] = useState(themeId(theme));
   const [draftLang, setDraftLang] = useState("auto");
   const [draftText, setDraftText] = useState("standard");
+  const [draftUpdates, setDraftUpdates] = useState(updates);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   // Snapshot of original values when dialog opens, for reverting on Cancel
@@ -85,6 +94,10 @@ export default function SettingsDialog({
       });
     }
   }, [open, theme]);
+
+  useEffect(() => {
+    if (open) setDraftUpdates(updates);
+  }, [open, updates]);
 
   const handleThemePreview = (value: string) => {
     setDraftTheme(value);
@@ -113,6 +126,7 @@ export default function SettingsDialog({
 
   const handleSave = () => {
     onThemeChange(draftTheme);
+    onUpdatesChange(draftUpdates);
     applyTheme(draftTheme);
     setSetting("theme", draftTheme);
     setSetting("textSize", draftText);
@@ -135,6 +149,7 @@ export default function SettingsDialog({
     applyTextSize("standard");
     setDraftLang("auto");
     changeLanguage("auto");
+    setDraftUpdates(UPDATE_PREFS);
     setConfirmResetOpen(false);
   };
 
@@ -174,6 +189,7 @@ export default function SettingsDialog({
           {activeTab === "general" && (
             <GeneralTabContent lang={draftLang} onLangChange={handleLangPreview} />
           )}
+          {activeTab === "updates" && <UpdatesTabContent prefs={draftUpdates} onChange={setDraftUpdates} trayMissing={trayMissing} />}
           {activeTab === "appearance" && (
             <AppearanceTabContent theme={draftTheme} onThemeSelect={handleThemePreview} textSize={draftText} onTextSizeSelect={handleTextPreview} />
           )}
@@ -225,6 +241,26 @@ function GeneralTabContent({
           style={{ width: 180 }}
         />
       </div>
+    </div>
+  );
+}
+
+const UPDATE_SWITCHES = ["automatic", "notify", "tray"] as const;
+
+function UpdatesTabContent({ prefs, onChange, trayMissing }: { prefs: UpdatePrefs; onChange: (prefs: UpdatePrefs) => void; trayMissing: boolean }) {
+  const { t } = useTranslation("settings");
+  return (
+    <div className="settings-section">
+      <h3>{t("tabs.updates")}</h3>
+      {UPDATE_SWITCHES.map((id) => (
+        <label key={id} className="settings-row oa-switch settings-switch">
+          <span>
+            <span className="settings-label">{t(`updates.${id}`)}</span>
+            <span className="settings-description">{t(id === "tray" && trayMissing ? "updates.trayMissing" : `updates.${id}Text`)}</span>
+          </span>
+          <input type="checkbox" role="switch" checked={prefs[id]} onChange={(e) => onChange({ ...prefs, [id]: e.target.checked })} />
+        </label>
+      ))}
     </div>
   );
 }

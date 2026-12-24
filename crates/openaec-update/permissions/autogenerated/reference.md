@@ -1,10 +1,9 @@
 ## Default Permission
 
-Read whether an update is ready, and update through the OpenAEC Installer.
+Ask who updates this app, and update through the OpenAEC Installer.
 
 #### This default permission set includes the following:
 
-- `allow-installer-present`
 - `allow-check`
 - `allow-update-now`
 

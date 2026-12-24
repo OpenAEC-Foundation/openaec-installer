@@ -1,5 +1,5 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Read whether an update is ready, and update through the OpenAEC Installer."
-permissions = ["allow-installer-present", "allow-check", "allow-update-now"]
+description = "Ask who updates this app, and update through the OpenAEC Installer."
+permissions = ["allow-check", "allow-update-now"]

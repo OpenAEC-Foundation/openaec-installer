@@ -317,3 +317,18 @@
   font-size: 11px;
   margin: 0;
 }
+
+/* Een schakelaar met uitleg eronder. */
+.settings-switch {
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.settings-switch .settings-label,
+.settings-switch .settings-description {
+  display: block;
+}
+
+.settings-switch input {
+  flex: none;
+}

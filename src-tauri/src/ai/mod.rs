@@ -2,10 +2,14 @@
 //!
 //! De gebruiker zet AI hier één keer aan. Een AI-programma (Claude, Cursor, …)
 //! krijgt dan één MCP-server, "OpenAEC": deze installer zelf, gestart met
-//! `--mcp`. Die server (`gateway.rs`) zoekt bij elke vraag op welke tools er
-//! geïnstalleerd zijn en geeft de vraag door aan de MCP-server van die tool
-//! (`apps.rs`). `clients.rs` zet de verbinding in de instellingen van het
-//! AI-programma en haalt haar weer weg.
+//! `--mcp`. Die server (`gateway.rs`) zoekt in de opdrachten van alle
+//! geïnstalleerde tools (`commands.rs`, `search.rs`) en geeft een opdracht door
+//! aan de MCP-server van de tool (`apps.rs`). `clients.rs` zet de verbinding in de
+//! instellingen van het AI-programma en haalt haar weer weg.
+//!
+//! Elke tool werkt ook zonder deze installer met AI en heeft dan zijn eigen
+//! schakelaar. Is de installer er en heeft de gebruiker hier gekozen, dan telt die
+//! keuze: `choice.rs` schrijft haar op waar elke tool haar leest.
 //!
 //! De keuzes staan in `ai.json` in de map van de installer. De server leest dat
 //! bestand bij elke vraag opnieuw, dus uitzetten werkt meteen, en een tool die
@@ -13,14 +17,19 @@
 //! nergens bij: er kan in gestaan hebben dat het niet mocht.
 
 mod apps;
+mod choice;
 mod clients;
+mod commands;
 mod gateway;
+mod search;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, Once};
 use std::time::{Duration, Instant};
 
+pub use choice::announce;
+pub use clients::{server_command, write_atomic};
 pub use gateway::serve;
 
 /// Zo start een AI-programma de server.
@@ -32,11 +41,21 @@ pub struct App {
     pub id: String,
     pub name: String,
     pub exe: PathBuf,
+    /// Hoe de tool zichzelf noemt in zijn opdrachten en instellingen (`planner`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    /// Zijn programma voor de opdrachtregel (`planner-cli`), als deze versie er een heeft.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cli: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub enabled: bool,
+    /// De gebruiker heeft hier zelf gekozen. Tot dan telt de keuze in elke tool:
+    /// alleen het installeren van de installer zet daar niets uit.
+    #[serde(default)]
+    pub chosen: bool,
     /// Tools waar een AI niet bij mag.
     #[serde(default)]
     pub blocked: Vec<String>,
@@ -84,6 +103,7 @@ impl Settings {
         change(&mut settings);
         if settings != before {
             settings.save()?;
+            choice::write(&settings)?;
         }
         Ok(settings)
     }
@@ -124,7 +144,7 @@ fn status(settings: &Settings) -> Result<Status, String> {
         apps: settings
             .apps
             .iter()
-            .map(|a| AppStatus { id: a.id.clone(), allowed: !settings.blocked.contains(&a.id), supported: apps::reach(&a.id).is_some() })
+            .map(|a| AppStatus { id: a.id.clone(), allowed: !settings.blocked.contains(&a.id), supported: apps::reach(a).is_some() })
             .collect(),
         clients: clients::all(),
         config: clients::config_text(&server),
@@ -147,6 +167,9 @@ pub fn ai_status(apps: Vec<App>) -> Result<Status, String> {
             s.paused.clear();
         }
     })?;
+    if fresh {
+        choice::announce();
+    }
     if settings.enabled {
         clients::refresh(&clients::server_command()?);
     }
@@ -156,7 +179,10 @@ pub fn ai_status(apps: Vec<App>) -> Result<Status, String> {
 /// Zet AI aan of uit. Uit haalt ook de verbinding uit elk AI-programma.
 #[tauri::command]
 pub fn ai_enable(on: bool) -> Result<Status, String> {
-    let settings = Settings::change(|s| s.enabled = on)?;
+    let settings = Settings::change(|s| {
+        s.enabled = on;
+        s.chosen = true;
+    })?;
     if !on {
         clients::disconnect_all()?;
     }
@@ -166,6 +192,7 @@ pub fn ai_enable(on: bool) -> Result<Status, String> {
 #[tauri::command]
 pub fn ai_allow_app(id: String, allowed: bool) -> Result<Status, String> {
     let settings = Settings::change(|s| {
+        s.chosen = true;
         s.blocked.retain(|b| *b != id);
         if !allowed {
             s.blocked.push(id);
@@ -215,7 +242,7 @@ mod tests {
     use super::*;
 
     fn app(id: &str) -> App {
-        App { id: id.into(), name: id.into(), exe: "/x".into() }
+        App { id: id.into(), name: id.into(), exe: "/x".into(), key: None, cli: None }
     }
 
     #[test]

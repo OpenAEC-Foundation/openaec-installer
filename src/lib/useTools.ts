@@ -13,9 +13,13 @@ import {
   getLatestReleases,
   getSelfRelease,
   launchTool,
+  notify,
+  onBackground,
   onDownloadProgress,
   onUpdatePhase,
   quitInstaller,
+  restartInstaller,
+  setTray,
   takeLaunchRequest,
   uninstallTool,
   updateTool,
@@ -25,8 +29,10 @@ import {
   type ReleaseInfo,
   type UpdateOutcome,
   type UpdatePhase,
+  type UpdateWhen,
 } from "./api";
 import { compareVersions, deriveStatus, outdatedCopies, pickUpdateVariant, type ToolStatus } from "./status";
+import { canUpdateItself, mergeReleases, statusFile, untold, UPDATE_PREFS, type Ready, type UpdatePrefs } from "./updates";
 import { getSetting, setSetting } from "../store";
 
 // ".v2" sinds het gekozen asset platform-afhankelijk is: een cache van een
@@ -41,6 +47,11 @@ const RELEASE_CACHE_KEY = "releaseCache.v4";
 // uur per netwerk). Een uur cache is dus genoeg; met Controleren op updates
 // forceer je altijd een check.
 const RELEASE_CACHE_TTL_MS = 60 * 60 * 1000;
+// Zolang de installer aanstaat, kijkt hij zelf vier keer per dag. Apps laten het
+// bijwerken aan hem over zolang de laatste controle hooguit een dag oud is.
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+const PREFS_KEY = "updates";
+const TOLD_KEY = "updatesTold";
 
 interface ReleaseCache {
   /** Tijdstip van de laatste ronde die iets bruikbaars opleverde. */
@@ -60,6 +71,15 @@ async function showWindow() {
     await win.setFocus();
   } catch {
     // buiten Tauri
+  }
+}
+
+async function windowVisible() {
+  try {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    return await getCurrentWindow().isVisible();
+  } catch {
+    return true;
   }
 }
 
@@ -103,14 +123,24 @@ export function useTools() {
   // Pas waar als een scan echt gelukt is: anders lijkt alles verwijderd.
   const [known, setKnown] = useState(false);
   const refreshingRef = useRef(false);
+  const [prefs, setPrefs] = useState<UpdatePrefs | null>(null);
+  // Elke tien minuten, ook met het venster in de tray.
+  const [tick, setTick] = useState(0);
+  // Wat vanzelf bijwerken deze keer al probeerde, en wat toen openstond.
+  const triedRef = useRef(new Set<string>());
+  const openRef = useRef(new Set<string>());
+  const toldRef = useRef<Record<string, string>>({});
 
+  const [trayMissing, setTrayMissing] = useState(false);
   const [removing, setRemoving] = useState<Record<string, boolean>>({});
 
   const scanInstalled = useCallback(async () => {
     try {
       const list = await getInstalledTools();
-      setInstalled(Object.fromEntries(list.map((i) => [i.id, i])));
+      const byId = Object.fromEntries(list.map((i) => [i.id, i]));
+      setInstalled(byId);
       setKnown(true);
+      return byId;
     } catch {
       // buiten Tauri (bijv. vite preview) — laat leeg
     } finally {
@@ -131,24 +161,16 @@ export function useTools() {
       if (cache?.data?.length) {
         setReleases(known);
         if (cache.ts) setLastRefresh(new Date(cache.ts));
-        // Ook zonder nieuwe ronde krijgen de apps de laatst bekende versies.
-        void writeUpdateStatus(cache.data).catch(() => {});
       }
 
       // Vers genoeg? Dan geen aanroepen verspillen. Ook bij een bereikte
       // GitHub-limiet toch proberen: de versies komen eerst uit het
       // releasebestand, dat niet onder die limiet valt.
-      if (!force && cache?.ts && Date.now() - cache.ts < RELEASE_CACHE_TTL_MS) return;
+      if (!force && cache?.ts && Date.now() - cache.ts < RELEASE_CACHE_TTL_MS) return known;
 
       const data = await getLatestReleases();
-      // Samenvoegen in plaats van vervangen: een mislukte ronde (bijv. de
-      // GitHub-limiet) mag eerder opgehaalde versie-info nooit wissen.
-      const merged = { ...known };
-      for (const r of data) {
-        if (r.ok || !merged[r.id]?.ok) merged[r.id] = r;
-      }
+      const merged = mergeReleases(known, data, Date.now());
       setReleases(merged);
-      void writeUpdateStatus(Object.values(merged)).catch(() => {});
 
       const anyOk = data.some((r) => r.ok);
       const resetSec = data.find((r) => r.rateLimitReset)?.rateLimitReset ?? null;
@@ -159,6 +181,7 @@ export function useTools() {
         data: Object.values(merged),
         rateLimitReset: resetSec ? resetSec * 1000 : null,
       });
+      return merged;
     } catch {
       // invoke-fout — bestaande data laten staan
     } finally {
@@ -195,7 +218,8 @@ export function useTools() {
       .catch(() => null)
       .then(async (request) => {
         if (request?.check) {
-          await fetchReleases(true);
+          const [tools, versions] = await Promise.all([scanInstalled(), fetchReleases(true)]);
+          if (tools && versions) await writeUpdateStatus(statusFile(versions, tools)).catch(() => {});
           await quitInstaller().catch(() => {});
           return;
         }
@@ -203,26 +227,44 @@ export function useTools() {
         if (request?.update) setPendingUpdate(request.update);
         refresh(Boolean(request?.update));
       });
-  }, [refresh, fetchReleases]);
+  }, [refresh, fetchReleases, scanInstalled]);
 
   // Een tweede start (bijvoorbeeld Bijwerken in een app terwijl de installer al
   // open is) geeft zijn opdracht door; die wordt hier opgepakt.
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      takeLaunchRequest()
-        .then((request) => {
-          if (request?.update) {
-            setPendingUpdate(request.update);
-            void showWindow();
-            refresh(true);
-          } else if (request?.check) {
-            refresh(true);
-          }
-        })
-        .catch(() => {});
-    }, 1500);
-    return () => window.clearInterval(timer);
+    const listening = [
+      onBackground("launch-request", () => {
+        takeLaunchRequest()
+          .then((request) => {
+            if (!request) return;
+            if (request.update) setPendingUpdate(request.update);
+            if (request.show) void showWindow();
+            if (request.update || request.check) refresh(true);
+          })
+          .catch(() => {});
+      }),
+      onBackground("check-now", () => refresh(true)),
+      onBackground("tick", () => setTick((n) => n + 1)),
+    ];
+    return () => listening.forEach((l) => void l.then((stop) => stop()).catch(() => {}));
   }, [refresh]);
+
+  // Op tijd opnieuw kijken, zolang de installer aanstaat.
+  useEffect(() => {
+    if (tick === 0) return;
+    // Een tool die openstond, is nu misschien dicht.
+    openRef.current.forEach((key) => triedRef.current.delete(key));
+    openRef.current.clear();
+    void scanInstalled();
+    if (!lastRefresh || Date.now() - lastRefresh.getTime() >= CHECK_EVERY_MS) void fetchReleases(true);
+    // Alleen op de tik: een ronde die net klaar is, hoeft niet meteen weer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick]);
+
+  // Wat de apps lezen, zodra er iets verandert.
+  useEffect(() => {
+    if (known) void writeUpdateStatus(statusFile(releases, installed)).catch(() => {});
+  }, [known, releases, installed]);
 
   // Wanneer het venster focus terugkrijgt (bijv. na het doorlopen van een
   // installer) de geïnstalleerde tools opnieuw scannen.
@@ -259,7 +301,7 @@ export function useTools() {
   // de tool twee keer op de pc (per gebruiker en voor de hele pc), dan wordt
   // elke verouderde kopie na elkaar bijgewerkt, elk in zijn eigen soort.
   const handleUpdate = useCallback(
-    async (tool: CatalogTool) => {
+    async (tool: CatalogTool, when: UpdateWhen = "asked") => {
       const release = releases[tool.id];
       const current = installed[tool.id];
       setErrors(({ [tool.id]: _drop, ...rest }) => rest);
@@ -294,7 +336,12 @@ export function useTools() {
               allowUnsigned: tool.allowUnsigned,
               exePath: copy.exePath,
               legacyUninstall: copy.legacyUninstall,
+              when,
             });
+            if (last.mode === "open") {
+              openRef.current.add(`${tool.id}@${release?.version}`);
+              return;
+            }
             if (last.removedLegacy && copy.legacyName) renamedFrom = copy.legacyName;
             done += 1;
           } catch (e) {
@@ -307,7 +354,9 @@ export function useTools() {
         if (last && done > 0) {
           const key =
             last.mode !== "updated"
-              ? "installedDone"
+              ? last.relaunched
+                ? "update.doneRelaunched"
+                : "update.done"
               : done > 1
                 ? "update.doneCopies"
                 : last.restartRequired
@@ -338,9 +387,16 @@ export function useTools() {
     const tool = DESKTOP_TOOLS.find((x) => x.id === pendingUpdate);
     if (!tool) return;
     const status = deriveStatus(tool, installed[tool.id], releases[tool.id]);
-    if (status === "update_available") void handleUpdate(tool);
-    else if (status === "installed_latest")
+    if (status === "update_available" && outdatedCopies(installed[tool.id], releases[tool.id]).some((c) => pickUpdateVariant(releases[tool.id], c))) {
+      void handleUpdate(tool, "fromApp");
+      return;
+    }
+    // Er valt niets bij te werken, maar de tool sloot zich er wel voor.
+    if (status === "installed_latest")
       setNotes((n) => ({ ...n, [tool.id]: t("update.alreadyCurrent", { version: installed[tool.id]?.version ?? "" }) }));
+    else setErrors((er) => ({ ...er, [tool.id]: t("errors.updateFailed") }));
+    const exe = installed[tool.id]?.exePath;
+    if (exe) void launchTool(exe).catch(() => {});
   }, [pendingUpdate, scanned, refreshing, installed, releases, handleUpdate, t]);
 
   const handleCancelUpdate = useCallback((tool: CatalogTool) => {
@@ -432,7 +488,9 @@ export function useTools() {
 
   // ── Zelf-update: eigen versie vergelijken met de laatste release ──
   // Verse opstart-check heeft voorrang op de gecachete waarde.
-  const selfRelease = selfReleaseFresh ?? releases[SELF_ID];
+  const selfRounds = releases[SELF_ID];
+  const selfRelease =
+    selfReleaseFresh?.version && selfRounds?.ok && compareVersions(selfReleaseFresh.version, selfRounds.version ?? "0") < 0 ? selfRounds : (selfReleaseFresh ?? selfRounds);
   const selfLatest = selfRelease?.ok ? selfRelease.version : null;
   const selfUpdateAvailable =
     !!appVersion && !!selfLatest && compareVersions(appVersion, selfLatest) < 0;
@@ -456,13 +514,9 @@ export function useTools() {
         await quitInstaller().catch(() => {});
         return;
       }
-      // Op Linux is de eigen AppImage al vervangen — alleen nog herstarten.
-      setNotes((n) => ({
-        ...n,
-        [SELF_ID]: t(
-          outcome.mode === "selfReplaced" ? "selfUpdate.restartToApply" : "selfUpdate.started",
-        ),
-      }));
+      // Op Linux is de eigen AppImage al vervangen: alleen nog opnieuw starten.
+      if (outcome.mode === "selfReplaced") return await restartInstaller();
+      setNotes((n) => ({ ...n, [SELF_ID]: t("selfUpdate.started") }));
     } catch (e) {
       setErrors((er) => ({ ...er, [SELF_ID]: `${t("errors.installFailed")}: ${String(e)}` }));
     } finally {
@@ -472,6 +526,61 @@ export function useTools() {
   }, [selfRelease, t]);
 
   const updateCount = useMemo(() => DESKTOP_TOOLS.filter(hasUpdate).length, [hasUpdate]);
+
+  // ── Bijwerken zonder dat iemand kijkt ──
+  useEffect(() => {
+    void Promise.all([getSetting<Partial<UpdatePrefs>>(PREFS_KEY, {}), getSetting<Record<string, string>>(TOLD_KEY, {})]).then(([saved, told]) => {
+      toldRef.current = told;
+      setPrefs({ ...UPDATE_PREFS, ...saved });
+    });
+  }, []);
+
+  const changePrefs = useCallback((next: UpdatePrefs) => {
+    setPrefs(next);
+    void setSetting(PREFS_KEY, next);
+  }, []);
+
+  // Vanzelf: een voor een, elke versie één keer. Een tool die openstaat, komt bij
+  // een volgende tik weer aan de beurt.
+  useEffect(() => {
+    if (!prefs?.automatic || !known || refreshing || Object.values(busy).some(Boolean)) return;
+    const next = DESKTOP_TOOLS.find((tool) => {
+      const release = releases[tool.id];
+      return canUpdateItself(tool, installed[tool.id], release) && !triedRef.current.has(`${tool.id}@${release.version}`);
+    });
+    if (!next) return;
+    triedRef.current.add(`${next.id}@${releases[next.id].version}`);
+    void handleUpdate(next, "closed");
+    // `tick` hoort erbij: dan is een tool die openstond misschien dicht.
+  }, [prefs?.automatic, known, refreshing, busy, releases, installed, handleUpdate, tick]);
+
+  // Het icoon in de tray, met hoeveel updates er zijn.
+  useEffect(() => {
+    if (!prefs) return;
+    const status = updateCount > 0 ? t("tray.updates", { count: updateCount }) : t("tray.current");
+    void setTray(prefs.tray ? { open: t("tray.open"), check: t("home.check"), quit: t("tray.quit"), status: `OpenAEC Installer: ${status}` } : null)
+      .then((there) => setTrayMissing(prefs.tray && !there))
+      .catch(() => {});
+  }, [prefs, updateCount, t]);
+
+  // Een melding, als het venster niet te zien is. Wat vanzelf bijgewerkt wordt,
+  // is geen melding waard.
+  useEffect(() => {
+    if (!prefs?.notify || !known || refreshing) return;
+    const ready: Ready[] = DESKTOP_TOOLS.filter((tool) => hasUpdate(tool) && !(prefs.automatic && canUpdateItself(tool, installed[tool.id], releases[tool.id]))).map((tool) => ({
+      id: tool.id,
+      name: tool.name,
+      version: releases[tool.id].version!,
+    }));
+    if (selfUpdateAvailable) ready.push({ id: SELF_ID, name: "OpenAEC Installer", version: selfLatest! });
+    void windowVisible().then((visible) => {
+      const news = untold(ready, toldRef.current);
+      if (visible || news.length === 0) return;
+      toldRef.current = { ...toldRef.current, ...Object.fromEntries(news.map((r) => [r.id, r.version])) };
+      void setSetting(TOLD_KEY, toldRef.current);
+      void notify(t("tray.ready", { count: news.length }), news.map((r) => `${r.name} ${r.version}`).join(", ")).catch(() => {});
+    });
+  }, [prefs, known, refreshing, hasUpdate, installed, releases, selfUpdateAvailable, selfLatest, t]);
 
   // Alles bijwerken: een voor een, zodat elke update zo nodig kan wachten tot de
   // gebruiker die app sluit.
@@ -513,6 +622,9 @@ export function useTools() {
     launch: handleLaunch,
     uninstall: handleUninstall,
     updateAll: handleUpdateAll,
+    prefs: prefs ?? UPDATE_PREFS,
+    changePrefs,
+    trayMissing,
     self: {
       version: appVersion,
       latest: selfLatest,

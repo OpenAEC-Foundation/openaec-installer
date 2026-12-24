@@ -175,6 +175,7 @@
   color: var(--oa-text-secondary);
   user-select: text;
   -webkit-user-select: text;
+  overflow-wrap: anywhere;
 }
 
 .tool-message--error {

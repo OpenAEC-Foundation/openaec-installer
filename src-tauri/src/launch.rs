@@ -1,20 +1,23 @@
-//! Opstartopdrachten en statusbestand (stap 3 van het voorstel, OpenAEC-Blueprint#33).
+//! Opstartopdrachten en statusbestand (OpenAEC-Blueprint#33).
 //!
-//! - `--update <id>` opent de installer en werkt die tool meteen bij. Apps roepen
-//!   dit aan via de knop Bijwerken (`openaec_ui::design::update::open_installer`).
+//! - `--update <id>` opent de installer, werkt die tool meteen bij en opent haar
+//!   daarna weer. Een app doet dit alleen als iemand daar op Bijwerken klikt.
 //! - `--check` kijkt zonder venster of er updates zijn, schrijft het
-//!   statusbestand en sluit af.
+//!   statusbestand en sluit af. Apps doen dit niet meer uit zichzelf: een oudere
+//!   installer opende dan bij elke start zijn venster.
 //! - Er draait maar één installer tegelijk. Een tweede start geeft zijn opdracht
-//!   door aan de eerste (via `opdracht.json`) en haalt dat venster naar voren.
+//!   door aan de eerste (via `opdracht.json`), en die komt dan naar voren.
 //! - Na elke controle schrijft de installer `updates.json`: per tool de nieuwste
-//!   versie en de releasepagina. Apps lezen dat bij het starten
-//!   (`openaec_ui::design::update::check_installed`).
+//!   versie, wanneer dat gecontroleerd is, en welke kopieën hij kan bijwerken.
+//!   Alleen een app die daar zelf bij staat, met een controle van de laatste dag,
+//!   laat het bijwerken aan de installer over; anders werkt zij zichzelf bij.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::Manager;
 
 /// Wat de installer bij het starten moet doen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +27,9 @@ pub struct LaunchRequest {
     pub update: Option<String>,
     /// Alleen controleren, statusbestand schrijven en afsluiten.
     pub check: bool,
+    /// Het venster van de installer die al draait tonen: iemand startte hem nog eens.
+    #[serde(default)]
+    pub show: bool,
 }
 
 impl LaunchRequest {
@@ -41,7 +47,7 @@ impl LaunchRequest {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.update.is_none() && !self.check
+        self.update.is_none() && !self.check && !self.show
     }
 }
 
@@ -86,17 +92,18 @@ pub fn take() -> Option<LaunchRequest> {
     serde_json::from_str::<LaunchRequest>(&text).ok().filter(|r| !r.is_empty())
 }
 
-/// Geef een opdracht door aan de installer die al draait.
-pub fn forward(request: &LaunchRequest) {
-    if request.is_empty() {
-        return;
-    }
+/// Wacht er een doorgegeven opdracht?
+pub fn waiting() -> bool {
+    forwarded_path().is_some_and(|p| p.is_file())
+}
+
+/// Geef een opdracht door aan de installer die al draait. Een start zonder
+/// opdracht wil het venster zien.
+fn forward(request: &LaunchRequest) {
+    let request = LaunchRequest { show: !request.check, ..request.clone() };
     if let Some(path) = forwarded_path() {
-        if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        if let Ok(json) = serde_json::to_string(request) {
-            let _ = std::fs::write(path, json);
+        if let Ok(json) = serde_json::to_vec(&request) {
+            let _ = crate::ai::write_atomic(&path, &json);
         }
     }
 }
@@ -107,10 +114,20 @@ pub struct AppStatus {
     pub latest: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page_url: Option<String>,
+    /// Wanneer deze versie voor het laatst echt is opgehaald, in seconden sinds
+    /// 1970. Een mislukte controle maakt een oude versie dus niet weer vers.
+    pub checked_at: u64,
+    /// De programma's die de installer kan bijwerken. Een andere kopie, zoals een
+    /// draagbare of een .deb, werkt zichzelf bij.
+    pub copies: Vec<String>,
 }
+
+/// Versie 1 had geen `checked_at` en `copies`; apps slaan die over.
+const STATUS_VERSION: u32 = 2;
 
 #[derive(Debug, Serialize)]
 struct StatusFile<'a> {
+    version: u32,
     checked: String,
     installer: Option<PathBuf>,
     apps: &'a BTreeMap<String, AppStatus>,
@@ -119,14 +136,10 @@ struct StatusFile<'a> {
 /// Schrijf `updates.json` (via een tijdelijk bestand, zodat een app nooit een
 /// half bestand leest).
 pub fn write_status(apps: &BTreeMap<String, AppStatus>) -> Result<PathBuf, String> {
-    let dir = state_dir().ok_or("geen map voor de status")?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let file = StatusFile { checked: rfc3339(SystemTime::now()), installer: std::env::current_exe().ok(), apps };
-    let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    let path = dir.join("updates.json");
-    let temporary = dir.join("updates.json.tmp");
-    std::fs::write(&temporary, json).map_err(|e| e.to_string())?;
-    std::fs::rename(&temporary, &path).map_err(|e| e.to_string())?;
+    let path = state_dir().ok_or("geen map voor de status")?.join("updates.json");
+    let file = StatusFile { version: STATUS_VERSION, checked: rfc3339(SystemTime::now()), installer: crate::ai::server_command().ok(), apps };
+    let json = serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())?;
+    crate::ai::write_atomic(&path, &json)?;
     Ok(path)
 }
 
@@ -162,7 +175,11 @@ pub fn claim_single_instance(request: &LaunchRequest) -> bool {
         return true;
     }
     forward(request);
-    // De titel van het venster (tauri.conf.json).
+    // De titel van het venster (tauri.conf.json). Alleen wie nu de voorgrond heeft,
+    // mag een ander venster naar voren halen; daarom gebeurt dat hier.
+    if request.check {
+        return false;
+    }
     let title: Vec<u16> = "OpenAEC Installer\0".encode_utf16().collect();
     let window = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
     if !window.is_null() {
@@ -174,9 +191,31 @@ pub fn claim_single_instance(request: &LaunchRequest) -> bool {
     false
 }
 
+/// Het slot van de enige installer (Linux en Mac); het systeem laat het los zodra
+/// dit programma stopt.
 #[cfg(not(windows))]
-pub fn claim_single_instance(_request: &LaunchRequest) -> bool {
+static LOCK: Mutex<Option<std::fs::File>> = Mutex::new(None);
+
+/// Eén installer tegelijk. Lukt het slot niet door iets anders dan een tweede
+/// installer, dan start hij gewoon.
+#[cfg(not(windows))]
+pub fn claim_single_instance(request: &LaunchRequest) -> bool {
+    let Some(dir) = state_dir() else { return true };
+    let _ = std::fs::create_dir_all(&dir);
+    let Ok(file) = std::fs::File::create(dir.join("installer.lock")) else { return true };
+    if matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock)) {
+        forward(request);
+        return false;
+    }
+    *LOCK.lock().unwrap_or_else(|e| e.into_inner()) = Some(file);
     true
+}
+
+/// Start de installer opnieuw, na het vervangen van de eigen AppImage.
+pub fn restart(app: &tauri::AppHandle) -> ! {
+    #[cfg(not(windows))]
+    LOCK.lock().unwrap_or_else(|e| e.into_inner()).take();
+    tauri::process::restart(&app.env())
 }
 
 #[cfg(test)]
@@ -193,7 +232,15 @@ mod tests {
         assert_eq!(args(&["--update", "open-calc-studio"]).update.as_deref(), Some("open-calc-studio"));
         assert!(args(&["--check"]).check);
         assert_eq!(args(&["--update"]).update, None);
-        assert_eq!(args(&["--update", "--check"]), LaunchRequest { update: None, check: true });
+        assert_eq!(args(&["--update", "--check"]), LaunchRequest { check: true, ..LaunchRequest::default() });
+    }
+
+    #[test]
+    fn a_plain_second_start_wants_the_window() {
+        assert!(args(&[]).is_empty());
+        assert!(!LaunchRequest { show: true, ..LaunchRequest::default() }.is_empty());
+        // Een opdracht van een oudere installer kent `show` niet.
+        assert!(serde_json::from_str::<LaunchRequest>(r#"{"update":null,"check":true}"#).unwrap().check);
     }
 
     #[test]
@@ -205,10 +252,12 @@ mod tests {
     #[test]
     fn status_matches_the_library_contract() {
         let mut apps = BTreeMap::new();
-        apps.insert("open-calc-studio".to_string(), AppStatus { latest: "2026.44.1".into(), page_url: Some("https://github.com/x".into()) });
-        let json = serde_json::to_value(StatusFile { checked: "2026-10-29T15:00:00Z".into(), installer: Some(PathBuf::from("C:/i.exe")), apps: &apps }).unwrap();
+        apps.insert("open-calc-studio".to_string(), AppStatus { latest: "2026.44.1".into(), page_url: Some("https://github.com/x".into()), checked_at: 1_793_286_000, copies: vec!["C:/calc.exe".into()] });
+        let json = serde_json::to_value(StatusFile { version: STATUS_VERSION, checked: "2026-10-29T15:00:00Z".into(), installer: Some(PathBuf::from("C:/i.exe")), apps: &apps }).unwrap();
         assert_eq!(json["apps"]["open-calc-studio"]["latest"], "2026.44.1");
         assert_eq!(json["apps"]["open-calc-studio"]["page_url"], "https://github.com/x");
+        assert_eq!((&json["version"], &json["apps"]["open-calc-studio"]["checked_at"]), (&2.into(), &1_793_286_000_u64.into()));
+        assert_eq!(json["apps"]["open-calc-studio"]["copies"][0], "C:/calc.exe");
         assert!(json["installer"].is_string() && json["checked"].is_string());
     }
 }

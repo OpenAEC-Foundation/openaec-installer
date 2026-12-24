@@ -57,16 +57,7 @@ fn scan_in(root: &Path, queries: &[ToolQuery]) -> Vec<InstalledTool> {
     queries
         .iter()
         .filter_map(|q| {
-            let dir = root.join(&q.id);
-            // Bij meerdere bestanden (hoort niet, maar kan na een mislukte
-            // update) wint de hoogste versie.
-            let best = appimages_in(&dir).into_iter().max_by_key(|p| {
-                p.file_name()
-                    .and_then(|n| n.to_str())
-                    .and_then(crate::github::extract_version)
-                    .map(version_key)
-                    .unwrap_or_default()
-            })?;
+            let best = newest_in(&root.join(&q.id))?;
             let version = best
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -85,6 +76,23 @@ fn scan_in(root: &Path, queries: &[ToolQuery]) -> Vec<InstalledTool> {
             })
         })
         .collect()
+}
+
+/// Bij meerdere bestanden (hoort niet, maar kan na een mislukte update) wint de
+/// hoogste versie.
+fn newest_in(dir: &Path) -> Option<PathBuf> {
+    appimages_in(dir).into_iter().max_by_key(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .and_then(crate::github::extract_version)
+            .map(version_key)
+            .unwrap_or_default()
+    })
+}
+
+/// De AppImage van een geïnstalleerde tool.
+pub fn newest(id: &str) -> Option<String> {
+    Some(newest_in(&apps_dir()?.join(id))?.to_string_lossy().into_owned())
 }
 
 /// Sorteersleutel voor versies: "0.35.0" → [0, 35, 0].

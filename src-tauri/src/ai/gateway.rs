@@ -1,40 +1,50 @@
 //! De MCP-server "OpenAEC": één verbinding, alle geïnstalleerde tools.
 //!
-//! Alle tools samen hebben honderden opdrachten. Die allemaal vooraf aan een AI
-//! geven kost te veel ruimte in elk gesprek. De server geeft daarom steeds
-//! dezelfde drie: welke apps er zijn, wat een app kan, en een opdracht uitvoeren.
-//! Zo hoeft er ook niets te veranderen als een app erbij komt of weggaat.
+//! Alles wat een app kan, is een opdracht. Alle apps samen hebben er honderden, en
+//! die allemaal vooraf aan een AI geven kost te veel ruimte in elk gesprek. De
+//! server geeft daarom steeds dezelfde drie tools: welke apps er zijn, zoeken in
+//! de opdrachten van alle apps tegelijk, en opdrachten uitvoeren. Zelf voegt hij
+//! geen opdrachten toe: hij zoekt ze en geeft ze door.
 
-use super::apps::{reach, Connection};
+use super::apps::{listed, quiet, reach, Connection, Reach};
+use super::commands::{self, Commands};
 use super::{App, Settings};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
-/// Tot zoveel opdrachten gaat de volledige beschrijving mee; daarboven alleen naam en eerste zin.
-const FULL: usize = 12;
+/// Zoveel treffers geeft een zoekvraag als de AI niets zegt.
+const FOUND: usize = 10;
+/// Zoveel opdrachten mogen er in één keer, net als bij de apps zelf.
+const BATCH: usize = 500;
 
 const INSTRUCTIONS: &str = "OpenAEC gives you the building software installed on this computer: CAD, PDF, planning, calculation and more. \
-Start with openaec_apps to see which apps you may use. Find what an app can do with openaec_tools, then run it with openaec_call.";
+Everything an app can do is a command. Find commands in all apps at once with openaec_command_search, in English, then run them with openaec_command_run. \
+openaec_apps lists the apps you may use.";
 
 /// Zo vaak kijkt de server of hij een app los moet laten.
 pub const WATCH: Duration = Duration::from_secs(1);
 
 type Link = Arc<Mutex<Option<Connection>>>;
+type Known = Arc<Mutex<Option<Arc<Commands>>>>;
 
 struct Gateway {
     settings: Box<dyn Fn() -> Settings + Send + Sync>,
     links: Mutex<HashMap<String, Link>>,
+    /// De opdrachten van elke app, per versie bewaard in deze map.
+    known: Mutex<HashMap<String, Known>>,
+    folder: Option<PathBuf>,
 }
 
 /// Draait tot het AI-programma de verbinding sluit.
 pub fn serve() {
     #[cfg(windows)]
     keep_pipes_private();
-    let gateway = Arc::new(Gateway::new(|| Settings::load().unwrap_or_default()));
+    let gateway = Arc::new(Gateway::new(|| Settings::load().unwrap_or_default(), crate::launch::state_dir().map(|d| d.join("commands"))));
     let output = Arc::new(Mutex::new(std::io::stdout()));
     let watcher = gateway.clone();
     std::thread::spawn(move || loop {
@@ -77,8 +87,8 @@ fn keep_pipes_private() {
 }
 
 impl Gateway {
-    fn new(settings: impl Fn() -> Settings + Send + Sync + 'static) -> Self {
-        Self { settings: Box::new(settings), links: Mutex::default() }
+    fn new(settings: impl Fn() -> Settings + Send + Sync + 'static, folder: Option<PathBuf>) -> Self {
+        Self { settings: Box::new(settings), links: Mutex::default(), known: Mutex::default(), folder }
     }
 
     /// Sluit wat voor een AI gestart is.
@@ -138,8 +148,7 @@ impl Gateway {
             return Err("The user has turned off AI in the OpenAEC Installer. Ask them to turn it on under Connect AI.".into());
         }
         let text = |name: &str| arguments[name].as_str().filter(|t| !t.is_empty());
-        let app = || -> Result<&App, String> {
-            let id = text("app").ok_or("Give the id of an app. openaec_apps lists them.")?;
+        let app = |id: &str| -> Result<&App, String> {
             if let Some(app) = settings.allowed().find(|a| a.id == id) {
                 if settings.paused.contains(&app.id) {
                     return Err(format!("{} is being updated or removed. Try again in a minute.", app.name));
@@ -154,25 +163,119 @@ impl Gateway {
         };
         match tool {
             "openaec_apps" => {
-                let apps: Vec<Value> = settings
-                    .allowed()
-                    .map(|a| json!({ "app": a.id, "name": a.name, "available": reach(&a.id).is_some() }))
-                    .collect();
-                Ok(answer(json!({ "apps": apps, "note": "An app with available: false is installed but has no AI connection yet. A closed app starts by itself." })))
+                let apps: Vec<Value> = settings.allowed().map(|a| json!({ "app": a.id, "name": a.name, "available": reach(a).is_some() })).collect();
+                Ok(answer(json!({ "apps": apps, "note": "An app with available: false is installed but has no AI connection yet. A closed app starts by itself when you run a command." })))
             }
-            "openaec_tools" => {
-                let app = app()?;
-                let list = self.with(app, |c| c.tools())?;
-                Ok(answer(describe(list, text("search").unwrap_or(""))))
+            "openaec_command_search" => {
+                let words = text("search").unwrap_or("");
+                let max = arguments["max"].as_u64().map_or(FOUND, |n| n as usize);
+                Ok(answer(match text("app") {
+                    Some(id) => {
+                        let app = app(id)?;
+                        commands::find(&[(&app.id, &*self.commands(app, true)?)], words, max)
+                    }
+                    None => self.search_all(&settings, words, max),
+                }))
             }
-            "openaec_call" => {
-                let app = app()?;
-                let name = text("tool").ok_or("Give the name of a tool. openaec_tools lists them.")?;
-                let empty = json!({});
-                self.with(app, |c| c.call(name, arguments.get("arguments").unwrap_or(&empty)))
+            "openaec_command_run" => {
+                let app = app(text("app").ok_or("Give the id of an app; openaec_command_search gives it with every command.")?)?;
+                self.run(app, &arguments["commands"])
             }
             other => Err(format!("Unknown tool {other}.")),
         }
+    }
+
+    /// Zoek in alle apps waar een AI bij mag. Een app waarvan de opdrachten nog niet
+    /// bekend zijn en die daarvoor open moet, komt in `notSearched`: zoeken opent
+    /// geen vensters.
+    fn search_all(&self, settings: &Settings, words: &str, max: usize) -> Value {
+        let apps: Vec<&App> = settings.allowed().filter(|a| reach(a).is_some() && !settings.paused.contains(&a.id)).collect();
+        // Tegelijk, zodat een app die niet antwoordt de andere niet ophoudt.
+        let read: Vec<Result<Arc<Commands>, String>> = std::thread::scope(|scope| {
+            let reading: Vec<_> = apps.iter().map(|app| scope.spawn(|| self.commands(app, false))).collect();
+            reading.into_iter().map(|r| r.join().unwrap_or_else(|_| Err("Its commands could not be read.".into()))).collect()
+        });
+        let known: Vec<(&str, &Commands)> = apps.iter().zip(&read).filter_map(|(app, r)| Some((app.id.as_str(), &**r.as_ref().ok()?))).collect();
+        let missing: Vec<Value> = apps.iter().zip(&read).filter_map(|(app, r)| Some(json!({ "app": app.id, "why": r.as_ref().err()? }))).collect();
+        let mut found = commands::find(&known, words, max);
+        if !missing.is_empty() {
+            found["notSearched"] = json!(missing);
+        }
+        found
+    }
+
+    /// De opdrachten van een app. `open`: hij mag er een venster voor openen.
+    fn commands(&self, app: &App, open: bool) -> Result<Arc<Commands>, String> {
+        let known = self.known.lock().unwrap_or_else(|e| e.into_inner()).entry(app.id.clone()).or_default().clone();
+        let mut known = known.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(commands) = known.as_ref().filter(|c| c.fits(app)) {
+            return Ok(commands.clone());
+        }
+        let file = self.folder.as_ref().map(|f| f.join(format!("{}.json", app.id)));
+        let kept = file.as_ref().and_then(|f| Commands::load(f, app));
+        let commands = match kept {
+            Some(kept) => kept,
+            None => {
+                let read = self.read(app, open)?;
+                if let Some(file) = &file {
+                    // Lukt bewaren niet, dan leest de volgende keer hem opnieuw.
+                    let _ = read.save(file);
+                }
+                read
+            }
+        };
+        Ok(known.insert(Arc::new(commands)).clone())
+    }
+
+    fn read(&self, app: &App, open: bool) -> Result<Commands, String> {
+        if let Some(commands) = listed(app) {
+            return Ok(commands);
+        }
+        if !open && !quiet(app) {
+            return Err(format!("{} is closed and its commands are not known yet. Give app: \"{}\" to open it and search it.", app.name, app.id));
+        }
+        // Deze app sluit als zijn verbinding sluit, dus die blijft open.
+        if matches!(reach(app), Some(Reach::Window(_))) {
+            return self.with(app, |c| Commands::read(app, c));
+        }
+        // Een eigen verbinding: een opdracht die in deze app loopt, houdt zoeken niet op.
+        let mut connection = Connection::open(app)?;
+        let commands = Commands::read(app, &mut connection);
+        std::thread::spawn(move || drop(connection));
+        commands
+    }
+
+    /// Voer opdrachten na elkaar uit, tot de eerste fout.
+    fn run(&self, app: &App, calls: &Value) -> Result<Value, String> {
+        let calls = calls.as_array().filter(|c| !c.is_empty() && c.len() <= BATCH).ok_or_else(|| format!("commands is a list of 1 to {BATCH} of {{command, params}}."))?;
+        let id = |call: &Value| call["command"].as_str().unwrap_or("").to_string();
+        let known = self.commands(app, true)?;
+        // Een app met een eigen tool voor opdrachten kijkt ze zelf na en meldt fouten beter.
+        if let Some(runner) = &known.runner {
+            return self.with(app, |c| c.call(runner, &json!({ "commands": calls })));
+        }
+        if let Some(wrong) = calls.iter().map(id).find(|id| known.find(id).is_none()) {
+            return Err(format!("Nothing was run. {} has no command {wrong}. Look for it with openaec_command_search.", app.name));
+        }
+        let empty = json!({});
+        self.with(app, |c| {
+            let mut content = Vec::new();
+            for (i, call) in calls.iter().enumerate() {
+                let mut result = c.call(&id(call), call.get("params").unwrap_or(&empty)).map_err(|e| if i == 0 { e } else { format!("Command {} of {} failed: {e} The ones before it were carried out.", i + 1, calls.len()) })?;
+                let failed = result["isError"] == true;
+                if calls.len() == 1 {
+                    return Ok(result);
+                }
+                if let Value::Array(part) = result["content"].take() {
+                    content.extend(part);
+                }
+                if failed {
+                    content.push(json!({ "type": "text", "text": format!("Command {} of {} failed. The ones before it were carried out, the ones after it were not.", i + 1, calls.len()) }));
+                    return Ok(json!({ "content": content, "isError": true }));
+                }
+            }
+            Ok(json!({ "content": content }))
+        })
     }
 
     /// Gebruik de open verbinding met een app, of maak er een. Is de app intussen
@@ -196,31 +299,7 @@ fn answer(value: Value) -> Value {
     json!({ "content": [{ "type": "text", "text": value.to_string() }] })
 }
 
-/// De opdrachten van een app. Zoeken kijkt of elk woord in de naam of de uitleg staat.
-fn describe(tools: Vec<Value>, search: &str) -> Value {
-    let words: Vec<String> = search.to_lowercase().split_whitespace().map(String::from).collect();
-    let found: Vec<Value> = tools
-        .into_iter()
-        .filter(|t| {
-            let text = format!("{} {}", t["name"].as_str().unwrap_or(""), t["description"].as_str().unwrap_or("")).to_lowercase();
-            words.iter().all(|w| text.contains(w))
-        })
-        .collect();
-    if found.len() <= FULL {
-        return json!({ "tools": found });
-    }
-    let short: Vec<Value> = found
-        .iter()
-        .map(|t| {
-            let text = t["description"].as_str().unwrap_or("");
-            json!({ "name": t["name"], "description": text.split(['\n']).next().unwrap_or("").split(". ").next().unwrap_or("") })
-        })
-        .collect();
-    json!({ "tools": short, "note": format!("{} tools, in short. Search with a few words, or for the name of one tool, to get their parameters.", short.len()) })
-}
-
 fn tools() -> Value {
-    let app = json!({ "type": "string", "description": "The id of the app, from openaec_apps." });
     json!([
         {
             "name": "openaec_apps",
@@ -229,15 +308,26 @@ fn tools() -> Value {
             "annotations": { "readOnlyHint": true }
         },
         {
-            "name": "openaec_tools",
-            "description": "What an app can do: its tools and their parameters. Use search to narrow a long list. Starts the app when it is closed.",
-            "inputSchema": { "type": "object", "properties": { "app": app, "search": { "type": "string", "description": "Only tools with these words in their name or description." } }, "required": ["app"], "additionalProperties": false },
+            "name": "openaec_command_search",
+            "description": "Find commands in all apps at once by a few English words, best match first, with their parameters. Everything an app can do is a command.",
+            "inputSchema": { "type": "object", "properties": {
+                "search": { "type": "string", "description": "What you want to do, such as add task, or the exact name of a command. Leave out to see the groups of commands per app." },
+                "app": { "type": "string", "description": "Only this app. Opens it when its commands are not known yet." },
+                "max": { "type": "integer", "minimum": 1, "default": FOUND, "description": "The most commands to get back; total says how many matched." }
+            }, "additionalProperties": false },
             "annotations": { "readOnlyHint": true }
         },
         {
-            "name": "openaec_call",
-            "description": "Run one tool of an app. Look up its parameters with openaec_tools first.",
-            "inputSchema": { "type": "object", "properties": { "app": app, "tool": { "type": "string", "description": "The name of the tool, exactly as openaec_tools gives it." }, "arguments": { "type": "object", "description": "The parameters of the tool." } }, "required": ["app", "tool"], "additionalProperties": false }
+            "name": "openaec_command_run",
+            "description": "Run one or more commands of one app, one after the other. It stops at the first one that fails; what was done before that stays done. A closed app starts by itself.",
+            "inputSchema": { "type": "object", "properties": {
+                "app": { "type": "string", "description": "The app, as openaec_command_search gives it." },
+                "commands": { "type": "array", "minItems": 1, "maxItems": BATCH, "items": { "type": "object", "properties": {
+                    "command": { "type": "string", "description": "The name of the command, exactly as openaec_command_search gives it." },
+                    "params": { "type": "object", "description": "The parameters of the command." }
+                }, "required": ["command"], "additionalProperties": false } }
+            }, "required": ["app", "commands"], "additionalProperties": false },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true }
         }
     ])
 }
@@ -248,7 +338,7 @@ mod tests {
 
     fn gateway(enabled: bool, blocked: &[&str], apps: Vec<App>) -> Gateway {
         let settings = Settings { enabled, blocked: blocked.iter().map(|s| s.to_string()).collect(), apps, ..Settings::default() };
-        Gateway::new(move || settings.clone())
+        Gateway::new(move || settings.clone(), None)
     }
 
     fn ask(gateway: &Gateway, tool: &str, arguments: Value) -> (bool, String) {
@@ -257,7 +347,7 @@ mod tests {
     }
 
     fn app(id: &str, exe: &str) -> App {
-        App { id: id.into(), name: id.into(), exe: exe.into() }
+        App { id: id.into(), name: id.into(), exe: exe.into(), key: None, cli: None }
     }
 
     #[test]
@@ -279,21 +369,12 @@ mod tests {
         let partly = gateway(true, &["open-cad-studio"], apps());
         let (_, text) = ask(&partly, "openaec_apps", json!({}));
         assert!(!text.contains("open-cad-studio") && text.contains(r#""available":false"#));
-        for tool in ["openaec_tools", "openaec_call"] {
-            let (failed, text) = ask(&partly, tool, json!({ "app": "open-cad-studio", "tool": "x" }));
+        for tool in ["openaec_command_search", "openaec_command_run"] {
+            let (failed, text) = ask(&partly, tool, json!({ "app": "open-cad-studio", "commands": [{ "command": "x" }] }));
             assert!(failed && text.contains("does not let an AI"), "{text}");
         }
-        assert!(ask(&partly, "openaec_tools", json!({ "app": "open-pdf-studio" })).1.contains("not installed"));
-        assert!(ask(&partly, "openaec_tools", json!({ "app": "open-calc-studio" })).1.contains("no AI connection yet"));
-    }
-
-    #[test]
-    fn a_long_list_is_short_until_you_search() {
-        let tools: Vec<Value> = (0..40).map(|n| json!({ "name": format!("draw_{n}"), "description": "Draws a line. And more.", "inputSchema": {} })).collect();
-        let all = describe(tools.clone(), "");
-        assert_eq!(all["tools"][0], json!({ "name": "draw_0", "description": "Draws a line" }));
-        let one = describe(tools.clone(), "LINE draw_39");
-        assert_eq!(one["tools"], json!([tools[39]]));
+        assert!(ask(&partly, "openaec_command_search", json!({ "app": "open-pdf-studio" })).1.contains("not installed"));
+        assert!(ask(&partly, "openaec_command_search", json!({ "app": "open-calc-studio" })).1.contains("no AI connection yet"));
     }
 
     /// Een nagebootste app die over stdin en stdout praat, met wat losse tekst ertussen.
@@ -312,7 +393,7 @@ while read -r line; do
   id=$(printf %s "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
   case "$line" in
     *notifications/*) ;;
-    *tools/list*) echo '{"jsonrpc":"2.0","id":'$id',"result":{"tools":[{"name":"line","description":"Draws","inputSchema":{}}]}}' ;;
+    *tools/list*) echo '{"jsonrpc":"2.0","id":'$id',"result":{"tools":[{"name":"line","description":"Draws a line","inputSchema":{}},{"name":"quit","description":"Closes the app","inputSchema":{}}]}}' ;;
     *'"quit"'*) exit 0 ;;
     *tools/call*) echo '{"jsonrpc":"2.0","id":'$id',"result":{"content":[{"type":"text","text":"done"}]}}' ;;
     *) echo '{"jsonrpc":"2.0","id":'$id',"result":{}}' ;;
@@ -322,22 +403,30 @@ done
         )
         .unwrap();
         std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let gateway = gateway(true, &[], vec![app("open-cad-studio", exe.to_str().unwrap())]);
-        assert!(ask(&gateway, "openaec_tools", json!({ "app": "open-cad-studio" })).1.contains("Draws"));
-        let line = json!({ "app": "open-cad-studio", "tool": "line", "arguments": { "to": [1, 2] } });
-        assert_eq!(ask(&gateway, "openaec_call", line.clone()), (false, "done".into()));
+        let gateway = gateway(true, &[], vec![app("open-cad-studio", exe.to_str().unwrap()), app("open-planner-studio", "/none")]);
+        let (_, found) = ask(&gateway, "openaec_command_search", json!({ "search": "drawing lines" }));
+        assert!(found.contains(r#""command":"line""#), "{found}");
+        // Planner is dicht: zoeken opent hem niet, maar zegt het wel.
+        assert!(found.contains(r#""notSearched":[{"app":"open-planner-studio""#), "{found}");
+        // Zoeken laat geen verbinding openstaan.
+        assert!(gateway.links.lock().unwrap().is_empty());
+        let run = |commands: Value| ask(&gateway, "openaec_command_run", json!({ "app": "open-cad-studio", "commands": commands }));
+        let line = json!({ "command": "line", "params": { "to": [1, 2] } });
+        assert_eq!(run(json!([line])), (false, "done".into()));
+        assert!(run(json!([line, { "command": "circle" }])).1.starts_with("Nothing was run."));
+        assert!(run(json!([])).0);
         // De app sluit: dat is één fout, en de volgende opdracht start hem opnieuw.
-        assert!(ask(&gateway, "openaec_call", json!({ "app": "open-cad-studio", "tool": "quit" })).0);
-        assert_eq!(ask(&gateway, "openaec_call", line.clone()), (false, "done".into()));
+        assert!(run(json!([line, { "command": "quit" }])).1.contains("Command 2 of 2 failed"));
+        assert_eq!(run(json!([line])), (false, "done".into()));
 
         // Bijwerken: de server sluit de app en houdt nieuwe opdrachten tegen.
         gateway.let_go();
         assert_eq!(gateway.links.lock().unwrap().len(), 1);
         let mut paused = (gateway.settings)();
         paused.paused.push("open-cad-studio".into());
-        let gateway = Gateway { settings: Box::new(move || paused.clone()), links: gateway.links };
+        let gateway = Gateway { settings: Box::new(move || paused.clone()), ..gateway };
         gateway.let_go();
         assert!(gateway.links.lock().unwrap().is_empty());
-        assert!(ask(&gateway, "openaec_call", line).1.contains("being updated"));
+        assert!(ask(&gateway, "openaec_command_run", json!({ "app": "open-cad-studio", "commands": [line] })).1.contains("being updated"));
     }
 }

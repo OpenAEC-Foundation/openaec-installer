@@ -4,6 +4,7 @@
   "resetConfirm": "Weet je zeker dat je alle instellingen wilt terugzetten naar de standaardwaarden?",
   "tabs": {
     "general": "Algemeen",
+    "updates": "Updates",
     "appearance": "Uiterlijk",
     "about": "Over"
   },
@@ -35,5 +36,14 @@
     "website": "open-aec.com",
     "upToDate": "Je gebruikt de laatste versie.",
     "updateAvailable": "Nieuwe versie beschikbaar: v{{version}}"
+  },
+  "updates": {
+    "automatic": "Vanzelf bijwerken",
+    "automaticText": "Werkt apps bij zodra ze dicht zijn. Een app die openstaat, blijft met rust.",
+    "notify": "Melding bij een update",
+    "notifyText": "Eén melding per nieuwe versie, als dit venster niet openstaat.",
+    "tray": "Aan blijven in de tray",
+    "trayText": "Sluit je het venster, dan blijft de installer updates bijhouden. Echt afsluiten doe je via het icoon.",
+    "trayMissing": "Dit systeem heeft geen tray. Sluit je het venster, dan stopt de installer."
   }
 }

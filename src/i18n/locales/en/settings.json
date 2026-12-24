@@ -4,6 +4,7 @@
   "resetConfirm": "Are you sure you want to reset all settings to their default values?",
   "tabs": {
     "general": "General",
+    "updates": "Updates",
     "appearance": "Appearance",
     "about": "About"
   },
@@ -35,5 +36,14 @@
     "website": "open-aec.com",
     "upToDate": "You're on the latest version.",
     "updateAvailable": "New version available: v{{version}}"
+  },
+  "updates": {
+    "automatic": "Update apps automatically",
+    "automaticText": "Updates apps once they are closed. An open app is left alone.",
+    "notify": "Notify me about updates",
+    "notifyText": "One notification per new version, when this window is not open.",
+    "tray": "Keep running in the tray",
+    "trayText": "When you close the window, the installer keeps looking for updates. Quit it from the icon.",
+    "trayMissing": "This system has no tray. The installer stops when you close the window."
   }
 }

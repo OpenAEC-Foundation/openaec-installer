@@ -66,6 +66,13 @@ export interface CatalogTool {
    * geldige handtekening hebben, of via `pubkey` geverifieerd zijn.
    */
   allowUnsigned?: boolean;
+  /**
+   * De tool houdt zich aan de afspraak voor opdrachten (OpenAEC-Blueprint,
+   * docs/opdrachten.md): `key` is hoe hij zichzelf noemt (`planner`), `cli` zijn
+   * programma voor de opdrachtregel (`planner-cli`) en `since` de eerste versie
+   * die dat meelevert. Zonder dit veld gebruikt AI de oude route van de tool.
+   */
+  commands?: { key: string; cli: string; since: string };
   /** Web-app of demo-URL. */
   webUrl?: string;
   /** Productpagina op open-aec.com. */

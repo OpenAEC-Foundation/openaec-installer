@@ -1,5 +1,6 @@
 mod ai;
 mod authenticode;
+mod background;
 mod github;
 mod heatloss;
 mod huisstijl;
@@ -62,8 +63,9 @@ async fn update_tool(
     kind: String,
     exe_path: Option<String>,
     legacy_uninstall: Option<String>,
+    when: installer::When,
 ) -> Result<installer::UpdateOutcome, String> {
-    installer::update(app, id, repo, url, file_name, display_name, signature, pubkey, allow_unsigned, kind, exe_path, legacy_uninstall).await
+    installer::update(app, id, repo, url, file_name, display_name, signature, pubkey, allow_unsigned, kind, exe_path, legacy_uninstall, when).await
 }
 
 /// Stop het wachten tot een tool gesloten is.
@@ -103,6 +105,12 @@ fn quit(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+/// Start de installer opnieuw, nadat hij zijn eigen AppImage heeft vervangen.
+#[tauri::command]
+fn restart(app: tauri::AppHandle) {
+    launch::restart(&app)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Zo start een AI-programma de installer: zonder venster, als MCP-server.
@@ -118,7 +126,13 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(heatloss::Targets::default())
+        .setup(|app| {
+            background::watch(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(background::keep_running)
         .invoke_handler(tauri::generate_handler![
             heatloss::heatloss_open,
             heatloss::heatloss_save,
@@ -136,6 +150,9 @@ pub fn run() {
             take_launch_request,
             write_update_status,
             quit,
+            restart,
+            background::tray,
+            background::notify,
             huisstijl::huisstijl_example,
             huisstijl::huisstijl_load,
             huisstijl::huisstijl_check,

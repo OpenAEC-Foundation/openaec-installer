@@ -17,10 +17,12 @@ tauri-build = { version = "2", features = [] }
 sha2 = "0.10"
 tempfile = "3"
 uuid = { version = "1", features = ["v4"] }
-tauri = { version = "2", features = [] }
+# tray-icon: aan blijven in de tray, om updates bij te houden.
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
 tauri-plugin-store = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
 # De bedrijfshuisstijl en de huisstijlmaker, overgenomen uit OpenAEC-Blueprint (scripts/sync-openaec.mjs).
 openaec-huisstijl = { path = "../crates/openaec-huisstijl" }
 serde = { version = "1", features = ["derive"] }

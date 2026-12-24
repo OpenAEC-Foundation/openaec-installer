@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { DESKTOP_TOOLS } from "../data/catalog";
 import { getAiStatus, setAiApp, setAiClient, setAiEnabled, type AiStatus } from "./api";
+import { compareVersions } from "./status";
 import type { Tools } from "./useTools";
 
 export function useAi({ installed, known }: Tools) {
@@ -23,9 +24,11 @@ export function useAi({ installed, known }: Tools) {
     if (!known) return;
     void change(
       getAiStatus(
-        DESKTOP_TOOLS.flatMap(({ id, name }) => {
-          const exe = installed[id]?.exePath;
-          return exe ? [{ id, name, exe }] : [];
+        DESKTOP_TOOLS.flatMap(({ id, name, commands }) => {
+          const { exePath: exe, version } = installed[id] ?? {};
+          if (!exe) return [];
+          const standard = commands && version && compareVersions(version, commands.since) >= 0;
+          return [{ id, name, exe, ...(standard ? { key: commands.key, cli: commands.cli } : {}) }];
         }),
       ),
     );

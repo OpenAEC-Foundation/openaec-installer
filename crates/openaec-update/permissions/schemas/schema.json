@@ -331,10 +331,10 @@
           "markdownDescription": "Denies the update_now command without any pre-configured scope."
         },
         {
-          "description": "Read whether an update is ready, and update through the OpenAEC Installer.\n#### This default permission set includes:\n\n- `allow-installer-present`\n- `allow-check`\n- `allow-update-now`",
+          "description": "Ask who updates this app, and update through the OpenAEC Installer.\n#### This default permission set includes:\n\n- `allow-check`\n- `allow-update-now`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Read whether an update is ready, and update through the OpenAEC Installer.\n#### This default permission set includes:\n\n- `allow-installer-present`\n- `allow-check`\n- `allow-update-now`"
+          "markdownDescription": "Ask who updates this app, and update through the OpenAEC Installer.\n#### This default permission set includes:\n\n- `allow-check`\n- `allow-update-now`"
         }
       ]
     }

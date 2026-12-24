@@ -58,6 +58,10 @@ pub async fn download_and_run(
     allow_unsigned: bool,
 ) -> Result<InstallOutcome, String> {
     let target = download_verified(&app, &id, &repo, &url, &file_name, signature, pubkey, allow_unsigned).await?;
+    if id == "openaec-installer" {
+        // Zo merken de tools niet dat de installer tijdens het bijwerken even weg is.
+        crate::ai::announce();
+    }
     let mode = run_installer(&id, display_name.as_deref(), &target)?;
     Ok(InstallOutcome {
         path: target.to_string_lossy().into_owned(),
@@ -103,15 +107,12 @@ async fn download_verified(
         return Err("Ongeldige bestandsnaam.".into());
     }
 
-    let client = reqwest::Client::builder()
-        .user_agent("OpenAEC-Installer")
-        .build()
-        .map_err(|e| format!("http client: {e}"))?;
+    let client = crate::github::client()?;
 
     // Een tool met sleutel installeert alleen met een kloppende handtekening.
     // Via de API-route komt die uit de `.sig` naast het asset.
     let signature = match (&pubkey, signature) {
-        (Some(_), None) => fetch_signature(&client, &format!("{url}.sig")).await,
+        (Some(_), None) => fetch_signature(&client, &format!("{url}.sig")).await?,
         (_, signature) => signature,
     };
     let check = match (pubkey.as_deref(), signature.as_deref()) {
@@ -131,9 +132,9 @@ async fn download_verified(
         .get(url)
         .send()
         .await
-        .map_err(|e| format!("download: {e}"))?
+        .map_err(download_error)?
         .error_for_status()
-        .map_err(|e| format!("download: {e}"))?;
+        .map_err(download_error)?;
 
     let total = resp.content_length();
     let mut downloaded: u64 = 0;
@@ -144,7 +145,7 @@ async fn download_verified(
     use std::io::Write;
     let mut stream = resp.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| format!("download: {e}"))?;
+        let chunk = chunk.map_err(download_error)?;
         file.write_all(&chunk).map_err(|e| format!("bestand: {e}"))?;
         if let Some(v) = verifier.as_mut() {
             v.update(&chunk);
@@ -207,20 +208,33 @@ async fn download_verified(
     Ok(target)
 }
 
+/// Wat er misging bij het downloaden, zonder het lange adres.
+fn download_error(e: reqwest::Error) -> String {
+    match e.status() {
+        Some(status) => format!("GitHub gaf een fout ({}). Probeer het later opnieuw.", status.as_u16()),
+        None => "Geen verbinding met GitHub. Kijk of je internet hebt en probeer het opnieuw.".into(),
+    }
+}
+
 /// Een `.sig` is een gewone download (geen API-aanroep). Ontbreekt hij, dan
-/// blijft de handtekening leeg en weigert de installatie.
-async fn fetch_signature(client: &reqwest::Client, url: &str) -> Option<String> {
-    let resp = client.get(url).send().await.ok()?.error_for_status().ok()?;
-    let text = resp.text().await.ok()?;
+/// blijft de handtekening leeg en weigert de installatie. Geen internet is iets
+/// anders dan geen handtekening.
+async fn fetch_signature(client: &reqwest::Client, url: &str) -> Result<Option<String>, String> {
+    let resp = client.get(url).send().await.map_err(download_error)?;
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let text = resp.error_for_status().map_err(download_error)?.text().await.map_err(download_error)?;
     let text = text.trim();
-    (!text.is_empty()).then(|| text.to_string())
+    Ok((!text.is_empty()).then(|| text.to_string()))
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateOutcome {
     /// "updated" — stil bijgewerkt (Windows);
-    /// "installed" — AppImage vervangen (Linux).
+    /// "installed" — AppImage vervangen (Linux);
+    /// "open" — niets gedaan, want de tool staat open (alleen met `When::Closed`).
     pub mode: &'static str,
     /// De tool draaide voor de update en is daarna weer gestart.
     pub relaunched: bool,
@@ -237,6 +251,20 @@ struct UpdatePhase {
     /// "waiting" — wacht tot de gebruiker de tool sluit;
     /// "installing" — de setup draait stil.
     phase: &'static str,
+}
+
+/// Wie om de update vroeg, bepaalt wat er gebeurt als de tool openstaat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum When {
+    /// Iemand klikte in de installer: wacht tot de tool dicht is, en open haar
+    /// daarna weer als ze openstond.
+    Asked,
+    /// Iemand klikte in de tool zelf op Bijwerken. Die sluit zich dan, dus ze moet
+    /// daarna altijd weer open, ook als het bijwerken mislukt.
+    FromApp,
+    /// Vanzelf, op de achtergrond: alleen als de tool dicht is.
+    Closed,
 }
 
 /// Werk een geïnstalleerde tool bij met een setup van dezelfde soort
@@ -261,31 +289,67 @@ pub async fn update(
     kind: String,
     exe_path: Option<String>,
     legacy_uninstall: Option<String>,
+    when: When,
 ) -> Result<UpdateOutcome, String> {
+    let exe = exe_path.clone();
+    let result = update_copy(app, id, repo, url, file_name, display_name, signature, pubkey, allow_unsigned, kind, exe_path, legacy_uninstall, when).await;
+    if let (When::FromApp, Err(_), Some(exe)) = (when, &result, exe) {
+        // De tool sloot zich voor deze update; laat iemand niet zonder zitten.
+        if !is_running(&exe) {
+            let _ = launch(&exe);
+        }
+    }
+    result
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn update_copy(
+    app: tauri::AppHandle,
+    id: String,
+    repo: String,
+    url: String,
+    file_name: String,
+    display_name: Option<String>,
+    signature: Option<String>,
+    pubkey: Option<String>,
+    allow_unsigned: bool,
+    kind: String,
+    exe_path: Option<String>,
+    legacy_uninstall: Option<String>,
+    when: When,
+) -> Result<UpdateOutcome, String> {
+    let open = UpdateOutcome { mode: "open", relaunched: false, restart_required: false, removed_legacy: false };
+    let exe = exe_path.filter(|p| std::path::Path::new(p).is_file());
+    // Zonder bekend programma is niet te zien of de tool openstaat.
+    if when == When::Closed && exe.as_deref().is_none_or(is_running) {
+        return Ok(open);
+    }
     clear_cancel(&id);
     let setup = download_verified(&app, &id, &repo, &url, &file_name, signature, pubkey, allow_unsigned).await?;
 
     if kind == "appimage" {
         // Een draaiende AppImage mag vervangen worden: het proces houdt het
         // oude bestand vast tot het stopt.
+        if let (When::FromApp, Some(exe)) = (when, exe.clone()) {
+            wait_closed(&app, &id, exe).await?;
+        }
         let mode = run_installer(&id, display_name.as_deref(), &setup)?;
-        return Ok(UpdateOutcome { mode, relaunched: false, restart_required: false, removed_legacy: false });
+        let relaunched = when == When::FromApp && launch_appimage(&id);
+        return Ok(UpdateOutcome { mode, relaunched, restart_required: false, removed_legacy: false });
     }
 
     let silent = silent_command(&kind, &setup)?;
-    let exe = exe_path.filter(|p| std::path::Path::new(p).is_file());
     let (pause_id, pause_exe) = (id.clone(), exe.clone());
     let _pause = tauri::async_runtime::spawn_blocking(move || crate::ai::pause(&pause_id, pause_exe.as_slice()))
         .await
         .map_err(|e| format!("wachten: {e}"))?;
-    let was_running = exe.as_deref().is_some_and(process::is_running);
-
-    if was_running {
-        let _ = app.emit("update-phase", UpdatePhase { id: id.clone(), phase: "waiting" });
-        let (wait_id, wait_exe) = (id.clone(), exe.clone().unwrap_or_default());
-        tauri::async_runtime::spawn_blocking(move || wait_until_closed(&wait_id, &wait_exe))
-            .await
-            .map_err(|e| format!("wachten: {e}"))??;
+    let was_running = exe.as_deref().is_some_and(is_running);
+    if was_running && when == When::Closed {
+        // Geopend tijdens het downloaden.
+        return Ok(open);
+    }
+    if let (true, Some(exe)) = (was_running, exe.clone()) {
+        wait_closed(&app, &id, exe).await?;
     }
 
     let _ = app.emit("update-phase", UpdatePhase { id: id.clone(), phase: "installing" });
@@ -306,8 +370,30 @@ pub async fn update(
     };
 
     // De oude exe bestaat na het opruimen niet meer: dan niet herstarten.
-    let relaunched = was_running && !removed_legacy && exe.as_deref().is_some_and(|p| launch(p).is_ok());
+    let reopen = was_running || when == When::FromApp;
+    let relaunched = reopen && !removed_legacy && exe.as_deref().is_some_and(|p| launch(p).is_ok());
     Ok(UpdateOutcome { mode: "updated", relaunched, restart_required, removed_legacy })
+}
+
+/// Wacht tot de gebruiker de tool sluit, en laat dat zolang op het scherm zien.
+async fn wait_closed(app: &tauri::AppHandle, id: &str, exe: String) -> Result<(), String> {
+    if !is_running(&exe) {
+        return Ok(());
+    }
+    let _ = app.emit("update-phase", UpdatePhase { id: id.to_string(), phase: "waiting" });
+    let id = id.to_string();
+    tauri::async_runtime::spawn_blocking(move || wait_until_closed(&id, &exe)).await.map_err(|e| format!("wachten: {e}"))?
+}
+
+/// Open de AppImage die net is neergezet; haar bestandsnaam bevat de versie.
+#[cfg(target_os = "linux")]
+fn launch_appimage(id: &str) -> bool {
+    crate::linux::newest(id).is_some_and(|path| launch(&path).is_ok())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn launch_appimage(_id: &str) -> bool {
+    false
 }
 
 /// Verwijder elke installatie van een tool. Hoe dat moet, zoekt de backend zelf
