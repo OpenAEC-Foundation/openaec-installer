@@ -388,6 +388,8 @@ fn updates_by_itself_only_what_nobody_notices() {
     assert_eq!(run(one(), false), 0);
     assert_eq!(run(vec![copy("1.0", "C:/a.exe", Scope::Machine, Setup::Nsis)], true), 0);
     assert_eq!(run(vec![copy("1.0", "C:/a.exe", Scope::User, Setup::Msi)], true), 0);
+    // Zonder sleutel is een AppImage niet te controleren: alleen als iemand klikt.
+    assert_eq!(run(vec![copy("1.0", "/apps/calc.AppImage", Scope::User, Setup::AppImage)], true), 0);
 
     // Een app die openstaat komt later weer, een update die mislukte niet.
     let fake = with(one());

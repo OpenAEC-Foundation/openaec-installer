@@ -158,19 +158,7 @@ impl Gateway {
             return Err("AI is turned off in the OpenAEC Installer. It now asks the user whether you may use their apps; try again when they have allowed it. They can also turn it on themselves on the AI page.".into());
         }
         let text = |name: &str| arguments[name].as_str().filter(|t| !t.is_empty());
-        let app = |id: &str| -> Result<&App, String> {
-            if let Some(app) = settings.allowed().find(|a| a.id == id) {
-                if settings.paused.contains(&app.id) {
-                    return Err(format!("{} is being updated or removed. Try again in a minute.", app.name));
-                }
-                return Ok(app);
-            }
-            let known = settings.apps.iter().find(|a| a.id == id);
-            Err(match known {
-                Some(app) => format!("The user does not let an AI use {}. They can change that on the AI page of the OpenAEC Installer.", app.name),
-                None => format!("{id} is not installed. openaec_apps lists the apps you can use."),
-            })
-        };
+        let app = |id: &str| allowed(&settings, id);
         match tool {
             "openaec_apps" => {
                 let apps: Vec<Value> = settings.allowed().map(|a| json!({ "app": a.id, "name": a.name, "available": reach(a).is_some() })).collect();
@@ -298,6 +286,12 @@ impl Gateway {
     fn with<T>(&self, app: &App, act: impl FnOnce(&mut Connection) -> Result<T, String>) -> Result<T, String> {
         let link = self.links.lock().unwrap_or_else(|e| e.into_inner()).entry(app.id.clone()).or_default().clone();
         let mut link = link.lock().unwrap_or_else(|e| e.into_inner());
+        // Een vraag kan hier lang gewacht hebben, en de gebruiker kan intussen nee zeggen.
+        let settings = (self.settings)();
+        if !settings.enabled {
+            return Err("The user turned AI off in the OpenAEC Installer. Nothing was run.".into());
+        }
+        allowed(&settings, &app.id)?;
         if link.as_mut().is_some_and(|c| !c.alive()) {
             *link = None;
         }
@@ -307,6 +301,20 @@ impl Gateway {
         };
         act(connection)
     }
+}
+
+/// De app met deze id, als een AI er nu bij mag.
+fn allowed<'a>(settings: &'a Settings, id: &str) -> Result<&'a App, String> {
+    if let Some(app) = settings.allowed().find(|a| a.id == id) {
+        if settings.paused.contains(&app.id) {
+            return Err(format!("{} is being updated or removed. Try again in a minute.", app.name));
+        }
+        return Ok(app);
+    }
+    Err(match settings.apps.iter().find(|a| a.id == id) {
+        Some(app) => format!("The user does not let an AI use {}. They can change that on the AI page of the OpenAEC Installer.", app.name),
+        None => format!("{id} is not installed. openaec_apps lists the apps you can use."),
+    })
 }
 
 fn answer(value: Value) -> Value {
@@ -389,6 +397,11 @@ mod tests {
         }
         assert!(ask(&partly, "openaec_command_search", json!({ "app": "open-pdf-studio" })).1.contains("not installed"));
         assert!(ask(&partly, "openaec_command_search", json!({ "app": "open-paint-studio" })).1.contains("no AI connection yet"));
+
+        // Een opdracht die op zijn beurt wachtte terwijl de gebruiker nee zei, gaat niet meer door.
+        for later in [gateway(false, &[], apps()), partly] {
+            assert!(later.with(&apps()[0], |_| Ok(())).is_err_and(|why| why.contains("The user")));
+        }
     }
 
     /// Een nagebootste app die over stdin en stdout praat, met wat losse tekst ertussen.

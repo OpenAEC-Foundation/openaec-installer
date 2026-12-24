@@ -119,7 +119,7 @@ De launcher downloadt alleen van de releases van de eigen GitHub-repository van 
 - **Dezelfde soort setup** als waarmee de app erop kwam (NSIS, Inno Setup of MSI, voor jou of voor iedereen). Anders zou ze er twee keer op komen te staan. Past er geen, dan staat dat op het blok.
 - **Eerst downloaden en controleren**, terwijl de app gewoon openblijft.
 - **Wachten tot de app dicht is.** De launcher sluit haar nooit zelf, want dan gaat open werk verloren. Stond ze open, dan gaat ze daarna weer open.
-- **Vanzelf** gaat alleen wat niemand merkt: een ondertekende setup voor deze gebruiker, van een app die dicht is.
+- **Vanzelf** gaat alleen wat niemand merkt: een ondertekende setup voor deze gebruiker, van een app die dicht is. Een AppImage dus alleen met een `pubkey` in de catalogus.
 - **Op Linux** vervangt de launcher de AppImage in zijn eigen map, met een plek in het menu.
 
 De launcher schrijft in `updates.json` welke apps hij kan bijwerken. Een app die daar bij staat, start hem met `--update <id>` als de gebruiker op Bijwerken klikt. `--check` ververst dat bestand zonder venster.

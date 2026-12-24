@@ -119,10 +119,16 @@ impl State {
         self.update_ready(&app.id) && self.updatable(&app.id).iter().all(|(i, _)| world::without_questions(app, i) && i.program.is_some())
     }
 
+    /// Mag de launcher hem ook uit zichzelf bijwerken? Windows controleert elke setup; een
+    /// AppImage is alleen te vertrouwen met de sleutel van de app.
+    fn updates_unasked(&self, app: &App) -> bool {
+        self.can_update_itself(app) && (app.pubkey.is_some() || self.updatable(&app.id).iter().all(|(i, _)| i.setup != Setup::AppImage))
+    }
+
     /// Komt deze update er vanzelf wel? Niet als het al mislukte, of als de app al een dag
     /// openstaat: dan moet iemand iets doen.
     fn takes_care_of(&self, app: &App, now: u64) -> bool {
-        let Some(release) = self.release(&app.id).filter(|_| self.settings.automatic && self.can_update_itself(app)) else { return false };
+        let Some(release) = self.release(&app.id).filter(|_| self.settings.automatic && self.updates_unasked(app)) else { return false };
         let update = (app.id.clone(), release.version.clone());
         !self.tried.contains(&update) && self.held.get(&update).is_none_or(|since| now.saturating_sub(*since) < DAY)
     }
@@ -396,7 +402,7 @@ impl Launcher {
             let state = lock(&self.state);
             let app = catalog::apps().find(|app| {
                 let version = state.release(&app.id).map(|r| r.version.clone()).unwrap_or_default();
-                state.can_update_itself(app) && !state.work.contains_key(&app.id) && !state.tried.contains(&(app.id.clone(), version))
+                state.updates_unasked(app) && !state.work.contains_key(&app.id) && !state.tried.contains(&(app.id.clone(), version))
             });
             app.filter(|_| state.settings.automatic).and_then(|app| Some((app.id.clone(), state.release(&app.id)?.version.clone())))
         };
