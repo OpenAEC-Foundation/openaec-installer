@@ -1,0 +1,33 @@
+.webtool {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.webtool[hidden] {
+  display: none;
+}
+
+.webtool-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--oa-border);
+  background: var(--oa-panel);
+  font-size: var(--text-small);
+  color: var(--oa-text-secondary);
+}
+
+.webtool-bar > .oa-truncate {
+  flex: 1;
+}
+
+.webtool iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--oa-workspace);
+}

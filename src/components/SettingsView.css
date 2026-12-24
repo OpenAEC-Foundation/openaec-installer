@@ -1,0 +1,46 @@
+/* Een smalle kolom: de keuze staat dicht bij haar naam. */
+.page.settings > * {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+.settings-note {
+  margin: -6px 0 12px;
+  font-size: var(--text-normal);
+  color: var(--oa-text-secondary);
+}
+
+.card.settings-about {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 18px;
+}
+
+.settings-about-text {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-normal);
+  line-height: 1.5;
+  color: var(--oa-text-secondary);
+}
+
+.settings-about-text b {
+  font: var(--oa-weight-semibold) var(--text-heading) / 1.4 var(--oa-font-body);
+  color: var(--oa-text);
+}
+
+.settings-current {
+  color: var(--oa-success);
+}
+
+.settings-links {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--oa-border);
+}

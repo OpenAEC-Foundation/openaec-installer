@@ -31,15 +31,16 @@ Stap 4 van [bijwerken via de installer](https://github.com/OpenAEC-Foundation/Op
    - Zet de publieke sleutel (`.key.pub`) als repo-variabele `UPDATER_PUBKEY`.
    - Bewaar de sleutel daarnaast veilig buiten GitHub.
 2. **Handtekeningen bij het bouwen.**
-   - **Tauri-app:** zet in `tauri.conf.json` `"bundle": { "createUpdaterArtifacts": true }`. Niet `"v1Compatible"`: dan wordt de update een `.nsis.zip` in plaats van de setup zelf. De build leest de twee geheimen en zet naast elke setup een `.sig`.
+   - **Tauri-app:** geef de releasebuild `--config '{"bundle":{"createUpdaterArtifacts":true}}'` mee. Niet vast in `tauri.conf.json`: dan kan niemand zonder de geheime sleutel de app nog bouwen. En niet `"v1Compatible"`: dan wordt de update een `.nsis.zip` in plaats van de setup zelf. De build leest de twee geheimen en zet naast elke setup een `.sig`.
    - **Andere app:** onderteken de setups na het bouwen:
 
      ```bash
      npx --yes @tauri-apps/cli@2 signer sign -k "$TAURI_SIGNING_PRIVATE_KEY" -p "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" app_2026.44.1_x64-setup.exe
      ```
+   - **Krijgt de setup na het bouwen nog een Windows-handtekening** (Azure Trusted Signing), dan verandert het bestand en klopt de `.sig` niet meer. Maak hem daarna opnieuw, met dezelfde opdracht.
 3. **`latest.json` maken.** Kopieer [`latest-json-workflow.yml`](latest-json-workflow.yml) naar `.github/workflows/latest-json.yml`. Die draait bij het publiceren van een release.
    - Publiceert de releaseworkflow de release zelf met `GITHUB_TOKEN`, dan start GitHub geen andere workflows. Zet in dat geval ook [`workflow-voorbeeld.yml`](workflow-voorbeeld.yml) als laatste job in de releaseworkflow.
-4. **Catalogus.** Pas na de eerste release mét `latest.json` gaat de publieke sleutel als `pubkey` in `src/data/catalog.ts` van de installer. Met een sleutel in de catalogus installeert de installer niets zonder kloppende handtekening.
+4. **Catalogus.** Pas na de eerste release mét `latest.json` gaat de publieke sleutel als `pubkey` in `src/data/catalog.json` van de installer. Met een sleutel in de catalogus installeert de installer niets zonder kloppende handtekening.
 
 ## Stil bijwerken
 

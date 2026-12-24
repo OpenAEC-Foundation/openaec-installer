@@ -1,137 +1,108 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import OpenAecLogo from "./OpenAecLogo";
+import type { Page } from "../lib/tabs";
+import { appWindow } from "../lib/tauri";
+import icon from "../../src-tauri/icons/icon.svg";
+import B2Icon from "./B2Icon";
 import "./TitleBar.css";
 
 interface TitleBarProps {
-  onSettingsClick?: () => void;
+  active: string;
+  updates: number;
+  showAi: boolean;
+  search: string;
+  onSelect: (page: Page) => void;
+  onSearch: (text: string) => void;
 }
 
-function TitleBar({ onSettingsClick }: TitleBarProps) {
+/** De bovenbalk: logo, onderdelen, zoeken, instellingen en de vensterknoppen. */
+export default function TitleBar({ active, updates, showAi, search, onSelect, onSearch }: TitleBarProps) {
   const { t } = useTranslation();
-  const [isMaximized, setIsMaximized] = useState(false);
-  const [appVersion, setAppVersion] = useState("");
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const appWindowRef = useRef<any>(null);
+  const field = useRef<HTMLInputElement>(null);
 
-  const getWindow = useCallback(async () => {
-    if (!appWindowRef.current) {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      appWindowRef.current = getCurrentWindow();
-    }
-    return appWindowRef.current;
+  // Ctrl+K springt naar het zoekveld, overal in de launcher.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        field.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    import("@tauri-apps/api/app")
-      .then(({ getVersion }) => getVersion())
-      .then(setAppVersion)
-      .catch(() => setAppVersion(""));
-  }, []);
-
-  const updateMaximizedState = useCallback(async () => {
-    try {
-      const win = await getWindow();
-      const maximized = await win.isMaximized();
-      setIsMaximized(maximized);
-    } catch { /* not in Tauri */ }
-  }, [getWindow]);
-
-  useEffect(() => {
-    updateMaximizedState();
-
-    let cleanup: (() => void) | undefined;
-    getWindow()
-      .then((win) => win.onResized(() => updateMaximizedState()))
-      .then((unlisten) => { cleanup = unlisten; })
-      .catch(() => {});
-
-    return () => { cleanup?.(); };
-  }, [updateMaximizedState, getWindow]);
-
-  const handleMinimize = async () => (await getWindow()).minimize();
-  const handleMaximize = async () => (await getWindow()).toggleMaximize();
-  const handleClose = async () => (await getWindow()).close();
-
-  const handleDoubleClick = async (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest(".titlebar-button")) return;
-    (await getWindow()).toggleMaximize();
-  };
-
+  const pages: Page[] = showAi ? ["apps", "ai", "huisstijl"] : ["apps", "huisstijl"];
   return (
-    <div className="titlebar" onDoubleClick={handleDoubleClick}>
+    <div className="titlebar">
       <div className="titlebar-drag" data-tauri-drag-region />
 
-      <div className="titlebar-left">
-        <div className="titlebar-icon">
-          <OpenAecLogo size={18} />
-        </div>
+      <div className="titlebar-brand">
+        <img src={icon} alt="" width={24} height={24} />
+        <span>
+          Open<b>AEC</b>
+        </span>
+      </div>
 
-        <div className="titlebar-quick-access">
-          <button
-            className="titlebar-quick-btn"
-            title={t("preferences")}
-            aria-label={t("preferences")}
-            tabIndex={-1}
-            onClick={onSettingsClick}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
-            </svg>
+      <nav className="bar-group titlebar-nav" aria-label={t("nav.label")}>
+        {pages.map((page) => (
+          <button key={page} aria-current={active === page ? "page" : undefined} onClick={() => onSelect(page)}>
+            {t(`nav.${page}`)}
+            {page === "apps" && updates > 0 && <span className="titlebar-dot" role="img" aria-label={t("tray.updates", { count: updates })} />}
           </button>
-        </div>
-      </div>
+        ))}
+      </nav>
 
-      <span className="titlebar-title" data-tauri-drag-region>
-        {t("appName")}
-        {appVersion && <span className="titlebar-version">v{appVersion}</span>}
-      </span>
+      <label className="titlebar-search">
+        <B2Icon id="view.search" />
+        <input
+          ref={field}
+          type="search"
+          value={search}
+          placeholder={t("nav.search")}
+          aria-label={t("nav.search")}
+          spellCheck={false}
+          onChange={(e) => onSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onSearch("");
+          }}
+        />
+        <kbd>Ctrl K</kbd>
+      </label>
 
-      <div className="titlebar-controls">
-        <button
-          className="titlebar-button titlebar-minimize"
-          onClick={handleMinimize}
-          aria-label={t("minimize")}
-          tabIndex={-1}
-        >
-          <svg width="10" height="1" viewBox="0 0 10 1">
-            <rect width="10" height="1" fill="currentColor" />
-          </svg>
-        </button>
+      <button className="bar-button" aria-current={active === "settings" ? "page" : undefined} title={t("nav.settings")} aria-label={t("nav.settings")} onClick={() => onSelect("settings")}>
+        <B2Icon id="ui.settings" />
+      </button>
 
-        <button
-          className="titlebar-button titlebar-maximize"
-          onClick={handleMaximize}
-          aria-label={isMaximized ? t("restore") : t("maximize")}
-          tabIndex={-1}
-        >
-          {isMaximized ? (
-            <svg width="10" height="10" viewBox="0 0 10 10">
-              <rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1.2" />
-              <polyline points="2.5 2.5 2.5 0.5 9.5 0.5 9.5 7.5 7.5 7.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
-          ) : (
-            <svg width="10" height="10" viewBox="0 0 10 10">
-              <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
-          )}
-        </button>
-
-        <button
-          className="titlebar-button titlebar-close"
-          onClick={handleClose}
-          aria-label={t("close")}
-          tabIndex={-1}
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <line x1="0" y1="0" x2="10" y2="10" stroke="currentColor" strokeWidth="1.2" />
-            <line x1="10" y1="0" x2="0" y2="10" stroke="currentColor" strokeWidth="1.2" />
-          </svg>
-        </button>
-      </div>
+      <WindowButtons />
     </div>
   );
 }
 
-export default TitleBar;
+function WindowButtons() {
+  const { t } = useTranslation();
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    if (!appWindow) return;
+    const look = () => void appWindow!.isMaximized().then(setMaximized);
+    look();
+    const stop = appWindow.onResized(look);
+    return () => void stop.then((off) => off());
+  }, []);
+
+  const buttons = [
+    { id: "minimize", run: () => appWindow?.minimize() },
+    { id: maximized ? "restore" : "maximize", run: () => appWindow?.toggleMaximize() },
+    { id: "close", run: () => appWindow?.close() },
+  ];
+  return (
+    <div className="titlebar-controls">
+      {buttons.map(({ id, run }) => (
+        <button key={id} className={`titlebar-${id}`} aria-label={t(`window.${id}`)} title={t(`window.${id}`)} tabIndex={-1} onClick={() => void run()}>
+          <B2Icon id={`window.${id}`} />
+        </button>
+      ))}
+    </div>
+  );
+}

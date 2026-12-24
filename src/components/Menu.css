@@ -1,0 +1,38 @@
+.menu {
+  position: relative;
+}
+
+.menu-list {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  min-width: 220px;
+}
+
+.menu-list--down {
+  top: calc(100% + 4px);
+}
+
+.menu-list--up {
+  bottom: calc(100% + 4px);
+}
+
+.menu-list button {
+  font-size: var(--text-normal);
+  white-space: nowrap;
+}
+
+.menu-list button:focus-visible {
+  outline: none;
+  background: var(--oa-hover);
+}
+
+.menu-list button:disabled {
+  color: var(--oa-text-disabled);
+  cursor: default;
+  background: none;
+}
+
+.menu-list .oa-danger .oa-icon {
+  --icon-accent: currentColor;
+}

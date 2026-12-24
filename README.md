@@ -7,21 +7,21 @@
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-D97706)](#downloaden)
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/license-CC%20BY--SA%204.0-D97706)](LICENSE)
 
-De centrale hub voor de open source bouwsoftware van de [OpenAEC Foundation](https://open-aec.com/): één plek om alle tools te ontdekken, te installeren, bij te werken en te starten, en om de huisstijl van je bedrijf te maken. Niet te verwarren met de [OpenAEC Desktop App](https://github.com/OpenAEC-Foundation/openaec-cloud-desktop), de sync-client van de OpenAEC SuperCloud.
+De centrale hub voor de open source bouwsoftware van de [OpenAEC Foundation](https://open-aec.com/): één plek om alle apps te installeren, bij te werken en te openen, om AI ermee te laten werken en om de huisstijl van je bedrijf te maken. Niet te verwarren met de [OpenAEC Desktop App](https://github.com/OpenAEC-Foundation/openaec-cloud-desktop), de sync-client van de OpenAEC SuperCloud.
 
 ## Functies
 
-- **Huisstijlmaker**: begin met de voorbeeldhuisstijl, pas alles in `brand.yaml` aan (naam, kleuren, lettertypen, logo's, kop- en voettekst, tekststijlen, briefpapier), bekijk een voorbeeld en sla het op als nieuwe huisstijl. Rapporten uit elke OpenAEC-tool op de computer gebruiken hem daarna. Zie [docs/huisstijl.md](docs/huisstijl.md)
-- **Catalogus** van alle OpenAEC-tools met omschrijving en categorie — desktop-apps én webtools
-- **Installatiedetectie**: ziet welke tools al geïnstalleerd zijn en welke versie (Windows: via het register; Linux: via de beheerde AppImage-map)
-- **Updatedetectie**: vergelijkt de geïnstalleerde versie met de laatste GitHub-release; tools met een publieke sleutel worden via hun `latest.json` gecontroleerd en alleen geïnstalleerd als de handtekening klopt
-- **Eén klik installeren of bijwerken**: downloadt de officiële installer van GitHub Releases en start hem
-- **Starten** van geïnstalleerde tools
-- **Webtools in tabbladen**: webtools (en de webversies van desktop-tools) draaien in tabs binnen de app zelf; open tabs worden onthouden en behouden hun staat bij wisselen. Openen in de externe browser blijft mogelijk
-- **Werkt zichzelf bij**: de app controleert ook zijn eigen versie en meldt het wanneer er een nieuwe versie is — bijwerken kan met één klik vanuit de app
-- **Ontwerp 0.4 van [OpenAEC-Blueprint](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint)**, voorstel E: het donkere vlak en de tegels van open-aec.com, met filterpillen op status en discipline (Architecture, Engineering, Construction, Infra & GWW), een uitgelichte tool en Alles bijwerken. Tokens, fonts, websitestijl en B2-iconen komen uit het webpakket van Blueprint (`node scripts/sync-openaec.mjs <pad naar OpenAEC-Blueprint>`). Vijf thema's (Licht, Donker, Blueprint, High contrast donker en licht), drie tekstgroottes en een tweetalige interface (NL/EN)
+- **Alle apps in blokken**: eerst wat er geïnstalleerd is, dan wat je kunt installeren met de meest volwassen app voorop, dan de webtools
+- **Installeren en bijwerken met één klik**, zonder vragen. Staat een app open, dan wacht de launcher tot je haar sluit, en opent hij haar daarna weer. Er gaat dus nooit werk verloren
+- **Bijwerken vanuit de app zelf**: een app die de [afspraak](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint) volgt, laat het bijwerken aan de launcher over als die er is, en doet het anders zelf
+- **Vanzelf bijhouden**, als je dat aanzet: apps bijwerken zodra ze dicht zijn, een melding bij een nieuwe versie, en aan blijven in de tray
+- **Eén AI-verbinding**: verbind Claude, Codex, Cursor, VS Code, Antigravity, OpenCode, Pi, Mistral Vibe en andere met één klik, of laat je agent zichzelf verbinden. Het AI-programma bereikt dan de launcher en alle apps die jij toestaat. Zie [Eén AI-verbinding](#eén-ai-verbinding)
+- **Alles is een opdracht**: wat het scherm kan, kan ook met `launcher-cli`. Zie [Opdrachten](#opdrachten)
+- **Webtools in tabbladen**, die blijven staan zoals je ze achterliet. Een webtool kan via de launcher projecten als bestand openen en bewaren
+- **Huisstijlmaker**: begin met de voorbeeldhuisstijl, pas alles in `brand.yaml` aan, bekijk een voorbeeld en sla het op. Rapporten uit elke OpenAEC-app op de computer gebruiken hem daarna. Zie [docs/huisstijl.md](docs/huisstijl.md)
+- **Vijf thema's, drie tekstgroottes, Nederlands en Engels**. Kleuren, lettertypen, onderdelen en iconen komen uit [OpenAEC-Blueprint](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint) (`node scripts/sync-openaec.mjs <pad naar OpenAEC-Blueprint>`)
 
-> Installeren, bijwerken en starten werkt op Windows (via de officiële installers) en Linux (via AppImages, zonder beheerdersrechten — inclusief menu-snelkoppeling). De catalogus en websnelkoppelingen werken op alle platformen; macOS-installatie volgt nog.
+> Installeren, bijwerken, starten en verwijderen werkt op Windows (via de officiële installers) en Linux (via AppImages, zonder beheerdersrechten — inclusief menu-snelkoppeling). De catalogus en websnelkoppelingen werken op alle platformen; macOS-installatie volgt nog.
 
 ## Downloaden
 
@@ -36,7 +36,7 @@ Ga naar de laatste [release](https://github.com/OpenAEC-Foundation/openaec-insta
 
 ## Ontwikkelen
 
-Vereisten: [Node.js](https://nodejs.org/) 20+, [Rust](https://rustup.rs/) (stable) en de platform-afhankelijke [Tauri-vereisten](https://tauri.app/start/prerequisites/).
+Nodig: [Node.js](https://nodejs.org/) 20+, [Rust](https://rustup.rs/) (stable) en de platform-afhankelijke [Tauri-vereisten](https://tauri.app/start/prerequisites/).
 
 ```bash
 npm install
@@ -46,46 +46,87 @@ npm test              # frontend-tests (vitest)
 cd src-tauri && cargo test   # backend-tests
 ```
 
-### Een tool toevoegen aan de catalogus
+### Hoe het in elkaar zit
 
-De catalogus volgt [open-aec.com](https://open-aec.com/): alleen tools die in het ecosysteemoverzicht van de website staan, in dezelfde volgorde, met de naam, omschrijving en schermafbeelding van de website. Een tool die de website als "retired" markeert of niet meer toont, gaat uit de catalogus. Kaarten zonder iets om te installeren of te openen (alleen "binnenkort", een standaard of een uitbreiding op een andere tool) staan er niet in.
+Er is één kern, in Rust. Het scherm, de opdrachtregel en een AI voeren dezelfde opdrachten uit op die kern; het scherm toont alleen wat de kern zegt.
 
-Voeg een entry toe aan [`src/data/catalog.ts`](src/data/catalog.ts), op de plek die de tool op de website heeft:
+| Waar | Wat |
+|---|---|
+| `src/data/catalog.json` | de catalogus, voor de kern, het scherm en het releasebestand |
+| `src-tauri/src/launcher` | de kern: wat er staat, wat er nieuw is, en installeren, bijwerken, openen en verwijderen |
+| `src-tauri/src/commands.rs` | alles wat de launcher kan, als opdracht |
+| `src-tauri/src/release.rs`, `download.rs`, `signature.rs`, `authenticode.rs` | de nieuwste versie vinden, ophalen en controleren |
+| `src-tauri/src/setup.rs`, `installed/`, `system/` | per soort setup en per systeem hoe het gaat |
+| `src-tauri/src/problem.rs` | wat er mis kan gaan, als code; de zinnen staan in `src/i18n/locales` onder `problem` |
+| `src-tauri/src/ai` | de ene AI-verbinding |
+| `src-tauri/src/desktop` | het venster, de tray, de huisstijlmaker en bestanden voor webtools |
+| `src/lib/launcher.ts` | de weg van het scherm naar de kern |
 
-- `kind: "desktop"` — met `repo` (GitHub `owner/naam`), `registryName` (DisplayName in de Windows Uninstall-registersleutel, meestal gelijk aan de productnaam) en `exeName` als fallback. Levert de release de setups van meerdere apps (zoals Open Office Studio), zet dan `assetPrefix` op het begin van de bestandsnaam van de juiste setup
-- `kind: "web"` — met alleen een `webUrl`
+De tests van de kern (`launcher/tests.rs`) draaien op een nagemaakte computer met een eigen klok, dus ook wachten, mislukken en gelijktijdigheid zijn te testen.
 
-De laatste release en het juiste installer-asset voor het platform (Windows: `-setup.exe`/`.msi`, Linux: `.AppImage`) worden automatisch via de GitHub API opgehaald.
+### Een app toevoegen aan de catalogus
+
+De catalogus volgt [open-aec.com](https://open-aec.com/): alleen apps die daar in het ecosysteemoverzicht staan, met de naam, omschrijving en schermafbeelding van de website. Voeg de app toe aan [`src/data/catalog.json`](src/data/catalog.json), op de plek die past bij hoe volwassen ze is, met haar pictogram in `public/logos/`.
+
+- `kind: "desktop"`: met `repo` (GitHub `eigenaar/naam`), `registryName` (de naam in de lijst met apps van Windows) en `exeName`. Bevat de release de setups van meerdere apps, zoals Open Office Studio, zet dan `assetPrefix` op het begin van de bestandsnaam. Een eerdere naam van de app komt in `oldNames`
+- `kind: "web"`: met een `webUrl`. Bewaart de webtool projecten als bestand, dan staat onder `files` met welk protocol ([`src/lib/webFiles.ts`](src/lib/webFiles.ts)) en welke bestanden
+
+### Een taal toevoegen
+
+Kopieer `src/i18n/locales/en` naar een map met de code van de taal en vertaal de teksten. De taal staat daarna vanzelf in de instellingen, in de tray en in de meldingen. Een test controleert of er niets ontbreekt.
+
+### Opdrachten
+
+```bash
+launcher-cli commands                                            # alles wat er kan
+launcher-cli run --cmd apps.list                                 # zonder venster
+launcher-cli run --cmd 'apps.update={"id":"open-planner-studio"}'
+launcher-cli send apps.check                                     # in de open launcher
+```
+
+De vorm is die van alle OpenAEC-apps ([`crates/openaec-command`](crates/openaec-command), uit OpenAEC-Blueprint). In de AppImage zit `launcher-cli` achter `--cli`. Een script of een AI sluit nooit een app en wacht er niet op: staat ze open, dan zegt de opdracht dat.
+
+### Eén AI-verbinding
+
+**For an AI agent.** Connect yourself with one command; the user only has to click Allow:
+
+```bash
+launcher-cli connect            # you are recognised, or say it: launcher-cli connect codex
+```
+
+`launcher-cli` is next to the launcher: `%LOCALAPPDATA%\OpenAEC Installer\launcher-cli.exe` on Windows, `launcher-cli` on Linux with the .deb, and `<the AppImage> --cli connect` with the AppImage. The answer is JSON and says what to do next. A program the launcher does not know gets the MCP setting to add itself.
+
+De gebruiker vindt dezelfde opdracht op de AI-pagina, klaar om te plakken. Staat AI nog uit, dan komt de launcher naar voren met de vraag of deze agent de apps mag gebruiken ([`agent.rs`](src-tauri/src/ai/agent.rs)). Een agent kan AI dus nooit zelf aanzetten. Waar elk programma zijn verbindingen bewaart, staat in [`clients.rs`](src-tauri/src/ai/clients.rs).
+
+Een AI-programma start de installer zonder venster, met `--mcp` ([`src-tauri/src/ai`](src-tauri/src/ai)). Die MCP-server heeft drie tools: `openaec_apps` (welke apps mogen), `openaec_command_search` (zoekt in de opdrachten van alle apps tegelijk) en `openaec_command_run` (voert ze uit). Hij geeft een opdracht door aan de app zelf en start die als dat nodig is. De launcher is zelf ook zo'n app. De keuzes staan in `ai.json` in de map van de installer en gelden meteen.
+
+Wat er gebeurt als een app dicht is, en in welke mappen een AI werkt, staat voor alle apps samen op de AI-pagina. De launcher schrijft dat in `agents.json`, waar elke app met `commands` in de catalogus het leest. Wat de gebruiker eerder in een app koos, neemt hij over.
+
+Een app met `cli` onder `commands` volgt de gewone afspraak. Voor de andere staat in `reach` in [`apps.rs`](src-tauri/src/ai/apps.rs) hoe ze te bereiken zijn; staat een app daar niet in, dan toont het scherm "Werkt nog niet met AI".
 
 ### Ondertekende updates
 
-Levert de release van een tool een ondertekende `latest.json` (Tauri: `bundle.createUpdaterArtifacts` plus de secrets `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)`), zet dan zijn publieke sleutel als `pubkey` in de catalogus. Die is gelijk aan `plugins.updater.pubkey` in de `tauri.conf.json` van de tool. De installer:
+Levert de release van een app een ondertekende `latest.json` (Tauri: bij de release `bundle.createUpdaterArtifacts` plus de secrets `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)`), zet dan de publieke sleutel als `pubkey` in de catalogus; die is gelijk aan `plugins.updater.pubkey` in haar `tauri.conf.json`. Met een sleutel start de launcher niets zonder kloppende handtekening. Zet hem alleen als `latest.json` dezelfde soort setup aanbiedt als de release zelf.
 
-- leest eerst `releases/latest/download/latest.json`; dat is een gewone download en telt niet mee voor de API-limiet van 60 per uur;
-- het releasebestand (`releases.json`, elk kwartier ververst) wint als het een nieuwere gepubliceerde release kent dan de `latest.json` — de "latest"-markering van GitHub kan achterlopen, waardoor de installer anders een oude versie zou aanbieden;
-- valt terug op de GitHub API als die ontbreekt of geen bruikbaar bestand voor het platform heeft, en haalt dan de `.sig` naast het asset op; ook de API-route list releases en kiest de nieuwste gepubliceerde, niet `/releases/latest`;
-- controleert de handtekening tijdens het downloaden en start niets als die ontbreekt of niet klopt;
-- pakt een `.nsis.zip` (het oudere updateformaat) na de controle uit tot de setup.
+De nieuwste versies komen uit één releasebestand (`releases.json`, elk kwartier ververst) en uit de `latest.json` van de app; de nieuwste van de twee wint. Is het releasebestand er niet of ouder dan zes uur, dan vraagt de launcher het aan de GitHub API.
 
 ### Downloads en controles vóór het starten (Windows)
 
-De installer downloadt alleen release-assets van de eigen GitHub-repository van een tool (`https://github.com/<owner>/<repo>/releases/…`) naar zijn eigen app-map (`%LOCALAPPDATA%\OpenAEC\installer\downloads`) — nooit naar `%TEMP%`, waar virusscanners een gedownloade en gestarte exe als downloader zien (o.a. `Trojan:Win32/Suschil!rfn`). Vóór het starten moet een gedownload `.exe`/`.msi` een geldige Authenticode-handtekening hebben (WinVerifyTrust); een ongetekend bestand wordt alleen doorgelaten als de minisign-controle met `pubkey` klopt, of als de catalogus de tool expliciet `allowUnsigned: true` geeft (community-tools zonder ondertekening, zoals Open CAD Studio). Een bestand met een ongeldige handtekening wordt altijd geweigerd en verwijderd. Setups worden direct via CreateProcess gestart, met argumenten als aparte waarden; alleen als een setup om beheerdersrechten vraagt (os error 740) valt de installer terug op de Windows-shell voor de UAC-prompt.
+De launcher downloadt alleen van de releases van de eigen GitHub-repository van een app, naar zijn eigen map en nooit naar `%TEMP%`; na het installeren is de download weer weg. Een `.exe` of `.msi` start alleen met een geldige handtekening van Windows (WinVerifyTrust), met een kloppende `pubkey`, of als de catalogus `allowUnsigned` zegt (Open CAD Studio). Is een versie niet te vertrouwen, dan biedt de launcher die niet meer aan. Setups krijgen hun argumenten als aparte waarden; er komt geen PowerShell of verborgen script aan te pas.
 
 ### Bijwerken
 
-Een tool die al geïnstalleerd is, wordt stil bijgewerkt (Windows):
+- **Dezelfde soort setup** als waarmee de app erop kwam (NSIS, Inno Setup of MSI, voor jou of voor iedereen). Anders zou ze er twee keer op komen te staan. Past er geen, dan staat dat op het blok.
+- **Eerst downloaden en controleren**, terwijl de app gewoon openblijft.
+- **Wachten tot de app dicht is.** De launcher sluit haar nooit zelf, want dan gaat open werk verloren. Stond ze open, dan gaat ze daarna weer open.
+- **Vanzelf** gaat alleen wat niemand merkt: een ondertekende setup voor deze gebruiker, van een app die dicht is. Een AppImage dus alleen met een `pubkey` in de catalogus.
+- **Op Linux** vervangt de launcher de AppImage in zijn eigen map, met een plek in het menu.
 
-- **Dezelfde soort setup** als de bestaande installatie. De registerscan geeft per tool de soort (`nsis` of `msi`) en het bereik (`user` voor HKCU, `machine` voor HKLM). Een MSI-installatie krijgt de MSI; een installatie per gebruiker krijgt de `…_user-setup.exe` als die er is, anders de gewone NSIS-setup; een systeembrede installatie krijgt nooit de per-gebruiker-setup. Is er geen passende setup, dan meldt de kaart dat en gebeurt er niets, want anders zou de tool er twee keer op komen te staan.
-- **Eerst downloaden en controleren**, terwijl de tool gewoon openblijft.
-- **Wachten tot de tool dicht is.** Draait hij, dan vraagt de kaart om hem te sluiten (met Annuleren). De installer sluit hem niet zelf: een stille Tauri-setup zou hem anders geforceerd afsluiten en dan gaat open werk verloren.
-- **Stil installeren**: NSIS met `/S /UPDATE`, MSI met `msiexec /i … /passive /norestart`. Een systeembrede installatie vraagt nog steeds om beheerdersrechten. De exitcode bepaalt of het gelukt is; MSI-code 3010 betekent dat Windows opnieuw moet opstarten.
-- **Opnieuw starten**: stond de tool open, dan start de installer hem daarna weer.
+De launcher schrijft in `updates.json` welke apps hij kan bijwerken. Een app die daar bij staat, start hem met `--update <id>` als de gebruiker op Bijwerken klikt. `--check` ververst dat bestand zonder venster.
 
-Op Linux wordt de AppImage vervangen zoals bij installeren; een draaiende AppImage mag dat. Een nieuwe installatie doorloopt op Windows nog steeds de gewone setup.
+### Thema, tekstgrootte en taal
 
-Zet een sleutel alleen als `latest.json` dezelfde soort setup aanbiedt als de API-route. Open PDF Studio ondertekent bijvoorbeeld alleen zijn systeembrede setup, terwijl de installer de per-gebruiker-setup kiest.
-
-Controle tegen de echte release van Open Planner Studio (ongeveer 17 MB): `cd src-tauri && cargo test --lib -- --ignored`.
+De launcher schrijft ze in `look.json`, naast `updates.json`: `{ "version": 1, "theme": "dark", "textSize": "standard", "language": "auto" }`. Een app die dat leest, neemt ze over, tenzij de gebruiker in die app zelf iets anders koos. `language` is een taalcode, of `auto` voor die van de computer.
 
 ## Release maken
 
@@ -104,10 +145,6 @@ git push origin v2026.47.0
 ```
 
 De [release-workflow](.github/workflows/release.yml) weigert een tag die niet bij de versie past, bouwt daarna de installers voor Windows, macOS en Linux, ondertekent ze (Windows via Azure Trusted Signing, macOS met notarisatie bij Apple), controleert de handtekeningen en publiceert de GitHub-release. De controle (`scripts/verify-windows-signing.ps1`) eist van de setup, de MSI en elk uitvoerbaar bestand dat die installeren — hoofd-exe, helper-exe's en de uninstaller, gecontroleerd na een stille installatie en een administratieve MSI-extractie — een geldige Authenticode-handtekening **met RFC3161-timestamp**; bij een ongeldige of ontbrekende handtekening faalt de build en verschijnt er geen release.
-
-## Huisstijl
-
-Kleuren, typografie (Space Grotesk / Inter / JetBrains Mono) en componenten volgen het [OpenAEC-style-book](https://github.com/OpenAEC-Foundation/OpenAEC-style-book). De applicatie is gebaseerd op de Tauri+React-template uit datzelfde stijlboek.
 
 ## Licentie
 

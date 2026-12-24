@@ -1,0 +1,48 @@
+.card.rows {
+  gap: 0;
+  padding: 0 20px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  min-height: 60px;
+  padding: 12px 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--oa-border);
+}
+
+label.row {
+  cursor: pointer;
+}
+
+.row-text {
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-normal);
+  line-height: 1.45;
+  color: var(--oa-text-secondary);
+}
+
+.row-text b {
+  font-size: var(--text-normal);
+  font-weight: var(--oa-weight-medium);
+  color: var(--oa-text);
+}
+
+.row .bar-group button {
+  padding: 0 14px;
+}
+
+.row select {
+  width: 220px;
+  height: 36px;
+  padding-inline: 12px;
+  border-color: var(--oa-border);
+  border-radius: var(--oa-radius-medium);
+  font-size: var(--text-normal);
+}

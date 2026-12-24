@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATALOG_TAB, EMPTY_TABS, closeTab, openTab, restoreTabs } from "./tabs";
+import { EMPTY_TABS, closeTab, openTab, restoreTabs } from "./tabs";
 
 describe("openTab", () => {
   it("opent een tool en maakt hem actief", () => {
@@ -35,10 +35,10 @@ describe("closeTab", () => {
     });
   });
 
-  it("valt terug op de catalogus wanneer de laatste tab sluit", () => {
+  it("valt terug op de apps wanneer de laatste tab sluit", () => {
     expect(closeTab({ open: ["a"], active: "a" }, "a")).toEqual({
       open: [],
-      active: CATALOG_TAB,
+      active: "apps",
     });
   });
 
@@ -63,7 +63,7 @@ describe("restoreTabs", () => {
       open: ["open-books", "open-speech-studio", "verwijderd-tool"],
       active: "verwijderd-tool",
     });
-    expect(restored).toEqual({ open: ["open-books"], active: CATALOG_TAB });
+    expect(restored).toEqual({ open: ["open-books"], active: "apps" });
   });
 
   it("geeft een lege staat terug zonder opgeslagen voorkeur", () => {

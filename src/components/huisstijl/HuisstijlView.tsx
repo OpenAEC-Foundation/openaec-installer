@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import B2Icon from "../B2Icon";
-import Modal from "../Modal";
+import Dialog from "../Dialog";
 import Preview from "./Preview";
 import TreeEditor, { type TreeActions } from "./TreeEditor";
 import {
@@ -73,7 +75,13 @@ export default function HuisstijlView({ hidden }: { hidden: boolean }) {
   const started = useRef(false);
 
   const fail = (e: unknown) => setMessage({ kind: "error", text: String(e) });
-  const refreshOverview = useCallback(() => getOverview().then(setOverview).catch(() => {}), []);
+  const refreshOverview = useCallback(
+    () =>
+      getOverview()
+        .then(setOverview)
+        .catch(() => {}),
+    [],
+  );
 
   const show = useCallback((next: Draft) => {
     setDraft(next);
@@ -95,6 +103,15 @@ export default function HuisstijlView({ hidden }: { hidden: boolean }) {
     started.current = true;
     loadExample().then(show).catch(fail);
   }, [hidden, show, refreshOverview]);
+
+  // Sluiten wacht op een antwoord zolang dit niet bewaard is.
+  useEffect(() => {
+    if (!inTauri) return;
+    void invoke("set_unsaved", { unsaved: dirty });
+    if (!dirty) return;
+    const stop = listen("unsaved", () => setPending(() => () => void invoke("discard_and_leave")));
+    return () => void stop.then((end) => end());
+  }, [dirty]);
 
   // Controleren en brand.yaml bijwerken, kort na de laatste wijziging.
   useEffect(() => {
@@ -238,7 +255,11 @@ export default function HuisstijlView({ hidden }: { hidden: boolean }) {
   const label = (key: string) => t(`sections.${key}`, { defaultValue: key });
   const activeDir = overview?.active?.dir ?? null;
   const isActive = !!draft?.source && draft.source === activeDir;
-  const files = draft ? [...draft.files.filter((f) => !added.some((a) => a.path === f)).map((f) => ({ path: f, isNew: false })), ...added.map((a) => ({ path: a.path, isNew: true }))].sort((a, b) => a.path.localeCompare(b.path)) : [];
+  const files = draft
+    ? [...draft.files.filter((f) => !added.some((a) => a.path === f)).map((f) => ({ path: f, isNew: false })), ...added.map((a) => ({ path: a.path, isNew: true }))].sort((a, b) =>
+        a.path.localeCompare(b.path),
+      )
+    : [];
 
   return (
     <div className="hs-view" hidden={hidden}>
@@ -279,14 +300,7 @@ export default function HuisstijlView({ hidden }: { hidden: boolean }) {
         <div className="hs-in-use">
           <p>{overview?.active ? t("list.activeNow", { name: overview.active.summary.brand }) : t("list.activeDefault")}</p>
           {overview?.active && (
-            <button
-              className="oa-button oa-button--compact"
-              onClick={() =>
-                clearActive()
-                  .then(refreshOverview)
-                  .catch(fail)
-              }
-            >
+            <button className="oa-button oa-button--compact" onClick={() => clearActive().then(refreshOverview).catch(fail)}>
               {t("list.useDefault")}
             </button>
           )}
@@ -438,27 +452,26 @@ export default function HuisstijlView({ hidden }: { hidden: boolean }) {
         </div>
       </section>
 
-      <Modal
-        open={saveAs != null}
-        onClose={() => setSaveAs(null)}
-        title={t("saveAs.title")}
-        width={520}
-        footer={
-          <>
-            <button className="oa-button" onClick={() => setSaveAs(null)}>
-              {t("actions.cancel")}
-            </button>
-            <button className="oa-button oa-button--primary" disabled={busy || !saveAs?.name.trim() || (saveAs?.where === "other" && !saveAs.folder)} onClick={() => void saveNew()}>
-              {t("saveAs.save")}
-            </button>
-          </>
-        }
-      >
-        {saveAs && (
+      {saveAs && (
+        <Dialog
+          onClose={() => setSaveAs(null)}
+          title={t("saveAs.title")}
+          width={520}
+          actions={
+            <>
+              <button className="oa-button" onClick={() => setSaveAs(null)}>
+                {t("actions.cancel")}
+              </button>
+              <button className="oa-button oa-button--primary" disabled={busy || !saveAs.name.trim() || (saveAs.where === "other" && !saveAs.folder)} onClick={() => void saveNew()}>
+                {t("saveAs.save")}
+              </button>
+            </>
+          }
+        >
           <div className="hs-save-as">
             <label className="oa-label">
               {t("saveAs.name")}
-              <input className="oa-field" autoFocus value={saveAs.name} onChange={(e) => setSaveAs({ ...saveAs, name: e.target.value })} />
+              <input className="oa-field" value={saveAs.name} onChange={(e) => setSaveAs({ ...saveAs, name: e.target.value })} />
             </label>
             {saveAs.name.trim() === EXAMPLE_NAME && <p className="hs-note">{t("saveAs.exampleName")}</p>}
             <fieldset>
@@ -492,34 +505,33 @@ export default function HuisstijlView({ hidden }: { hidden: boolean }) {
               {t("saveAs.activate")}
             </label>
           </div>
-        )}
-      </Modal>
+        </Dialog>
+      )}
 
-      <Modal
-        open={pending != null}
-        onClose={() => setPending(null)}
-        title={t("discard.title")}
-        width={420}
-        footer={
-          <>
-            <button className="oa-button" onClick={() => setPending(null)}>
-              {t("actions.cancel")}
-            </button>
-            <button
-              className="oa-button oa-button--danger"
-              onClick={() => {
-                const action = pending;
-                setPending(null);
-                action?.();
-              }}
-            >
-              {t("actions.discard")}
-            </button>
-          </>
-        }
-      >
-        <p className="hs-discard">{t("discard.text")}</p>
-      </Modal>
+      {pending && (
+        <Dialog
+          onClose={() => setPending(null)}
+          title={t("discard.title")}
+          actions={
+            <>
+              <button className="oa-button" onClick={() => setPending(null)}>
+                {t("actions.cancel")}
+              </button>
+              <button
+                className="oa-button oa-button--danger"
+                onClick={() => {
+                  setPending(null);
+                  pending();
+                }}
+              >
+                {t("actions.discard")}
+              </button>
+            </>
+          }
+        >
+          <p>{t("discard.text")}</p>
+        </Dialog>
+      )}
     </div>
   );
 }

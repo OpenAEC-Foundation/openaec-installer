@@ -1,0 +1,19 @@
+.dialog {
+  margin: auto;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  font-size: var(--text-normal);
+  line-height: 1.5;
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}

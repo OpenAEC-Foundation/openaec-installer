@@ -53,7 +53,7 @@ jobs:
               repo: context.repo.repo,
               tag_name: version,
               name: `OpenAEC Installer ${version}`,
-              body: `## OpenAEC Installer ${version}\n\nCentrale hub voor de open source bouwsoftware van de OpenAEC Foundation: installeren, bijwerken en starten van alle tools.\n\n### Downloads\n- **Windows**: download het \`x64-setup.exe\`-bestand (aanbevolen) of de \`.msi\`\n- **macOS**: download het \`.dmg\`-bestand (universal — Intel en Apple Silicon)\n- **Linux**: download het \`.deb\`-pakket of de \`.AppImage\`\n\n> Installatie- en updatedetectie van tools werkt momenteel op Windows.`,
+              body: `## OpenAEC Installer ${version}\n\nCentrale hub voor de open source bouwsoftware van de OpenAEC Foundation: installeren, bijwerken en starten van alle tools.\n\n### Downloads\n- **Windows**: download het \`x64-setup.exe\`-bestand (aanbevolen) of de \`.msi\`\n- **macOS**: download het \`.dmg\`-bestand (universal — Intel en Apple Silicon)\n- **Linux**: download het \`.deb\`-pakket of de \`.AppImage\`\n\n> Apps installeren en bijwerken werkt op Windows en Linux, nog niet op macOS.`,
               draft: true,
               prerelease: false
             });
@@ -73,6 +73,10 @@ jobs:
             args: '--target universal-apple-darwin'
 
     runs-on: ${{ matrix.platform }}
+    env:
+      # De schermbibliotheken komen van de computer zelf. Een deel meeleveren botst met
+      # een nieuwere Mesa: dan start de AppImage niet (EGL_BAD_PARAMETER, #9).
+      LINUXDEPLOY_EXCLUDED_LIBRARIES: 'libwayland-client.so*;libwayland-cursor.so*;libwayland-egl.so*;libwayland-server.so*;libxkbcommon.so*;libxcb-randr.so*;libxcb-render.so*;libxcb-shm.so*;libXau.so*;libXdmcp.so*'
 
     steps:
       - uses: actions/checkout@v4
@@ -122,6 +126,10 @@ jobs:
         with:
           args: ${{ matrix.args }}
           releaseId: ${{ needs.create-release.outputs.release_id }}
+
+      - name: Verify the AppImage
+        if: runner.os == 'Linux'
+        run: bash scripts/verify-appimage.sh src-tauri/target/release/bundle/appimage/*.AppImage
 
       - name: Build signed and notarized Tauri app (macOS)
         if: runner.os == 'macOS'

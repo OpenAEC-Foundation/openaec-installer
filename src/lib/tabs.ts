@@ -1,65 +1,36 @@
-/**
- * Tabbladen voor webtools: pure logica, los van React zodat het te overzien
- * en te testen is. Een tab wordt geïdentificeerd door het tool-id uit de
- * catalogus; de catalogus zelf is een vaste, niet-sluitbare tab.
- */
-import { CATALOG, type CatalogTool } from "../data/catalog";
+/** Webtools in tabbladen, naast de vaste onderdelen van de launcher. Pure logica. */
+import { appById } from "../data/catalog";
 
-export const CATALOG_TAB = "catalog";
-/** De huisstijlmaker: een vaste tab naast de catalogus. */
-export const HUISSTIJL_TAB = "huisstijl";
+/** De vaste onderdelen. Instellingen staat achter het tandwiel. */
+export const PAGES = ["apps", "ai", "huisstijl", "settings"] as const;
+export type Page = (typeof PAGES)[number];
 
 export interface TabState {
-  /** Tool-ids van de geopende webtabs, in tabvolgorde. */
+  /** Ids van de geopende webtools, op volgorde. */
   open: string[];
-  /** CATALOG_TAB, HUISSTIJL_TAB of een tool-id uit `open`. */
+  /** Een vast onderdeel, of een id uit `open`. */
   active: string;
 }
 
-export const EMPTY_TABS: TabState = { open: [], active: CATALOG_TAB };
+export const EMPTY_TABS: TabState = { open: [], active: "apps" };
 
-/**
- * Open een tool in een tab. Staat hij al open, dan wordt die tab alleen
- * geactiveerd — nooit een tweede tab voor dezelfde tool.
- */
+/** Open een webtool. Staat hij al open, dan gaat zijn tabblad naar voren. */
 export function openTab(state: TabState, id: string): TabState {
-  return {
-    open: state.open.includes(id) ? state.open : [...state.open, id],
-    active: id,
-  };
+  return { open: state.open.includes(id) ? state.open : [...state.open, id], active: id };
 }
 
-/**
- * Sluit een tab. Sluit je de actieve tab, dan springt de focus naar de
- * rechterbuur (of anders de linker, of terug naar de catalogus) — zoals in
- * een browser.
- */
+/** Sluit een tabblad. Was het voor, dan komt de rechterbuur naar voren, of anders de linker. */
 export function closeTab(state: TabState, id: string): TabState {
   const index = state.open.indexOf(id);
   if (index === -1) return state;
-  const open = state.open.filter((t) => t !== id);
+  const open = state.open.filter((tab) => tab !== id);
   if (state.active !== id) return { open, active: state.active };
-  const neighbour = open[index] ?? open[index - 1] ?? CATALOG_TAB;
-  return { open, active: neighbour };
+  return { open, active: open[index] ?? open[index - 1] ?? "apps" };
 }
 
-/**
- * Herstel bewaarde tabs: alleen ids die nog in de catalogus staan én een
- * webadres hebben. Zo levert een hernoemde of verwijderde tool geen lege tab op.
- */
+/** Alleen webtools die nog bestaan. Wie bij de instellingen stopte, begint weer bij de apps. */
 export function restoreTabs(saved: Partial<TabState> | null): TabState {
-  const openable = new Set(tabbableTools().map((t) => t.id));
-  const open = (saved?.open ?? []).filter((id) => openable.has(id));
-  const active = saved?.active && (open.includes(saved.active) || saved.active === HUISSTIJL_TAB) ? saved.active : CATALOG_TAB;
-  return { open, active };
-}
-
-/** Tools die in een tab kunnen: alles met een webadres. */
-export function tabbableTools(): CatalogTool[] {
-  return CATALOG.filter((t) => !!t.webUrl);
-}
-
-/** De tool achter een tab-id. */
-export function toolForTab(id: string): CatalogTool | undefined {
-  return CATALOG.find((t) => t.id === id);
+  const open = (saved?.open ?? []).filter((id) => appById(id)?.webUrl);
+  const active = saved?.active ?? "";
+  return { open, active: open.includes(active) || ["ai", "huisstijl"].includes(active) ? active : "apps" };
 }

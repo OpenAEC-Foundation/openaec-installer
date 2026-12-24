@@ -13,6 +13,15 @@ export default function B2Icon({ id, size = 16 }: { id: string; size?: number })
   );
 }
 
+/** Een plus: die heeft de set niet. */
+export function Plus({ size = 16 }: { size?: number }) {
+  return (
+    <svg className="oa-icon" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
+      <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" d="M8 2.5v11M2.5 8h11" />
+    </svg>
+  );
+}
+
 /** Het GitHub-merk, zoals op de knop Broncode (Octicons, MIT). */
 export function GitHubMark({ size = 16 }: { size?: number }) {
   return (

@@ -1,34 +1,46 @@
 [package]
 name = "openaec-installer"
-version = "2026.51.1"
+version = "2026.52.0"
 description = "OpenAEC Installer — centrale hub voor het installeren, bijwerken en starten van OpenAEC Foundation tools"
 authors = ["OpenAEC Foundation"]
 license = "CC-BY-SA-4.0"
 edition = "2021"
+default-run = "openaec-installer"
 
 [lib]
 name = "openaec_installer_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+serde_json = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
 sha2 = "0.10"
 tempfile = "3"
 uuid = { version = "1", features = ["v4"] }
-tauri = { version = "2", features = [] }
+# tray-icon: aan blijven in de tray, om updates bij te houden.
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
 tauri-plugin-store = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
 # De bedrijfshuisstijl en de huisstijlmaker, overgenomen uit OpenAEC-Blueprint (scripts/sync-openaec.mjs).
 openaec-huisstijl = { path = "../crates/openaec-huisstijl" }
+# Alles is een opdracht: het scherm, de opdrachtregel, MCP en de API, ook overgenomen.
+openaec-command = { path = "../crates/openaec-command" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
-futures-util = "0.3"
+toml_edit = "0.25"
+# De instellingen van AI-programma's wijzigen zonder commentaar en opmaak te verliezen.
+jsonc-parser = { version = "0.34", features = ["cst", "serde_json", "preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "blocking"] }
 minisign-verify = "0.3"
 base64 = "0.22"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
@@ -37,13 +49,13 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
     "Win32_System_Threading",
+    "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",
     # WinVerifyTrust, voor de Authenticode-controle van gedownloade installers.
     "Win32_Security",
     "Win32_Security_Cryptography",
     "Win32_Security_WinTrust",
 ] }
-zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [profile.release]
 strip = true

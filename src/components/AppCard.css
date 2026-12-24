@@ -1,0 +1,176 @@
+.app-card > .menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.app-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--oa-radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-main:hover .app-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.app-main:focus-visible {
+  outline: 2px solid var(--oa-focus);
+  outline-offset: 4px;
+}
+
+.app-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--oa-text-secondary);
+}
+
+.app-logo img {
+  display: block;
+  object-fit: contain;
+  border-radius: 20%;
+}
+
+.app-text {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.app-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--oa-weight-semibold) var(--text-heading) / 1.4 var(--oa-font-body);
+}
+
+/* Ruimte voor de knop met drie puntjes. */
+.app-main .app-name {
+  padding-right: 26px;
+}
+
+.app-tagline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-normal);
+  line-height: 1.4;
+  color: var(--oa-text-secondary);
+}
+
+.app-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--oa-text-secondary);
+  white-space: nowrap;
+}
+
+.app-meta b {
+  font-weight: var(--oa-weight-semibold);
+  color: var(--oa-text);
+}
+
+.app-version {
+  font-family: var(--oa-font-numbers);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-version b {
+  font-weight: var(--oa-weight-regular);
+  color: var(--oa-accent-text);
+}
+
+.app-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  min-height: 36px;
+}
+
+.app-foot > .app-version {
+  font-size: var(--text-small);
+  color: var(--oa-text-secondary);
+}
+
+.app-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.app-buttons .oa-button {
+  justify-content: center;
+  height: 36px;
+  min-width: 80px;
+  font-weight: var(--oa-weight-medium);
+}
+
+/* Op een geïnstalleerde app, en zolang er iets loopt, vullen de knoppen de hele breedte. */
+.app-buttons--wide {
+  flex: 1;
+}
+
+.app-buttons--wide > * {
+  flex: 1 1 auto;
+}
+
+.app-buttons--wide > .app-progress + .oa-button {
+  flex: none;
+}
+
+.app-progress {
+  display: grid;
+  gap: 6px;
+  min-width: 176px;
+  font-size: var(--text-small);
+  line-height: 1.3;
+  color: var(--oa-text-secondary);
+}
+
+.oa-progress > .indeterminate {
+  width: 35%;
+  animation: progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+.app-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-small);
+  line-height: 1.45;
+  color: var(--oa-text-secondary);
+}
+
+.app-message > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.app-message--error {
+  color: var(--oa-error);
+}

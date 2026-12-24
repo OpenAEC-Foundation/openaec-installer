@@ -4,7 +4,7 @@
 # De installer leest dat ene bestand in plaats van per tool de GitHub API, die
 # zonder account 60 aanvragen per uur per netwerk toestaat. Deze workflow leest
 # de releases met zijn eigen token, elk kwartier en na een wijziging van de
-# catalogus. Zie scripts/build-feed.mjs en src-tauri/src/github.rs.
+# catalogus. Zie scripts/build-feed.mjs en src-tauri/src/release.rs.
 name: Release feed
 
 on:
@@ -13,7 +13,7 @@ on:
   push:
     branches: [main]
     paths:
-      - src/data/catalog.ts
+      - src/data/catalog.json
       - scripts/build-feed.mjs
       - .github/workflows/release-feed.yml
   release:
