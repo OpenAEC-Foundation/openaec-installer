@@ -5,7 +5,7 @@
 //! waar de open app zelf op luistert.
 
 use serde_json::{json, Value};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub struct Calc {
     client: reqwest::blocking::Client,
@@ -13,6 +13,9 @@ pub struct Calc {
     key: String,
 }
 
+/// Zo lang wacht een vraag bij het starten, voor de volgende komt.
+const AGAIN: Duration = Duration::from_secs(3);
+const GONE: &str = "The app closed the connection.";
 const RUN: &str = "calc_command_run";
 const SEARCH: &str = "calc_command_search";
 
@@ -32,8 +35,19 @@ impl Calc {
                 Ok(result) => text(result),
                 Err(why) => json!({ "content": [{ "type": "text", "text": why }], "isError": true }),
             }),
-            // Laat meteen merken of de sleutel klopt.
-            _ => self.search(&json!({}), limit).map(|_| json!({})),
+            _ => self.wait(limit).map(|_| json!({})),
+        }
+    }
+
+    /// Haar poort is er eerder dan haar scherm, en een vraag die te vroeg komt, raakt daar
+    /// kwijt. Daarom vraagt de launcher om de lijst tot er een antwoord is.
+    fn wait(&self, limit: Duration) -> Result<Value, String> {
+        let until = Instant::now() + limit;
+        loop {
+            match self.search(&json!({}), AGAIN) {
+                Err(why) if why == GONE && Instant::now() < until => std::thread::sleep(Duration::from_millis(300)),
+                answer => return answer,
+            }
         }
     }
 
@@ -56,7 +70,7 @@ impl Calc {
     fn tool(&self, name: &str, arguments: &Value, limit: Duration) -> Result<Result<Value, String>, String> {
         let arguments = if arguments.is_object() { arguments.clone() } else { json!({}) };
         let body = json!({ "action": "calc.tool", "params": { "name": name, "args": arguments } });
-        let response = self.client.post(&self.url).timeout(limit).bearer_auth(&self.key).json(&body).send().map_err(|_| "The app closed the connection.")?;
+        let response = self.client.post(&self.url).timeout(limit).bearer_auth(&self.key).json(&body).send().map_err(|_| GONE)?;
         let status = response.status();
         let mut answer: Value = response.json().unwrap_or_default();
         if answer["success"] == true {
@@ -66,5 +80,29 @@ impl Calc {
             Some(why) if status.as_u16() != 401 => Ok(Err(why.into())),
             _ => Err(format!("The app refused the connection ({status}).")),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    #[test]
+    fn asks_again_until_the_app_is_ready() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            // De eerste vraag raakt kwijt.
+            drop(listener.accept());
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let _ = stream.read(&mut [0; 4096]);
+                let body = r#"{"success":true,"result":{"commands":[{"id":"row.add"}],"names":["row.add"]}}"#;
+                write!(stream, "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+            }
+        });
+        let calc = Calc::new(reqwest::blocking::Client::builder().no_proxy().build().unwrap(), port, "k".into());
+        assert_eq!(calc.answer("initialize", &json!({}), Duration::from_secs(10)), Ok(json!({})));
     }
 }
