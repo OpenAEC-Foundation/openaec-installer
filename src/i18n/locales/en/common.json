@@ -91,6 +91,7 @@
     "notInstalled": "This app is not on this computer.",
     "programGone": "The program is gone. Install the app again.",
     "open": "This app is open. Save your work and close it first.",
+    "unsavedInBackground": "This app is working in the background and has work it cannot save anywhere. Nothing was changed. Open the app, save that work and close it.",
     "cannotTell": "It is not clear whether this app is open, so nothing was changed. Use the settings of Windows.",
     "stillRemoving": "Removing did not finish. Look in the settings of Windows.",
     "managedElsewhere": "This launcher was installed in another way. Update it there.",

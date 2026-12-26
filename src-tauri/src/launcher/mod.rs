@@ -411,10 +411,10 @@ impl Launcher {
         while let Some((id, version)) = next() {
             lock(&self.state).tried.insert((id.clone(), version.clone()));
             let result = self.update(&id, Who::Nobody);
-            if matches!(result, Err(Problem::Open | Problem::Busy | Problem::OtherSetup | Problem::Offline | Problem::Github { .. } | Problem::RateLimited { .. })) {
+            if matches!(result, Err(Problem::Open | Problem::UnsavedInBackground | Problem::Busy | Problem::OtherSetup | Problem::Offline | Problem::Github { .. } | Problem::RateLimited { .. })) {
                 self.change(|s| {
                     s.last.remove(&id);
-                    if result == Err(Problem::Open) {
+                    if matches!(result, Err(Problem::Open | Problem::UnsavedInBackground)) {
                         s.held.entry((id.clone(), version.clone())).or_insert(self.world.now());
                     }
                 });
@@ -658,10 +658,11 @@ impl Job<'_> {
     /// De beurt om een setup te starten, en of er op de app gewacht is. Een setup sluit een
     /// app die openstaat, en dan gaat open werk verloren. Daarom kijkt dit nog een keer als
     /// het de beurt heeft: iemand kan de app tijdens een andere setup geopend hebben.
-    /// Zonder `wait` is een open app een fout.
+    /// Zonder `wait` is een open app een fout. Wat zonder venster draait, bewaart en stopt.
     fn when_closed(&self, programs: &[PathBuf], wait: bool) -> Result<(Box<dyn Any>, bool), Problem> {
         let world = &self.launcher.world;
         let mut waited = false;
+        world.stop_headless(self.app)?;
         loop {
             self.go_on()?;
             if self.is_open(programs) {
@@ -671,6 +672,7 @@ impl Job<'_> {
                 waited = true;
                 self.step(Step::Waiting);
             } else if let Some(turn) = world.turn() {
+                world.stop_headless(self.app)?;
                 if !self.is_open(programs) {
                     return Ok((turn, waited));
                 }

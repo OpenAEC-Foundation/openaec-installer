@@ -15,6 +15,7 @@
 use super::calc;
 use super::commands::Commands;
 use super::App;
+use crate::problem::Problem;
 use openaec_command::link::WhenClosed;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -30,6 +31,8 @@ const START: Duration = Duration::from_secs(60);
 const LIST: Duration = Duration::from_secs(20);
 /// Zo lang krijgt een server zonder venster om zelf te stoppen.
 const STOP: Duration = Duration::from_secs(2);
+/// Zo lang krijgt een app zonder venster om af te maken waar ze mee bezig is en te bewaren.
+const STOP_HEADLESS: Duration = Duration::from_secs(90);
 /// Zo lang mag één opdracht duren: een groot model openen of een pdf maken kost tijd.
 const CALL: Duration = Duration::from_secs(600);
 
@@ -199,6 +202,42 @@ pub fn listed(app: &App) -> Option<Commands> {
     let _ = child.kill();
     let _ = child.wait();
     Commands::from_cli(app, &text.ok()?)
+}
+
+/// Laat een app die zonder venster draait haar werk bewaren en stoppen. Draait ze niet, dan
+/// is dat ook goed. Een oudere app kent deze vraag niet (status 2) en heeft er dan ook geen.
+pub fn stop_headless(app: &App) -> Result<(), Problem> {
+    let Some(mut command) = cli(app) else { return Ok(()) };
+    let program = PathBuf::from(command.get_program());
+    command.args(["headless", "--stop"]);
+    stop_with(command, STOP_HEADLESS)?;
+    // Het programma sluit een tel nadat alles bewaard is, en Windows vervangt het eerder niet.
+    let until = Instant::now() + STOP;
+    while Instant::now() < until && crate::system::is_running(&program) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(())
+}
+
+fn stop_with(mut command: Command, limit: Duration) -> Result<(), Problem> {
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    crate::system::own_environment(&mut command);
+    no_console(&mut command);
+    let mut child = command.spawn().map_err(|e| Problem::failed("headless --stop", e))?;
+    let until = Instant::now() + limit;
+    loop {
+        match child.try_wait().map_err(|e| Problem::failed("headless --stop", e))? {
+            Some(status) if matches!(status.code(), Some(0 | 2)) => return Ok(()),
+            Some(_) => return Err(Problem::UnsavedInBackground),
+            None if Instant::now() >= until => {
+                // Alleen de vraag stopt; de app zelf werkt door.
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(Problem::UnsavedInBackground);
+            }
+            None => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
 }
 
 /// Is de lijst van deze app te lezen zonder dat er een venster opengaat?
@@ -544,5 +583,24 @@ pub mod tests {
         good.notify("notifications/initialized").unwrap();
         assert_eq!(good.tools().unwrap(), [json!({ "name": "a" })]);
         assert!(connect("wrong").request("initialize", json!({}), START).unwrap_err().contains("401"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stops_a_server_without_a_window_only_when_its_work_is_saved() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let app = App { id: "x".into(), name: "X".into(), exe: dir.path().join("x"), key: None, cli: Some("x-cli".into()) };
+        // Zonder eigen programma voor de opdrachtregel valt er niets te stoppen.
+        assert_eq!(stop_headless(&app), Ok(()));
+        let file = dir.path().join("x-cli");
+        for (exit, expected) in [(0, Ok(())), (2, Ok(())), (1, Err(Problem::UnsavedInBackground))] {
+            std::fs::write(&file, format!("#!/bin/sh\n[ \"$*\" = 'headless --stop' ] || exit 9\nexit {exit}\n")).unwrap();
+            std::fs::set_permissions(&file, PermissionsExt::from_mode(0o755)).unwrap();
+            assert_eq!(stop_headless(&app), expected);
+        }
+        let mut slow = Command::new("sleep");
+        slow.arg("5");
+        assert_eq!(stop_with(slow, Duration::from_millis(100)), Err(Problem::UnsavedInBackground));
     }
 }

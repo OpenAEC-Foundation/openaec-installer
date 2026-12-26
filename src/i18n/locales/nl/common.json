@@ -91,6 +91,7 @@
     "notInstalled": "Deze app staat niet op deze computer.",
     "programGone": "Het programma staat er niet meer. Installeer de app opnieuw.",
     "open": "Deze app staat open. Bewaar je werk en sluit de app eerst.",
+    "unsavedInBackground": "Deze app werkt op de achtergrond en kan een deel van het werk nergens bewaren. Er is niets veranderd. Open de app, bewaar dat werk en sluit haar.",
     "cannotTell": "Niet te zien of deze app openstaat, dus er is niets veranderd. Regel het via de instellingen van Windows.",
     "stillRemoving": "Het verwijderen is niet afgerond. Kijk in de instellingen van Windows.",
     "managedElsewhere": "Deze launcher is op een andere manier geïnstalleerd. Werk hem daar bij.",

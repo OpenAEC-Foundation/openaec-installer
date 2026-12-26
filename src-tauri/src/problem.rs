@@ -39,6 +39,8 @@ pub enum Problem {
     ProgramGone,
     /// De app staat open.
     Open,
+    /// De app draait zonder venster en heeft werk dat ze nergens kwijt kan.
+    UnsavedInBackground,
     /// Niet te zien of de app openstaat.
     CannotTell,
     /// De uninstaller is nog niet klaar.
@@ -97,6 +99,7 @@ impl fmt::Display for Problem {
             Self::NotInstalled => write!(f, "This app is not installed."),
             Self::ProgramGone => write!(f, "The program of this app was not found."),
             Self::Open => write!(f, "This app is open. Ask the person to save their work and close it."),
+            Self::UnsavedInBackground => write!(f, "This app works in the background and has work it could not save, so nothing was changed. Ask the person to open the app, save that work and close it."),
             Self::CannotTell => write!(f, "It is not clear whether this app is open, so nothing was changed. Use the settings of Windows."),
             Self::StillRemoving => write!(f, "The uninstaller did not finish. Look in the settings of Windows."),
             Self::ManagedElsewhere => write!(f, "This launcher was installed in another way and is updated there."),
