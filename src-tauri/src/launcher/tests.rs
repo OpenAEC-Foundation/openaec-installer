@@ -21,6 +21,8 @@ struct Pc {
     log: Vec<String>,
     download: Option<Problem>,
     install: Option<Problem>,
+    /// Draait zonder venster, en of ze haar werk kwijt kan.
+    headless: Option<bool>,
     /// Zo vaak is een andere setup nog bezig; daarna gaat dit programma open.
     others: u32,
     opened_meanwhile: Option<&'static str>,
@@ -133,6 +135,17 @@ impl World for Fake {
         Box::new(())
     }
 
+    fn stop_headless(&self, _: &App) -> Result<(), Problem> {
+        let mut pc = self.pc();
+        match pc.headless {
+            Some(false) => return Err(Problem::UnsavedInBackground),
+            Some(true) => pc.log.push("saved".into()),
+            None => {}
+        }
+        pc.headless = None;
+        Ok(())
+    }
+
     fn tell_ai(&self, _: &Installed) {}
 
     fn now(&self) -> u64 {
@@ -210,6 +223,27 @@ fn waits_until_the_person_closed_the_app_and_opens_it_again() {
     let fake = with(one());
     assert_eq!(fake.launcher().update(APP, Who::Person), updated(false));
     assert_eq!(fake.log(), ["download exe-2.0", "install exe-2.0"]);
+}
+
+#[test]
+fn work_without_a_window_is_saved_first() {
+    for who in [Who::Person, Who::Nobody] {
+        let fake = with(one());
+        let launcher = fake.launcher();
+        fake.pc().headless = Some(true);
+        assert_eq!(launcher.update(APP, who), updated(false));
+        assert_eq!(fake.log(), ["download exe-2.0", "saved", "install exe-2.0"]);
+        fake.pc().headless = Some(true);
+        assert_eq!(launcher.uninstall(APP), Ok(Done::Removed));
+        assert_eq!(fake.log(), ["saved", "uninstall C:/calc.exe"]);
+        // Kan ze het nergens kwijt, dan blijft alles zoals het is.
+        let fake = with(one());
+        let launcher = fake.launcher();
+        fake.pc().headless = Some(false);
+        assert_eq!(launcher.update(APP, who), Err(Problem::UnsavedInBackground));
+        assert_eq!(launcher.uninstall(APP), Err(Problem::UnsavedInBackground));
+        assert_eq!(fake.log(), ["download exe-2.0"]);
+    }
 }
 
 #[test]

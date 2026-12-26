@@ -334,6 +334,13 @@ pub fn pause(id: &str, programs: &[PathBuf]) -> Pause {
     pause
 }
 
+/// Laat het deel van de app dat zonder venster draait, bewaren en stoppen. Ook als AI uit
+/// staat: een script van de gebruiker kan het gestart hebben.
+pub fn stop_headless(id: &str) -> Result<(), Problem> {
+    let settings = Settings::load().unwrap_or_default();
+    settings.apps.iter().find(|a| a.id == id).map_or(Ok(()), apps::stop_headless)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

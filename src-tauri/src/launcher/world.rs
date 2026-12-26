@@ -39,6 +39,8 @@ pub trait World: Send + Sync {
     fn claim(&self, app: &App) -> Result<Box<dyn Any>, Problem>;
     /// Zolang dit bestaat, gebruikt een AI de app niet.
     fn keep_ai_away(&self, app: &App, programs: &[PathBuf]) -> Box<dyn Any>;
+    /// Laat de app bewaren en stoppen als ze zonder venster draait.
+    fn stop_headless(&self, app: &App) -> Result<(), Problem>;
     /// Laat de verbinding met AI weten welke apps er staan.
     fn tell_ai(&self, installed: &Installed);
     /// Seconden sinds 1970.
@@ -147,6 +149,10 @@ impl World for Computer {
 
     fn keep_ai_away(&self, app: &App, programs: &[PathBuf]) -> Box<dyn Any> {
         Box::new(ai::pause(&app.id, programs))
+    }
+
+    fn stop_headless(&self, app: &App) -> Result<(), Problem> {
+        ai::stop_headless(&app.id)
     }
 
     fn tell_ai(&self, installed: &Installed) {
