@@ -34,6 +34,8 @@ pub enum Problem {
     /// Hiervoor vraagt Windows een beheerder, en er kijkt niemand mee.
     NeedsAdmin,
     SetupFailed { exit: u32 },
+    /// Het verwijderen stopte: Windows kreeg geen toestemming, of er ging iets mis.
+    NotRemoved { exit: u32 },
     NotInstalled,
     /// Het programma staat er niet meer.
     ProgramGone,
@@ -95,9 +97,10 @@ impl fmt::Display for Problem {
             Self::Cancelled => write!(f, "Cancelled. Nothing was changed."),
             Self::Busy => write!(f, "This app is already being installed, updated or removed."),
             Self::OtherSetup => write!(f, "Another installation is running on this computer. Try again when it is done."),
-            Self::NoPermission => write!(f, "The person did not give permission to install."),
+            Self::NoPermission => write!(f, "Windows got no permission for this, so it did not go on."),
             Self::NeedsAdmin => write!(f, "Windows asks an administrator before it updates this app, so it was skipped. Update it on its own, or let the user do it in the OpenAEC Installer."),
             Self::SetupFailed { exit } => write!(f, "The setup stopped with code {exit}."),
+            Self::NotRemoved { exit } => write!(f, "The app was not removed (code {exit}). If the person answered No when Windows asked for permission, try again and let them answer Yes."),
             Self::NotInstalled => write!(f, "This app is not installed."),
             Self::ProgramGone => write!(f, "The program of this app was not found."),
             Self::Open => write!(f, "This app is open. Ask the person to save their work and close it."),

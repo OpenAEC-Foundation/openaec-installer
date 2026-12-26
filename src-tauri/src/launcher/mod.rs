@@ -429,7 +429,8 @@ impl Launcher {
         let app = known(id)?;
         self.work(app, Step::Removing, |job| {
             self.scan();
-            let copies = job.copies();
+            let mut copies = job.copies();
+            copies.sort_by_key(asks_first);
             ours(&copies)?;
             let programs = programs(&copies)?;
             let _away = self.world.keep_ai_away(app, &programs);
@@ -516,6 +517,11 @@ impl Launcher {
 
 fn known(id: &str) -> Result<&'static App, Problem> {
     catalog::app(id).ok_or_else(|| Problem::UnknownApp { id: id.into() })
+}
+
+/// Waarvoor Windows toestemming vraagt, gaat voor: na een Nee is er dan nog niets veranderd.
+fn asks_first(installation: &Installation) -> bool {
+    installation.scope != crate::setup::Scope::Machine
 }
 
 /// Kan de launcher deze app bijwerken of verwijderen?
@@ -616,7 +622,8 @@ impl Job<'_> {
         let release = self.release(who == Who::FromApp)?;
         let (plan, outdated) = {
             let state = lock(&self.launcher.state);
-            let plan: Vec<(Installation, File)> = state.updatable(&self.app.id).into_iter().map(|(i, f)| (i.clone(), f.clone())).collect();
+            let mut plan: Vec<(Installation, File)> = state.updatable(&self.app.id).into_iter().map(|(i, f)| (i.clone(), f.clone())).collect();
+            plan.sort_by_key(|(installation, _)| asks_first(installation));
             (plan, !state.outdated(&self.app.id).is_empty())
         };
         if plan.is_empty() {

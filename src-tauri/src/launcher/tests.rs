@@ -226,6 +226,19 @@ fn waits_until_the_person_closed_the_app_and_opens_it_again() {
 }
 
 #[test]
+fn what_needs_permission_goes_first() {
+    let two = || with(vec![copy("1.0", "C:/mine.exe", Scope::User, Setup::Nsis), copy("1.0", "C:/all.exe", Scope::Machine, Setup::Msi)]);
+    let fake = two();
+    assert_eq!(fake.launcher().uninstall(APP), Ok(Done::Removed));
+    assert_eq!(fake.log(), ["uninstall C:/all.exe", "uninstall C:/mine.exe"]);
+    let fake = two();
+    let launcher = fake.launcher();
+    fake.pc().install = Some(Problem::NoPermission);
+    assert_eq!(launcher.update(APP, Who::Person), Err(Problem::NoPermission));
+    assert_eq!(fake.log(), ["download msi-2.0", "install msi-2.0"]);
+}
+
+#[test]
 fn work_without_a_window_is_saved_first() {
     for who in [Who::Person, Who::Nobody] {
         let fake = with(one());
@@ -360,7 +373,7 @@ fn every_old_installation_with_its_own_kind_of_setup() {
     let launcher = fake.launcher();
     assert_eq!(view(&launcher, APP).version.as_deref(), Some("1.0"));
     assert_eq!(launcher.update(APP, Who::Person), updated(false));
-    assert_eq!(fake.log(), ["download exe-2.0", "install exe-2.0", "download msi-2.0", "install msi-2.0"]);
+    assert_eq!(fake.log(), ["download msi-2.0", "install msi-2.0", "download exe-2.0", "install exe-2.0"]);
     // Past er geen setup bij een van de twee, dan gebeurt er niets.
     let fake = with(one());
     fake.pc().releases.get_mut(APP).unwrap().as_mut().unwrap().files.remove(0);
@@ -530,7 +543,7 @@ fn removes_every_installation_but_never_an_open_app() {
     assert_eq!(launcher.uninstall(APP), Err(Problem::Open));
     fake.pc().clock += Duration::from_secs(10);
     assert_eq!(launcher.uninstall(APP), Ok(Done::Removed));
-    assert_eq!(fake.log(), ["uninstall C:/a.exe", "uninstall C:/b.exe"]);
+    assert_eq!(fake.log(), ["uninstall C:/b.exe", "uninstall C:/a.exe"]);
     assert_eq!(launcher.uninstall(APP), Err(Problem::NotInstalled));
     assert!(view(&launcher, APP).last.is_some());
     // Ze staat er weer, buiten de launcher om: dan is dat oud nieuws.
