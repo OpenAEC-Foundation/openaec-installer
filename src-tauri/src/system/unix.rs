@@ -12,6 +12,10 @@ pub fn detach(command: &mut Command) {
 /// Uit een AppImage wijst een deel van de omgeving naar bibliotheken in die AppImage. Een
 /// ander programma, zoals een app uit flatpak, moet die van de computer zelf gebruiken.
 pub fn own_environment(command: &mut Command) {
+    #[cfg(target_os = "linux")]
+    for (name, value) in screen() {
+        command.env(name, value);
+    }
     for name in ["APPIMAGE", "APPDIR", "ARGV0", "OWD"] {
         command.env_remove(name);
     }
@@ -23,6 +27,32 @@ pub fn own_environment(command: &mut Command) {
             None => continue,
         };
     }
+}
+
+/// Een agent die op de achtergrond draait, geeft geen scherm mee, en dan kan een app niet open.
+/// De sessie van de gebruiker weet welk scherm het is.
+#[cfg(target_os = "linux")]
+fn screen() -> &'static [(String, String)] {
+    static SCREEN: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    SCREEN.get_or_init(|| {
+        if ["DISPLAY", "WAYLAND_DISPLAY"].iter().any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty())) {
+            return Vec::new();
+        }
+        let mut ask = Command::new("systemctl");
+        ask.args(["--user", "show-environment"]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        if std::env::var_os("XDG_RUNTIME_DIR").is_none() {
+            // SAFETY: leest alleen het nummer van de gebruiker.
+            ask.env("XDG_RUNTIME_DIR", format!("/run/user/{}", unsafe { libc::getuid() }));
+        }
+        ask.output().map(|answer| screen_in(&String::from_utf8_lossy(&answer.stdout))).unwrap_or_default()
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn screen_in(environment: &str) -> Vec<(String, String)> {
+    const NAMES: [&str; 7] = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP", "DBUS_SESSION_BUS_ADDRESS"];
+    // Een waarde met vreemde tekens staat er als `$'…'`; die komt hier niet voor.
+    environment.lines().filter_map(|line| line.split_once('=')).filter(|(name, value)| NAMES.contains(name) && !value.starts_with("$'")).map(|(name, value)| (name.into(), value.into())).collect()
 }
 
 /// Een lijst paden zonder die in deze map; `None` als er geen in staat.
@@ -97,6 +127,13 @@ mod tests {
         assert!(inherits());
         keep_pipes_private();
         assert!(!inherits());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn takes_the_screen_of_the_session() {
+        let found = screen_in("HOME=/home/x\nDISPLAY=:0\nXAUTHORITY=/run/user/1000/xauth_a\nWAYLAND_DISPLAY=$'odd'\nSECRET=y\n");
+        assert_eq!(found, [("DISPLAY".into(), ":0".into()), ("XAUTHORITY".into(), "/run/user/1000/xauth_a".into())]);
     }
 
     #[test]
