@@ -26,11 +26,13 @@ use std::time::{Duration, Instant};
 
 /// Zo lang mag een tool doen over starten. Langer dan de 45 seconden die een
 /// `<app>-cli` zelf op zijn app wacht.
-const START: Duration = Duration::from_secs(60);
+pub const START: Duration = Duration::from_secs(60);
 /// Zo lang mag een `<app>-cli` doen over zijn lijst met opdrachten.
 const LIST: Duration = Duration::from_secs(20);
 /// Zo lang krijgt een server zonder venster om zelf te stoppen.
 const STOP: Duration = Duration::from_secs(2);
+/// Zo lang na het starten hoort een app er in elk geval te staan.
+const SETTLE: Duration = Duration::from_secs(5);
 /// Zo lang krijgt een app zonder venster om af te maken waar ze mee bezig is en te bewaren.
 const STOP_HEADLESS: Duration = Duration::from_secs(90);
 /// Zo lang mag één opdracht duren: een groot model openen of een pdf maken kost tijd.
@@ -162,7 +164,7 @@ impl Endpoint {
             Self::Planner => "Ask the user to turn on two settings under Settings > Advanced in Open Planner Studio: Allow MCP connection, and Start bridge automatically.",
             Self::CalcSheet => "Ask the user to turn on the server under Settings > API and AI assistant in Open CalcSheet Studio.",
             Self::Pdf => "Ask the user to turn on the AI connection in the settings of Open PDF Studio.",
-            Self::Calc => "It may be too old; ask the user to update it in the OpenAEC Installer.",
+            Self::Calc => "Ask the user to close it and open it again, or to update it in the OpenAEC Installer.",
         }
     }
 }
@@ -249,12 +251,28 @@ pub fn quiet(app: &App) -> bool {
     }
 }
 
+/// Waarom een AI nu niet in deze app kan, met wat de gebruiker eraan kan doen. Een app die
+/// dicht is, gaat open zodra dat nodig is.
+pub fn refuses(app: &App) -> Option<String> {
+    let name = &app.name;
+    let open = || crate::system::is_running(&app.exe);
+    match reach(app) {
+        None => Some(format!("{name} has no AI connection yet.")),
+        // De app draait maar één keer: een tweede start geeft alleen een seintje aan het open
+        // venster en stopt.
+        Some(Reach::Window(_)) if open() => Some(format!("{name} is already open, and an AI can only work in it when the AI opens it. Ask the user to save their work and close {name}, then try again.")),
+        Some(Reach::Http(endpoint)) if endpoint.open().is_none() && open() => Some(format!("{name} is open, but it does not let an AI in. {}", endpoint.hint())),
+        _ => None,
+    }
+}
+
 /// Een open verbinding met de MCP-server van een tool.
 pub struct Connection {
     line: Line,
     next: u64,
     /// Er ging iets mis met de verbinding zelf; de volgende vraag maakt een nieuwe.
     lost: bool,
+    patience: Duration,
 }
 
 enum Line {
@@ -290,28 +308,25 @@ impl Drop for Connection {
 impl Connection {
     /// `closed`: wat er gebeurt als de app dicht is. Een `<app>-cli` leest dat zelf. De
     /// andere kunnen niet zonder venster in hun eigen bestanden werken; die gaan open.
-    pub fn open(app: &App, closed: WhenClosed) -> Result<Self, String> {
+    /// `patience`: zo lang mag de app over haar eerste antwoorden doen.
+    pub fn open(app: &App, closed: WhenClosed, patience: Duration) -> Result<Self, String> {
         let name = &app.name;
         if closed == WhenClosed::Error && !matches!(reach(app), Some(Reach::Cli) | None) && !crate::system::is_running(&app.exe) {
             return Err(format!("{name} is closed, and the user wants to open apps themselves. Ask the user to open {name}, then try again."));
         }
-        let line = match reach(app).ok_or_else(|| format!("{name} has no AI connection yet."))? {
+        if let Some(why) = refuses(app) {
+            return Err(why);
+        }
+        let line = match reach(app).ok_or("The app is gone.")? {
             Reach::Cli => stdio(cli(app).ok_or("The app is gone.")?.arg("mcp"), name, false)?,
             Reach::Stdio(argument) => stdio(Command::new(&app.exe).arg(argument), name, false)?,
-            Reach::Window(argument) => {
-                // De app draait maar één keer: een tweede start geeft alleen een
-                // seintje aan het open venster en stopt.
-                if crate::system::is_running(&app.exe) {
-                    return Err(format!("{name} is already open, and an AI can only work in it when the AI opens it. Ask the user to save their work and close {name}, then try again."));
-                }
-                stdio(Command::new(&app.exe).arg(argument), name, true)?
-            }
+            Reach::Window(argument) => stdio(Command::new(&app.exe).arg(argument), name, true)?,
             Reach::Beside(program) => stdio(&mut Command::new(app.exe.with_file_name(program)), name, false)?,
             Reach::Http(endpoint) => http(app, endpoint)?,
         };
-        let mut connection = Self { line, next: 0, lost: false };
+        let mut connection = Self { line, next: 0, lost: false, patience };
         let hello = json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "openaec-installer", "version": env!("CARGO_PKG_VERSION") } });
-        connection.request("initialize", hello, START).map_err(|e| format!("{name} did not answer: {e} It may be too old; ask the user to update it in the OpenAEC Installer."))?;
+        connection.request("initialize", hello, patience).map_err(|e| format!("{name} did not answer: {e} Ask the user to close it and open it again, or to update it in the OpenAEC Installer."))?;
         connection.notify("notifications/initialized")?;
         Ok(connection)
     }
@@ -330,7 +345,7 @@ impl Connection {
         let mut tools = Vec::new();
         let mut params = json!({});
         loop {
-            let mut page = self.request("tools/list", params, START)?;
+            let mut page = self.request("tools/list", params, self.patience)?;
             if let Value::Array(list) = page["tools"].take() {
                 tools.extend(list);
             }
@@ -464,15 +479,15 @@ fn stdio(command: &mut Command, name: &str, window: bool) -> Result<Line, String
 fn http(app: &App, endpoint: Endpoint) -> Result<Line, String> {
     let mut found = endpoint.open();
     if found.is_none() {
-        if crate::system::is_running(&app.exe) {
-            return Err(format!("{} is open, but it does not let an AI in. {}", app.name, endpoint.hint()));
-        }
         let start = |flag: &Option<String>| crate::system::start_with(&app.exe, flag.as_deref().as_slice()).map_err(|e| format!("{} did not start: {e}", app.name));
         let mut flag = endpoint.flag();
         start(&flag)?;
-        let until = Instant::now() + START;
-        while found.is_none() && Instant::now() < until {
+        let since = Instant::now();
+        while found.is_none() && since.elapsed() < START {
             std::thread::sleep(Duration::from_millis(500));
+            if since.elapsed() > SETTLE && !crate::system::is_running(&app.exe) {
+                return Err(format!("{} was started, but it closed again. It needs the screen of the user; ask them to open it, then try again.", app.name));
+            }
             // Wat hij kan, schrijft een app pas op als hij voor het eerst openstaat. Een
             // tweede start komt bij het open venster aan.
             if flag.is_none() {
@@ -577,6 +592,7 @@ pub mod tests {
             line: Line::Http { client: reqwest::blocking::Client::builder().no_proxy().build().unwrap(), url: format!("http://127.0.0.1:{port}/mcp"), token: Some(token.into()), session: None },
             next: 0,
             lost: false,
+            patience: START,
         };
         let mut good = connect("key");
         good.request("initialize", json!({}), START).unwrap();

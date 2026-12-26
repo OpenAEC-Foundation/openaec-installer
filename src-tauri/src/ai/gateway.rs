@@ -6,7 +6,7 @@
 //! de opdrachten van alle apps tegelijk, en opdrachten uitvoeren. Zelf voegt hij
 //! geen opdrachten toe: hij zoekt ze en geeft ze door.
 
-use super::apps::{listed, quiet, reach, Connection, Reach};
+use super::apps::{listed, quiet, reach, refuses, Connection, Reach, START};
 use super::commands::{self, Commands};
 use super::{App, Settings};
 use openaec_command::link::WhenClosed;
@@ -16,7 +16,7 @@ use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 /// Zoveel treffers geeft een zoekvraag als de AI niets zegt.
@@ -28,6 +28,11 @@ const INSTRUCTIONS: &str = "OpenAEC gives you the building software installed on
 Everything an app can do is a command. Find commands in all apps at once with openaec_command_search, in English, then run them with openaec_command_run. \
 openaec_apps lists the apps you may use.";
 
+/// Zo lang wacht zoeken in alle apps op een app waarvan de opdrachten nog niet bekend zijn.
+const SEARCH: Duration = Duration::from_secs(10);
+/// Zo lang slaat het daarna een app over die daar te lang over deed.
+const SKIP: Duration = Duration::from_secs(120);
+const SKIP_FROM: Duration = Duration::from_secs(5);
 /// Zo vaak kijkt de server of hij een app los moet laten.
 pub const WATCH: Duration = Duration::from_secs(1);
 
@@ -45,6 +50,8 @@ struct Gateway {
     /// Vraag de gebruiker of dit AI-programma erbij mag.
     ask: Box<dyn Fn(&str) + Send + Sync>,
     asked: AtomicBool,
+    /// Apps die niet op tijd antwoordden bij het zoeken in alle apps: sinds wanneer, en waarom.
+    silent: Mutex<HashMap<String, (Instant, String)>>,
 }
 
 /// Draait tot het AI-programma de verbinding sluit.
@@ -91,7 +98,7 @@ pub fn call(tool: &str, arguments: &Value) -> Result<String, String> {
 
 impl Gateway {
     fn new(settings: impl Fn() -> Settings + Send + Sync + 'static, folder: Option<PathBuf>) -> Self {
-        Self { settings: Box::new(settings), links: Mutex::default(), known: Mutex::default(), folder, client: Mutex::default(), ask: Box::new(|_| {}), asked: AtomicBool::new(false) }
+        Self { settings: Box::new(settings), links: Mutex::default(), known: Mutex::default(), folder, client: Mutex::default(), ask: Box::new(|_| {}), asked: AtomicBool::new(false), silent: Mutex::default() }
     }
 
     /// Sluit wat voor een AI gestart is.
@@ -160,8 +167,18 @@ impl Gateway {
         let app = |id: &str| allowed(&settings, id);
         match tool {
             "openaec_apps" => {
-                let apps: Vec<Value> = settings.allowed().map(|a| json!({ "app": a.id, "name": a.name, "available": reach(a).is_some() })).collect();
-                Ok(answer(json!({ "apps": apps, "note": "An app with available: false is installed but has no AI connection yet. A closed app starts by itself when you run a command." })))
+                let apps: Vec<Value> = settings
+                    .allowed()
+                    .map(|a| {
+                        let why = refuses(a);
+                        let mut app = json!({ "app": a.id, "name": a.name, "available": why.is_none() });
+                        if let Some(why) = why {
+                            app["why"] = why.into();
+                        }
+                        app
+                    })
+                    .collect();
+                Ok(answer(json!({ "apps": apps, "note": "why says what keeps you out of an app now. A closed app starts by itself when you run a command." })))
             }
             "openaec_command_search" => {
                 let words = text("search").unwrap_or("");
@@ -187,9 +204,10 @@ impl Gateway {
     /// geen vensters.
     fn search_all(&self, settings: &Settings, words: &str, max: usize) -> Value {
         let apps: Vec<&App> = settings.allowed().filter(|a| reach(a).is_some() && !settings.paused.contains(&a.id)).collect();
-        // Tegelijk, zodat een app die niet antwoordt de andere niet ophoudt.
+        // Tegelijk, en een app die net niet antwoordde slaat hij even over: één vastgelopen
+        // app houdt het zoeken in de andere niet op.
         let read: Vec<Result<Arc<Commands>, String>> = std::thread::scope(|scope| {
-            let reading: Vec<_> = apps.iter().map(|app| scope.spawn(|| self.commands(app, false))).collect();
+            let reading: Vec<_> = apps.iter().map(|app| scope.spawn(|| self.commands_quietly(app))).collect();
             reading.into_iter().map(|r| r.join().unwrap_or_else(|_| Err("Its commands could not be read.".into()))).collect()
         });
         let known: Vec<(&str, &Commands)> = apps.iter().zip(&read).filter_map(|(app, r)| Some((app.id.as_str(), &**r.as_ref().ok()?))).collect();
@@ -199,6 +217,20 @@ impl Gateway {
             found["notSearched"] = json!(missing);
         }
         found
+    }
+
+    fn commands_quietly(&self, app: &App) -> Result<Arc<Commands>, String> {
+        let silent = || self.silent.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, why)) = silent().get(&app.id).filter(|(since, _)| since.elapsed() < SKIP) {
+            return Err(why.clone());
+        }
+        let since = Instant::now();
+        let read = self.commands(app, false);
+        // Een app die meteen nee zegt, kost niets om nog eens te vragen.
+        if let Some(why) = read.as_ref().err().filter(|_| since.elapsed() > SKIP_FROM) {
+            silent().insert(app.id.clone(), (Instant::now(), why.clone()));
+        }
+        read
     }
 
     /// De opdrachten van een app. `open`: hij mag er een venster voor openen.
@@ -229,14 +261,14 @@ impl Gateway {
             return Ok(commands);
         }
         if !open && !quiet(app) {
-            return Err(format!("{} is closed and its commands are not known yet. Give app: \"{}\" to open it and search it.", app.name, app.id));
+            return Err(refuses(app).unwrap_or_else(|| format!("{} is closed and its commands are not known yet. Give app: \"{}\" to open it and search it.", app.name, app.id)));
         }
         // Deze app sluit als zijn verbinding sluit, dus die blijft open.
         if matches!(reach(app), Some(Reach::Window(_))) {
             return self.with(app, |c| Commands::read(app, c));
         }
         // Een eigen verbinding: een opdracht die in deze app loopt, houdt zoeken niet op.
-        let mut connection = Connection::open(app, self.when_closed())?;
+        let mut connection = Connection::open(app, self.when_closed(), if open { START } else { SEARCH })?;
         let commands = Commands::read(app, &mut connection);
         std::thread::spawn(move || drop(connection));
         commands
@@ -249,7 +281,7 @@ impl Gateway {
         let known = self.commands(app, true)?;
         // Een app met een eigen tool voor opdrachten kijkt ze zelf na en meldt fouten beter.
         if let Some(runner) = &known.runner {
-            return self.with(app, |c| c.call(runner, &json!({ "commands": calls })));
+            return self.with(app, |c| c.call(runner, &json!({ "commands": calls })).map(checked));
         }
         if let Some(wrong) = calls.iter().map(id).find(|id| known.find(id).is_none()) {
             return Err(format!("Nothing was run. {} has no command {wrong}. Look for it with openaec_command_search.", app.name));
@@ -258,7 +290,7 @@ impl Gateway {
         self.with(app, |c| {
             let mut content = Vec::new();
             for (i, call) in calls.iter().enumerate() {
-                let mut result = c.call(&id(call), call.get("params").unwrap_or(&empty)).map_err(|e| if i == 0 { e } else { format!("Command {} of {} failed: {e} The ones before it were carried out.", i + 1, calls.len()) })?;
+                let mut result = c.call(&id(call), call.get("params").unwrap_or(&empty)).map(checked).map_err(|e| if i == 0 { e } else { format!("Command {} of {} failed: {e} The ones before it were carried out.", i + 1, calls.len()) })?;
                 let failed = result["isError"] == true;
                 if calls.len() == 1 {
                     return Ok(result);
@@ -296,7 +328,7 @@ impl Gateway {
         }
         let connection = match link.as_mut() {
             Some(connection) => connection,
-            None => link.insert(Connection::open(app, self.when_closed())?),
+            None => link.insert(Connection::open(app, self.when_closed(), START)?),
         };
         act(connection)
     }
@@ -314,6 +346,17 @@ fn allowed<'a>(settings: &'a Settings, id: &str) -> Result<&'a App, String> {
         Some(app) => format!("The user does not let an AI use {}. They can change that on the AI page of the OpenAEC Installer.", app.name),
         None => format!("{id} is not installed. openaec_apps lists the apps you can use."),
     })
+}
+
+/// Sommige apps melden een fout alleen in hun antwoord, als `{"ok": false, "error": …}`. Zonder
+/// `isError` leest een AI dat als gelukt, en zou de volgende opdracht gewoon doorgaan.
+fn checked(mut result: Value) -> Value {
+    let failed = |value: &Value| value["ok"] == false && value.get("error").is_some_and(|error| !error.is_null());
+    let in_text = |part: &Value| part["text"].as_str().and_then(|text| serde_json::from_str(text).ok()).is_some_and(|value| failed(&value));
+    if failed(&result["structuredContent"]) || result["content"].as_array().is_some_and(|parts| parts.iter().any(in_text)) {
+        result["isError"] = true.into();
+    }
+    result
 }
 
 fn answer(value: Value) -> Value {
@@ -403,6 +446,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn an_app_that_hangs_does_not_hold_up_the_search() {
+        let gateway = gateway(true, &[], vec![app("open-cad-studio", "/none")]);
+        let since = Instant::now().checked_sub(SKIP / 2).unwrap_or_else(Instant::now);
+        gateway.silent.lock().unwrap().insert("open-cad-studio".into(), (since, "It hangs.".into()));
+        assert!(ask(&gateway, "openaec_command_search", json!({ "search": "x" })).1.contains(r#""why":"It hangs.""#));
+        // Wie naar deze app zelf vraagt, krijgt haar wel.
+        assert!(ask(&gateway, "openaec_command_search", json!({ "search": "x", "app": "open-cad-studio" })).1.contains("did not start"));
+    }
+
     /// Een nagebootste app die over stdin en stdout praat, met wat losse tekst ertussen.
     #[cfg(unix)]
     #[test]
@@ -419,8 +472,9 @@ while read -r line; do
   id=$(printf %s "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
   case "$line" in
     *notifications/*) ;;
-    *tools/list*) echo '{"jsonrpc":"2.0","id":'$id',"result":{"tools":[{"name":"line","description":"Draws a line","inputSchema":{}},{"name":"quit","description":"Closes the app","inputSchema":{}}]}}' ;;
+    *tools/list*) echo '{"jsonrpc":"2.0","id":'$id',"result":{"tools":[{"name":"line","description":"Draws a line","inputSchema":{}},{"name":"quit","description":"Closes the app","inputSchema":{}},{"name":"wrong","description":"Fails","inputSchema":{}}]}}' ;;
     *'"quit"'*) exit 0 ;;
+    *'"name":"wrong"'*) echo '{"jsonrpc":"2.0","id":'$id',"result":{"content":[{"type":"text","text":"{\"error\":\"not found\",\"ok\":false}"}]}}' ;;
     *tools/call*) echo '{"jsonrpc":"2.0","id":'$id',"result":{"content":[{"type":"text","text":"done"}]}}' ;;
     *) echo '{"jsonrpc":"2.0","id":'$id',"result":{}}' ;;
   esac
@@ -441,6 +495,11 @@ done
         assert_eq!(run(json!([line])), (false, "done".into()));
         assert!(run(json!([line, { "command": "circle" }])).1.starts_with("Nothing was run."));
         assert!(run(json!([])).0);
+        // Een app die een fout alleen in haar antwoord zet: ook dan stopt het daar.
+        let wrong = json!({ "command": "wrong" });
+        assert!(run(json!([wrong])).0);
+        let stopped = gateway.run(&app("open-cad-studio", exe.to_str().unwrap()), &json!([line, wrong, line])).unwrap();
+        assert!(stopped["isError"] == true && stopped["content"].as_array().unwrap().len() == 3 && stopped["content"][2]["text"].as_str().unwrap().starts_with("Command 2 of 3 failed"), "{stopped}");
         // De app sluit: dat is één fout, en de volgende opdracht start hem opnieuw.
         assert!(run(json!([line, { "command": "quit" }])).1.contains("Command 2 of 2 failed"));
         assert_eq!(run(json!([line])), (false, "done".into()));
