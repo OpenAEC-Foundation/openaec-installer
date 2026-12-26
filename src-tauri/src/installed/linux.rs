@@ -123,7 +123,7 @@ fn place_in(data: &Path, app: &App, download: &Path) -> Result<(), Problem> {
         let _ = std::fs::remove_file(old);
     }
     // Zonder snelkoppeling in het menu werkt de app ook.
-    let _ = std::fs::write(theirs(data, app), appimage::entry(&program).unwrap_or_default());
+    read_theirs(data, app, &program);
     let _ = write_shortcut(data, app, &program);
     Ok(())
 }
@@ -169,13 +169,22 @@ fn theirs(data: &Path, app: &App) -> PathBuf {
     folder(data, app).join("app.desktop")
 }
 
+/// Lukt het niet, dan blijft er niets staan en kijkt de volgende keer opnieuw.
+fn read_theirs(data: &Path, app: &App, program: &Path) {
+    let theirs = theirs(data, app);
+    let _ = match appimage::entry(program) {
+        Some(text) => std::fs::write(theirs, text),
+        None => std::fs::remove_file(theirs),
+    };
+}
+
 /// Een snelkoppeling van een eerdere launcher krijgt wat er sindsdien bij kwam.
 fn refresh_shortcuts(data: &Path) {
     for app in catalog::apps().filter(|app| shortcut(data, app).is_file()) {
         if let [program] = appimages(&folder(data, app)).as_slice() {
-            let theirs = theirs(data, app);
-            if !theirs.exists() {
-                let _ = std::fs::write(theirs, appimage::entry(program).unwrap_or_default());
+            // Een eerdere launcher liet een leeg bestand achter als hij niets vond.
+            if theirs(data, app).metadata().map_or(true, |file| file.len() == 0) {
+                read_theirs(data, app, program);
             }
             let _ = write_shortcut(data, app, program);
         }
@@ -272,6 +281,19 @@ mod tests {
         remove_in(data, app).unwrap();
         assert!(scan(data).is_empty() && !shortcut(data, app).exists());
         assert!(data.join("openaec-installer/apps").is_dir());
+    }
+
+    #[test]
+    fn an_empty_entry_of_an_earlier_launcher_is_not_kept() {
+        let home = tempfile::tempdir().unwrap();
+        let (data, app) = (home.path(), catalog::app("open-bim-suite").unwrap());
+        let download = data.join("suite_1.0.0_amd64.AppImage");
+        std::fs::write(&download, b"x").unwrap();
+        place_in(data, app, &download).unwrap();
+        assert!(!theirs(data, app).exists());
+        std::fs::write(theirs(data, app), "").unwrap();
+        refresh_shortcuts(data);
+        assert!(!theirs(data, app).exists() && shortcut(data, app).exists());
     }
 
     #[test]

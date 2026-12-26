@@ -39,6 +39,8 @@ pub enum Problem {
     ProgramGone,
     /// De app staat open.
     Open,
+    /// Het venster van de launcher staat open, en een script of een AI sluit dat niet.
+    WindowOpen,
     /// De app draait zonder venster en heeft werk dat ze nergens kwijt kan.
     UnsavedInBackground,
     /// Niet te zien of de app openstaat.
@@ -99,6 +101,7 @@ impl fmt::Display for Problem {
             Self::NotInstalled => write!(f, "This app is not installed."),
             Self::ProgramGone => write!(f, "The program of this app was not found."),
             Self::Open => write!(f, "This app is open. Ask the person to save their work and close it."),
+            Self::WindowOpen => write!(f, "The window of the OpenAEC Installer is open, and only the person closes that. Ask them to update it with the button in that window, or to close the window and run this again."),
             Self::UnsavedInBackground => write!(f, "This app works in the background and has work it could not save, so nothing was changed. Ask the person to open the app, save that work and close it."),
             Self::CannotTell => write!(f, "It is not clear whether this app is open, so nothing was changed. Use the settings of Windows."),
             Self::StillRemoving => write!(f, "The uninstaller did not finish. Look in the settings of Windows."),

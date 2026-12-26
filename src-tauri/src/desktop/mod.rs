@@ -187,7 +187,7 @@ impl commands::Window for Main {
     fn may_close(&self, who: Who) -> Result<(), Problem> {
         // Een script of een AI sluit geen venster waar iemand naar kijkt.
         if who == Who::Nobody && self.0.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(true)) {
-            return Err(Problem::Open);
+            return Err(Problem::WindowOpen);
         }
         let unsaved = self.0.try_state::<Arc<Desktop>>().is_some_and(|d| d.unsaved.load(Ordering::Relaxed));
         if unsaved { Err(Problem::Unsaved) } else { Ok(()) }
