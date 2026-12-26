@@ -24,8 +24,12 @@ struct Client {
     name: &'static str,
     /// Het instellingenbestand.
     config: PathBuf,
-    /// Bestaat een van deze, dan is het programma hier in gebruik.
+    /// Bestaat een van deze, dan is het programma hier in gebruik. De map van een programma
+    /// zegt te weinig: wie skills installeert, maakt hem ook, en VS Code maakt die van Copilot.
+    /// Dit is dus wat alleen het programma zelf maakt.
     traces: Vec<PathBuf>,
+    /// Zo heet het op de opdrachtregel. Leeg als die naam ook van een ander kan zijn.
+    commands: &'static [&'static str],
     shape: Shape,
 }
 
@@ -239,8 +243,16 @@ pub struct ClientStatus {
     connected: bool,
 }
 
+fn environment(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).map(PathBuf::from)
+}
+
 fn known() -> Vec<Client> {
-    let var = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
+    known_in(&environment)
+}
+
+fn known_in(var: &dyn Fn(&str) -> Option<PathBuf>) -> Vec<Client> {
+    let var = |name: &str| var(name).filter(|p| p.is_absolute());
     let Some(home) = var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) else {
         return Vec::new();
     };
@@ -265,26 +277,22 @@ fn known() -> Vec<Client> {
     let commented = opencode.join("opencode.jsonc");
     // Gemini CLI en zijn opvolger Antigravity delen deze map.
     let google = home.join(".gemini");
-    let client = |id, name, home: PathBuf, file: &str, shape| Client { id, name, config: home.join(file), traces: vec![home], shape };
+    let opencode_data = var("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share")).join("opencode");
+    let cursor = home.join(".cursor");
+    let client = |id, name, config: PathBuf, traces: &[PathBuf], commands, shape| Client { id, name, config, traces: traces.into(), commands, shape };
     vec![
-        client("claude-desktop", "Claude Desktop", desktop, "claude_desktop_config.json", Shape::Usual),
-        Client { id: "claude", name: "Claude Code", config: claude_config, traces: vec![claude], shape: Shape::Usual },
-        client("codex", "Codex", codex, "config.toml", Shape::Codex),
-        client("cursor", "Cursor", home.join(".cursor"), "mcp.json", Shape::Usual),
-        client("vscode", "VS Code", config.join("Code/User"), "mcp.json", Shape::VsCode),
-        client("copilot", "Copilot CLI", copilot, "mcp-config.json", Shape::Copilot),
-        Client {
-            id: "antigravity",
-            name: "Antigravity",
-            config: google.join("config/mcp_config.json"),
-            traces: ["config", "antigravity", "antigravity-cli"].map(|folder| google.join(folder)).into(),
-            shape: Shape::Usual,
-        },
-        Client { id: "gemini", name: "Gemini CLI", config: google.join("settings.json"), traces: vec![google.join("settings.json")], shape: Shape::Usual },
-        client("opencode", "OpenCode", opencode, if commented.is_file() { "opencode.jsonc" } else { "opencode.json" }, Shape::OpenCode),
-        client("pi", "Pi", pi, "mcp.json", Shape::Usual),
-        client("vibe", "Mistral Vibe", vibe, "config.toml", Shape::Vibe),
-        client("lm-studio", "LM Studio", home.join(".lmstudio"), "mcp.json", Shape::Usual),
+        client("claude-desktop", "Claude Desktop", desktop.join("claude_desktop_config.json"), &[desktop], &[], Shape::Usual),
+        client("claude", "Claude Code", claude_config, &[claude.join("projects")], &["claude"], Shape::Usual),
+        client("codex", "Codex", codex.join("config.toml"), &[codex.join("sessions"), codex.join("auth.json")], &["codex"], Shape::Codex),
+        client("cursor", "Cursor", cursor.join("mcp.json"), &[config.join("Cursor/User"), cursor.join("cli-config.json")], &["cursor", "cursor-agent"], Shape::Usual),
+        client("vscode", "VS Code", config.join("Code/User/mcp.json"), &[config.join("Code/User/globalStorage")], &[], Shape::VsCode),
+        client("copilot", "Copilot CLI", copilot.join("mcp-config.json"), &[copilot.join("config.json"), copilot.join("session-store.db")], &["copilot"], Shape::Copilot),
+        client("antigravity", "Antigravity", google.join("config/mcp_config.json"), &[google.join("antigravity"), google.join("antigravity-cli")], &["agy", "antigravity"], Shape::Usual),
+        client("gemini", "Gemini CLI", google.join("settings.json"), &[google.join("settings.json")], &["gemini"], Shape::Usual),
+        client("opencode", "OpenCode", if commented.is_file() { commented } else { opencode.join("opencode.json") }, &[opencode_data], &["opencode"], Shape::OpenCode),
+        client("pi", "Pi", pi.join("mcp.json"), &[pi.join("settings.json"), pi.join("sessions")], &[], Shape::Usual),
+        client("vibe", "Mistral Vibe", vibe.join("config.toml"), &[vibe.join("config.toml"), vibe.join("logs")], &["vibe"], Shape::Vibe),
+        client("lm-studio", "LM Studio", home.join(".lmstudio/mcp.json"), &[home.join(".lmstudio")], &[], Shape::Usual),
     ]
 }
 
@@ -372,11 +380,28 @@ fn connected(client: &Client) -> bool {
     entry.is_some_and(|entry| client.shape.ours(&entry))
 }
 
+/// Staat een van deze programma's in het zoekpad? Wie uit het menu gestart is, krijgt vooral
+/// op macOS een kort zoekpad mee, dus ook de gewone plekken voor zulke programma's tellen.
+fn has_command(names: &[&str], var: &dyn Fn(&str) -> Option<PathBuf>) -> bool {
+    let mut folders: Vec<PathBuf> = var("PATH").iter().flat_map(std::env::split_paths).collect();
+    if let (false, Some(home)) = (cfg!(windows), var("HOME")) {
+        folders.extend([".local/bin", ".npm-global/bin", ".bun/bin"].map(|folder| home.join(folder)));
+        folders.extend(["/usr/local/bin", "/opt/homebrew/bin"].map(PathBuf::from));
+    }
+    let endings: &[&str] = if cfg!(windows) { &[".exe", ".cmd"] } else { &[""] };
+    folders.iter().any(|folder| names.iter().any(|name| endings.iter().any(|ending| folder.join(format!("{name}{ending}")).is_file())))
+}
+
 /// De AI-programma's op deze computer.
 pub fn all() -> Vec<ClientStatus> {
-    known()
+    all_in(&environment)
+}
+
+fn all_in(var: &dyn Fn(&str) -> Option<PathBuf>) -> Vec<ClientStatus> {
+    known_in(var)
         .iter()
-        .filter(|c| c.traces.iter().any(|trace| trace.exists()))
+        // Een verbinding blijft te zien, anders is ze ook niet weg te halen.
+        .filter(|c| c.traces.iter().any(|trace| trace.exists()) || has_command(c.commands, var) || connected(c))
         .map(|c| ClientStatus { id: c.id, name: c.name, connected: connected(c) })
         .collect()
 }
@@ -402,6 +427,35 @@ pub fn disconnect_all() -> Result<(), Problem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_programs_that_are_really_here() {
+        let folder = tempfile::tempdir().unwrap();
+        let home = folder.path();
+        let var = |name: &str| match name {
+            "HOME" | "USERPROFILE" => Some(home.to_path_buf()),
+            "APPDATA" => Some(home.join("config")),
+            "XDG_CONFIG_HOME" if cfg!(target_os = "linux") => Some(home.join("config")),
+            "PATH" => Some(home.join("bin")),
+            _ => None,
+        };
+        let config = if cfg!(target_os = "macos") { home.join("Library/Application Support") } else { home.join("config") };
+        let found = || all_in(&var).iter().map(|c| c.id).filter(|id| ["cursor", "copilot", "antigravity", "vscode", "pi"].contains(id)).collect::<Vec<_>>();
+        // Van installers van skills, en van VS Code.
+        for made in [".cursor/skills", ".gemini/config/skills", ".gemini/skills", ".copilot/logs", ".copilot/session-state", ".pi/agent/skills"] {
+            std::fs::create_dir_all(home.join(made)).unwrap();
+        }
+        std::fs::write(home.join(".copilot/mcp-config.json"), r#"{"mcpServers":{"other":{"command":"x"}}}"#).unwrap();
+        assert_eq!(found(), Vec::<&str>::new());
+        // Gebruikt, geïnstalleerd, en al verbonden.
+        std::fs::create_dir_all(config.join("Code/User/globalStorage")).unwrap();
+        std::fs::write(home.join(".pi/agent/settings.json"), "{}").unwrap();
+        std::fs::create_dir_all(home.join("bin")).unwrap();
+        std::fs::write(home.join(if cfg!(windows) { "bin/agy.exe" } else { "bin/agy" }), "").unwrap();
+        let copilot = known_in(&var).into_iter().find(|c| c.id == "copilot").unwrap();
+        change(&copilot.config, copilot.shape, Some(Path::new("/launcher"))).unwrap();
+        assert_eq!(found(), ["vscode", "copilot", "antigravity", "pi"]);
+    }
 
     fn file(text: &str) -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();

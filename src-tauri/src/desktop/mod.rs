@@ -11,7 +11,7 @@ use crate::commands::{self, Session};
 use crate::launcher::{Launcher, Next, Snapshot, Who};
 use crate::problem::Problem;
 use crate::start::{self, Request};
-use crate::{ai, download};
+use crate::{ai, download, folders, system};
 use openaec_command::link;
 use serde::Serialize;
 use serde_json::Value;
@@ -198,7 +198,11 @@ impl commands::Window for Main {
             Next::Quit => self.0.exit(0),
             Next::Restart => {
                 start::release();
-                self.0.request_restart();
+                // Niet `request_restart`: die geeft de nieuwe de omgeving van de oude AppImage mee.
+                if let Err(problem) = folders::own_program().and_then(|own| system::start(&own)) {
+                    eprintln!("{problem}");
+                }
+                self.0.exit(0);
             }
         }
     }

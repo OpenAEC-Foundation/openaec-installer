@@ -49,7 +49,6 @@ struct Gateway {
 
 /// Draait tot het AI-programma de verbinding sluit.
 pub fn serve() {
-    crate::system::keep_pipes_private();
     let gateway = Gateway::new(Settings::now, crate::folders::state().map(|d| d.join("commands")));
     let gateway = Arc::new(Gateway { ask: Box::new(|name| drop(super::agent::ask(None, name))), ..gateway });
     let output = Arc::new(Mutex::new(std::io::stdout()));

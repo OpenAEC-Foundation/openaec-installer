@@ -33,6 +33,7 @@ mod version;
 pub use cli::run as cli;
 
 pub fn run() {
+    system::keep_pipes_private();
     let mut args = std::env::args().skip(1).peekable();
     match args.peek().map(String::as_str) {
         // Zo start een AI-programma de ene verbinding met alle apps.

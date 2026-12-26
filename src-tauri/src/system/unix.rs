@@ -31,8 +31,19 @@ fn outside(paths: &str, folder: &str) -> Option<String> {
     (kept.len() < paths.split(':').count()).then(|| kept.join(":"))
 }
 
-/// Alleen op Windows erft een programma meer dan je het geeft.
-pub fn keep_pipes_private() {}
+/// Wie een AppImage start, geeft haar een pijp mee die ze openhoudt: zolang iemand die heeft,
+/// blijft de AppImage geladen. Een programma dat dit start, zoals een app of de nieuwe
+/// launcher na een update, hoort hem niet te erven.
+pub fn keep_pipes_private() {
+    let open = if cfg!(target_os = "linux") { "/proc/self/fd" } else { "/dev/fd" };
+    let ids = std::fs::read_dir(open).into_iter().flatten().flatten().filter_map(|file| file.file_name().to_str()?.parse::<i32>().ok());
+    for id in ids.filter(|id| *id > 2).collect::<Vec<_>>() {
+        // SAFETY: alleen een vlag; een nummer dat intussen dicht is, geeft een fout terug.
+        unsafe {
+            libc::fcntl(id, libc::F_SETFD, libc::FD_CLOEXEC);
+        }
+    }
+}
 
 pub fn run(call: &Call) -> Result<u32, Problem> {
     let status = Command::new(&call.program).args(&call.args).status().map_err(|e| Problem::failed("setup", e))?;
@@ -76,6 +87,17 @@ fn programs() -> impl Iterator<Item = PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_does_not_inherit_what_keeps_an_appimage_loaded() {
+        let mut ends = [0; 2];
+        // SAFETY: twee getallen om in te schrijven, en de pijp blijft open tot het programma stopt.
+        assert_eq!(unsafe { libc::pipe(ends.as_mut_ptr()) }, 0);
+        let inherits = || Command::new("sh").arg("-c").arg(format!("test -e /dev/fd/{}", ends[1])).status().unwrap().success();
+        assert!(inherits());
+        keep_pipes_private();
+        assert!(!inherits());
+    }
 
     #[test]
     fn leaves_its_own_appimage_out() {
