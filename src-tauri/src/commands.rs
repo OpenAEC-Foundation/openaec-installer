@@ -24,7 +24,7 @@ pub fn list() -> Vec<Command> {
         Command::new("apps.open", "Open an installed app.").required("id", id()).keywords(&["start", "launch", "run"]),
         Command::new("apps.uninstall", "Remove an app from this computer. Files and settings of the person stay.").required("id", id()).changes().keywords(&["remove", "delete"]),
         Command::new("apps.cancel", "Stop a download, or stop waiting for an app to close.").required("id", id()).needs_app().keywords(&["abort", "stop"]),
-        Command::new("launcher.update", "Update the OpenAEC Installer itself. It closes and opens again.").needs_app().changes().keywords(&["installer", "self", "upgrade"]),
+        Command::new("launcher.update", "Update the OpenAEC Installer itself. It closes and opens again. This works while it runs in the tray; when its window is open, the person updates it with the button there.").needs_app().changes().keywords(&["installer", "self", "upgrade"]),
         Command::new("ai.connect", "Connect an AI program to all apps of OpenAEC. When AI is still off, the launcher asks the user first, and this waits for the answer.")
             .param("client", json!({ "type": "string", "description": "The program, such as claude, codex, cursor or gemini. An agent that runs this itself can often leave it out." }))
             .changes()

@@ -105,10 +105,19 @@ impl Setup {
             (_, 0) => Ok(false),
             (Self::Msi, 3010 | 1641) => Ok(true),
             (Self::Msi, 1618) => Err(Problem::OtherSetup),
-            // Iemand klikte op Nee of Annuleren, of het beleid van de computer staat het niet toe.
-            (Self::Msi, 1602 | 1625) => Err(Problem::NoPermission),
-            (Self::Nsis, 1) | (Self::Inno, 2 | 5) => Err(Problem::Cancelled),
+            // Iemand klikte op Nee, of het beleid van de computer staat het niet toe. Een setup
+            // van Inno stelt hier zelf geen vragen, dus daar kan alleen Windows gestopt zijn.
+            (Self::Msi, 1602 | 1625) | (Self::Inno, 2 | 5) => Err(Problem::NoPermission),
             (_, exit) => Err(Problem::SetupFailed { exit }),
+        }
+    }
+
+    /// Ook zo, voor het verwijderen. Na een Nee geven een MSI en Inno dezelfde code als na
+    /// een fout, dus dan is niet te zeggen welke van de twee het was.
+    pub fn removed(self, exit: u32) -> Result<(), Problem> {
+        match self.verdict(exit) {
+            Err(Problem::SetupFailed { exit }) => Err(Problem::NotRemoved { exit }),
+            other => other.map(drop),
         }
     }
 }
@@ -203,7 +212,10 @@ mod tests {
         assert_eq!(Setup::Nsis.verdict(0), Ok(false));
         assert_eq!(Setup::Msi.verdict(3010), Ok(true));
         assert_eq!(Setup::Msi.verdict(1618), Err(Problem::OtherSetup));
-        assert_eq!(Setup::Nsis.verdict(1), Err(Problem::Cancelled));
+        assert_eq!(Setup::Nsis.verdict(1), Err(Problem::SetupFailed { exit: 1 }));
+        assert_eq!(Setup::Inno.verdict(2), Err(Problem::NoPermission));
+        assert_eq!((Setup::Msi.removed(0), Setup::Msi.removed(1602)), (Ok(()), Err(Problem::NoPermission)));
+        assert_eq!(Setup::Msi.removed(1603), Err(Problem::NotRemoved { exit: 1603 }));
         assert_eq!(Setup::Msi.verdict(1603), Err(Problem::SetupFailed { exit: 1603 }));
     }
 

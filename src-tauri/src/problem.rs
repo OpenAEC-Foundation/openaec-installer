@@ -34,11 +34,15 @@ pub enum Problem {
     /// Hiervoor vraagt Windows een beheerder, en er kijkt niemand mee.
     NeedsAdmin,
     SetupFailed { exit: u32 },
+    /// Het verwijderen stopte: Windows kreeg geen toestemming, of er ging iets mis.
+    NotRemoved { exit: u32 },
     NotInstalled,
     /// Het programma staat er niet meer.
     ProgramGone,
     /// De app staat open.
     Open,
+    /// Het venster van de launcher staat open, en een script of een AI sluit dat niet.
+    WindowOpen,
     /// De app draait zonder venster en heeft werk dat ze nergens kwijt kan.
     UnsavedInBackground,
     /// Niet te zien of de app openstaat.
@@ -93,12 +97,14 @@ impl fmt::Display for Problem {
             Self::Cancelled => write!(f, "Cancelled. Nothing was changed."),
             Self::Busy => write!(f, "This app is already being installed, updated or removed."),
             Self::OtherSetup => write!(f, "Another installation is running on this computer. Try again when it is done."),
-            Self::NoPermission => write!(f, "The person did not give permission to install."),
+            Self::NoPermission => write!(f, "Windows got no permission for this, so it did not go on."),
             Self::NeedsAdmin => write!(f, "Windows asks an administrator before it updates this app, so it was skipped. Update it on its own, or let the user do it in the OpenAEC Installer."),
             Self::SetupFailed { exit } => write!(f, "The setup stopped with code {exit}."),
+            Self::NotRemoved { exit } => write!(f, "The app was not removed (code {exit}). If the person answered No when Windows asked for permission, try again and let them answer Yes."),
             Self::NotInstalled => write!(f, "This app is not installed."),
             Self::ProgramGone => write!(f, "The program of this app was not found."),
             Self::Open => write!(f, "This app is open. Ask the person to save their work and close it."),
+            Self::WindowOpen => write!(f, "The window of the OpenAEC Installer is open, and only the person closes that. Ask them to update it with the button in that window, or to close the window and run this again."),
             Self::UnsavedInBackground => write!(f, "This app works in the background and has work it could not save, so nothing was changed. Ask the person to open the app, save that work and close it."),
             Self::CannotTell => write!(f, "It is not clear whether this app is open, so nothing was changed. Use the settings of Windows."),
             Self::StillRemoving => write!(f, "The uninstaller did not finish. Look in the settings of Windows."),

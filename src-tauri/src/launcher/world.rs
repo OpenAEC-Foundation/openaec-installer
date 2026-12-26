@@ -94,7 +94,7 @@ impl World for Computer {
         }
         let _ = app;
         let command = installation.uninstall.as_deref().ok_or(Problem::CannotTell)?;
-        installation.setup.verdict(system::run(&installation.setup.uninstall(command))?).map(drop)
+        installation.setup.removed(system::run(&installation.setup.uninstall(command))?)
     }
 
     fn turn(&self) -> Option<Box<dyn Any>> {
