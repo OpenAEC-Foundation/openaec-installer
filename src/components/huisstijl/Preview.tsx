@@ -61,7 +61,7 @@ export default function Preview({ brand, source, added }: { brand: Brand; source
   const { t } = useTranslation("huisstijl");
   const c = useMemo(() => {
     const primary = color(brand, ["primary"], "#D97706");
-    const secondary = color(brand, ["secondary"], "#36363E");
+    const secondary = color(brand, ["secondary"], "#1C1917");
     return {
       primary,
       secondary,

@@ -211,7 +211,7 @@ export function isDark(hex: string): boolean {
 /** De onderdelen die elke huisstijl kan hebben, met een begin voor wie ze toevoegt. */
 export const STANDARD_SECTIONS: Record<string, Json> = {
   brand: { name: "", short_name: "", tagline: "" },
-  colors: { primary: "#D97706", secondary: "#36363E", text: "#36363E", background: "#FAFAF9" },
+  colors: { primary: "#D97706", secondary: "#1C1917", text: "#1C1917", background: "#FAF4EA" },
   fonts: { heading: "", body: "" },
   font_files: {},
   logos: { main: "", light: "" },
@@ -220,6 +220,6 @@ export const STANDARD_SECTIONS: Record<string, Json> = {
   gradient: { accent_strip: ["#D97706", "#F59E0B", "#EA580C"] },
   header: { height: 30, elements: [] },
   footer: { height: 15, elements: [] },
-  styles: { Normal: { fontName: "", fontSize: 9.5, leading: 13.5, textColor: "#36363E" } },
+  styles: { Normal: { fontName: "", fontSize: 9.5, leading: 13.5, textColor: "#1C1917" } },
   stationery: { cover: { source: "" }, content: { source: "" } },
 };
