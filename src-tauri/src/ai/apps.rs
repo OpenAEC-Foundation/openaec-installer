@@ -31,6 +31,8 @@ pub const START: Duration = Duration::from_secs(60);
 const LIST: Duration = Duration::from_secs(20);
 /// Zo lang krijgt een server zonder venster om zelf te stoppen.
 const STOP: Duration = Duration::from_secs(2);
+/// Zo lang krijgt een app die al openstaat om een AI binnen te laten.
+const ASK: Duration = Duration::from_secs(15);
 /// Zo lang na het starten hoort een app er in elk geval te staan.
 const SETTLE: Duration = Duration::from_secs(5);
 /// Zo lang krijgt een app zonder venster om af te maken waar ze mee bezig is en te bewaren.
@@ -261,9 +263,14 @@ pub fn refuses(app: &App) -> Option<String> {
         // De app draait maar één keer: een tweede start geeft alleen een seintje aan het open
         // venster en stopt.
         Some(Reach::Window(_)) if open() => Some(format!("{name} is already open, and an AI can only work in it when the AI opens it. Ask the user to save their work and close {name}, then try again.")),
-        Some(Reach::Http(endpoint)) if endpoint.open().is_none() && open() => Some(format!("{name} is open, but it does not let an AI in. {}", endpoint.hint())),
+        // Een app met `flag` laat een AI binnen zodra de launcher erom vraagt, ook als ze al openstaat.
+        Some(Reach::Http(endpoint)) if endpoint.open().is_none() && endpoint.flag().is_none() && open() => Some(shut(name, endpoint)),
         _ => None,
     }
+}
+
+fn shut(name: &str, endpoint: Endpoint) -> String {
+    format!("{name} is open, but it does not let an AI in. {}", endpoint.hint())
 }
 
 /// Een open verbinding met de MCP-server van een tool.
@@ -475,15 +482,17 @@ fn stdio(command: &mut Command, name: &str, window: bool) -> Result<Line, String
     Ok(Line::Stdio { child, input: Some(input), window, output: receive })
 }
 
-/// Zoek de open app. Staat hij dicht, dan start hij eerst.
+/// Zoek de open app. Staat hij dicht, dan start hij eerst. Staat hij open zonder verbinding,
+/// dan vraagt een tweede start erom.
 fn http(app: &App, endpoint: Endpoint) -> Result<Line, String> {
     let mut found = endpoint.open();
     if found.is_none() {
+        let limit = if crate::system::is_running(&app.exe) { ASK } else { START };
         let start = |flag: &Option<String>| crate::system::start_with(&app.exe, flag.as_deref().as_slice()).map_err(|e| format!("{} did not start: {e}", app.name));
         let mut flag = endpoint.flag();
         start(&flag)?;
         let since = Instant::now();
-        while found.is_none() && since.elapsed() < START {
+        while found.is_none() && since.elapsed() < limit {
             std::thread::sleep(Duration::from_millis(500));
             if since.elapsed() > SETTLE && !crate::system::is_running(&app.exe) {
                 return Err(format!("{} was started, but it closed again. It needs the screen of the user; ask them to open it, then try again.", app.name));
@@ -499,7 +508,7 @@ fn http(app: &App, endpoint: Endpoint) -> Result<Line, String> {
             found = endpoint.open();
         }
     }
-    let address = found.ok_or_else(|| format!("{} was started, but it does not let an AI in. {}", app.name, endpoint.hint()))?;
+    let address = found.ok_or_else(|| shut(&app.name, endpoint))?;
     // Zonder proxy: dit verkeer blijft op deze computer.
     let client = reqwest::blocking::Client::builder().no_proxy().build().map_err(|e| e.to_string())?;
     if endpoint == Endpoint::Calc {
