@@ -8,7 +8,8 @@
 //! - [`Command`]: what a command is called, what it does and which parameters it takes, with [`check`] for a call;
 //! - [`Host`]: whatever carries out commands: the open app, or a session without a window;
 //! - [`link`]: the open app lets programs of the same user in, through a file in its settings folder;
-//! - [`route::Live`]: sends a call to the open app, and decides what happens when the app is closed;
+//! - [`headless`]: one server without a window for each tool, with the open documents while the app is closed;
+//! - [`route::Live`]: sends a call to the open app, or to that server, and decides what happens when neither is there;
 //! - [`mcp`]: the server for an AI assistant; [`api`]: the one for other programs; [`cli`]: the command line.
 //!
 //! The way it works follows ArtCraft (github.com/storytold), so an assistant drives every tool the same way.
@@ -19,6 +20,8 @@ pub mod cli;
 #[cfg(feature = "link")]
 pub mod connect;
 pub mod folders;
+#[cfg(feature = "link")]
+pub mod headless;
 #[cfg(feature = "link")]
 pub mod link;
 #[cfg(feature = "link")]
@@ -45,6 +48,10 @@ pub struct Command {
     pub needs_app: bool,
     /// It changes the document or writes a file.
     pub changes: bool,
+    /// It makes another document, such as an import of a whole project, beside or in the place of the one in front: the
+    /// session starts an empty document first, and the result is in no file. Without tabs it takes `discard`, as `file.new`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub new_document: bool,
     /// Other English words that people use for it, such as `holiday` for `calendar.update`. Only the search reads them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keywords: Vec<String>,
@@ -52,7 +59,7 @@ pub struct Command {
 
 impl Command {
     pub fn new(id: &str, description: &str) -> Self {
-        Self { id: id.into(), description: description.into(), params: json!({ "type": "object", "properties": {}, "additionalProperties": false }), needs_app: false, changes: false, keywords: Vec::new() }
+        Self { id: id.into(), description: description.into(), params: json!({ "type": "object", "properties": {}, "additionalProperties": false }), needs_app: false, changes: false, new_document: false, keywords: Vec::new() }
     }
 
     /// A parameter with its JSON Schema.
@@ -78,6 +85,11 @@ impl Command {
 
     pub fn changes(mut self) -> Self {
         self.changes = true;
+        self
+    }
+
+    pub fn new_document(mut self) -> Self {
+        (self.changes, self.new_document) = (true, true);
         self
     }
 
@@ -114,7 +126,8 @@ fn members(schema: &Value, given: &Map<String, Value>, closed: bool) -> Result<(
     let empty = Map::new();
     let known = schema["properties"].as_object().unwrap_or(&empty);
     for name in schema["required"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        if given.get(name).is_none_or(Value::is_null) {
+        // `null` is an answer only where the schema says so; anywhere else it is the same as not given.
+        if given.get(name).is_none_or(|value| value.is_null() && fits(&known.get(name).cloned().unwrap_or_default(), value).is_err()) {
             return Err(format!("{name} is required."));
         }
     }
@@ -163,41 +176,61 @@ pub fn search(commands: &[Command], words: Option<&str>, max: Option<usize>) -> 
     if shown.len() < found.len() { json!({ "commands": shown, "total": found.len() }) } else { json!({ "commands": shown }) }
 }
 
-/// The most commands in one call.
+/// The most commands in one call of an assistant.
 pub const BATCH: usize = 500;
 
 /// Why [`run`] stopped.
 #[derive(Debug, PartialEq)]
 pub struct Stopped {
     pub error: String,
-    /// The results of the commands before the one that failed; `None` when the call was wrong and nothing ran.
+    /// The results of the commands before the one that failed, which stay done; `None` when nothing stays done: the call
+    /// was wrong and nothing ran, or the host took the whole list back ([`Host::run_all`]).
     pub done: Option<Vec<Value>>,
 }
 
-/// Run a list of `{command, params}`, one after the other. It is checked as a whole before the first one runs, and stops
-/// at the first one that fails.
+/// Why a host carried out none of a list ([`Host::run_all`]).
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Undone {
+    /// The command that failed, counted from 0; `None` when it was not one of them, and the error says what it was.
+    pub at: Option<usize>,
+    pub error: String,
+}
+
+/// Run a list of `{command, params}`. It is checked as a whole before the first one runs. A host that carries out a list as
+/// one gets all of it ([`Host::run_all`]); another one command after the other, until the first one that fails.
 pub fn run(commands: &[Command], host: &mut dyn Host, calls: &Value) -> Result<Vec<Value>, Stopped> {
     let wrong = |error: String| Stopped { error, done: None };
-    let calls = calls.as_array().filter(|c| !c.is_empty()).ok_or_else(|| wrong("commands is required: a list of {command, params}.".into()))?;
-    if calls.len() > BATCH {
-        return Err(wrong(format!("At most {BATCH} commands in one call.")));
-    }
-    let id = |call: &Value| call["command"].as_str().unwrap_or("").to_string();
-    let known = |call: &Value| match call.as_object().and_then(|call| call.keys().find(|key| !matches!(key.as_str(), "command" | "params"))) {
-        Some(key) => Err(format!("{key} is not known here; there are command and params.")),
-        None => Ok(()),
-    };
-    for (i, call) in calls.iter().enumerate() {
-        known(call).and_then(|()| find(commands, &id(call))).and_then(|c| check(c, &call["params"])).map_err(|e| wrong(format!("Nothing was run. Command {}: {e}", i + 1)))?;
+    let calls = checked(commands, calls).map_err(wrong)?;
+    match host.run_all(&calls) {
+        Some(Ok(results)) => return Ok(results),
+        Some(Err(Undone { at: Some(i), error })) => return Err(wrong(format!("Command {} of {} failed, so none of them was carried out: {error}", i + 1, calls.len()))),
+        Some(Err(Undone { at: None, error })) => return Err(wrong(error)),
+        None => {}
     }
     let mut done = Vec::new();
-    for (i, call) in calls.iter().enumerate() {
-        match host.execute(&id(call), &call["params"]) {
+    for (i, (id, params)) in calls.iter().enumerate() {
+        match host.execute(id, params) {
             Ok(result) => done.push(result),
             Err(e) => return Err(Stopped { error: format!("Command {} of {} failed: {e}", i + 1, calls.len()), done: Some(done) }),
         }
     }
     Ok(done)
+}
+
+/// A list of `{command, params}` as `(id, params)`, once every one of them is checked.
+pub fn checked<'a>(commands: &[Command], calls: &'a Value) -> Result<Vec<(&'a str, &'a Value)>, String> {
+    let calls = calls.as_array().filter(|c| !c.is_empty()).ok_or("commands is required: a list of {command, params}.")?;
+    let known = |call: &Value| match call.as_object().and_then(|call| call.keys().find(|key| !matches!(key.as_str(), "command" | "params"))) {
+        Some(key) => Err(format!("{key} is not known here; there are command and params.")),
+        None => Ok(()),
+    };
+    let mut checked = Vec::new();
+    for (i, call) in calls.iter().enumerate() {
+        let id = call["command"].as_str().unwrap_or("");
+        known(call).and_then(|()| find(commands, id)).and_then(|c| check(c, &call["params"])).map_err(|e| format!("Nothing was run. Command {}: {e}", i + 1))?;
+        checked.push((id, &call["params"]));
+    }
+    Ok(checked)
 }
 
 /// Whether a value fits the part of JSON Schema that commands use.
@@ -220,6 +253,7 @@ fn fits(schema: &Value, value: &Value) -> Result<(), String> {
         Some("boolean") => value.is_boolean(),
         Some("array") => value.is_array(),
         Some("object") => value.is_object(),
+        Some("null") => value.is_null(),
         _ => true,
     };
     if !right {
@@ -241,16 +275,54 @@ fn fits(schema: &Value, value: &Value) -> Result<(), String> {
     }
 }
 
-/// Whatever carries out the commands of a tool: the open app ([`link::Window`]) or a session without a window.
+/// The document in front in an app or in a session without a window.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Front {
+    pub path: Option<std::path::PathBuf>,
+    /// A person opened or chose this file, so an assistant may save it wherever it is.
+    pub chosen: bool,
+    /// It is kept in another place than a file, such as on a server.
+    pub elsewhere: bool,
+    pub unsaved: bool,
+    /// Unsaved, but written down: whoever comes next goes on with it (`headless`).
+    pub kept: bool,
+    /// Whoever listens on this port has it now. When it is `unsaved` too, the last changes did not come along.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moved: Option<u16>,
+    /// Which document in the file, when one file holds more than one, such as one of the plannings in an `.ifcx`. Only the
+    /// host reads it: one that gets a `part` goes on with exactly that document or refuses, never with another one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+}
+
+/// Whatever carries out the commands of a tool: the open app ([`link::Window`]) or a session without a window. The rest is
+/// for a session that others share and that hands its documents over ([`headless`]).
 pub trait Host {
     fn execute(&mut self, id: &str, params: &Value) -> Result<Value, String>;
-    /// The document with its unsaved work and what can be taken back, for the app to go on with ([`link::CONTINUE`]).
-    /// None when there is no way to hand it over.
-    fn kept(&self) -> Option<Value> {
+    fn front(&self) -> Front {
+        Front::default()
+    }
+    /// Every document with something in it, the one in front last: its unsaved work and what can be taken back, as
+    /// [`link::CONTINUE`] takes it. Null for one that cannot be handed over. Null, or one with `"behind": true`, also
+    /// says that its unsaved work could not be written down, or only an older version of it: the server without a window
+    /// does not stop for that. One with `behind` stays here when the open app takes the others, because the newer work is
+    /// still here; after a crash it is the best there is, and the app gets it.
+    fn kept(&self) -> Vec<Value> {
+        Vec::new()
+    }
+    /// The app has these documents now, in the order of [`Host::kept`].
+    fn gave(&mut self, _taken: &[bool]) {}
+    /// Save every document in its own file. One that has none, or that cannot be saved, stays as it is.
+    fn save_all(&mut self) {}
+    /// The person chose other folders.
+    fn allow(&mut self, _folders: Folders) {}
+    /// Carry out a list of commands, checked already, as one: a later one can use what an earlier one made, such as a new
+    /// id; it is one step to take back; and when one fails, nothing of the list stays changed. `None` for a host that does
+    /// not do that: [`run`] then gives it the commands one by one.
+    fn run_all(&mut self, _calls: &[(&str, &Value)]) -> Option<Result<Vec<Value>, Undone>> {
         None
     }
-    /// Nobody asks anything for a moment.
-    fn idle(&mut self) {}
 }
 
 /// The settings folder of an app, the same one `openaec-ui` uses: `%APPDATA%\OpenAEC\<app>`,
@@ -270,6 +342,53 @@ pub fn settings_dir(app: &str) -> Option<std::path::PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Adds up: `add` gives the sum so far. With `whole` it carries out a list as one.
+    struct Sum {
+        total: i64,
+        whole: bool,
+    }
+
+    impl Host for Sum {
+        fn execute(&mut self, id: &str, params: &Value) -> Result<Value, String> {
+            if id == "fail" {
+                return Err("no".into());
+            }
+            self.total += params["n"].as_i64().unwrap_or(1);
+            Ok(json!(self.total))
+        }
+        fn run_all(&mut self, calls: &[(&str, &Value)]) -> Option<Result<Vec<Value>, Undone>> {
+            if !self.whole {
+                return None;
+            }
+            let before = self.total;
+            let results: Result<Vec<Value>, Undone> = calls.iter().enumerate().map(|(i, (id, params))| self.execute(id, params).map_err(|error| Undone { at: Some(i), error })).collect();
+            if results.is_err() {
+                self.total = before;
+            }
+            Some(results)
+        }
+    }
+
+    #[test]
+    fn a_host_may_carry_out_a_list_as_one() {
+        let commands = [Command::new("add", "Add.").param("n", json!({ "type": "integer" })).changes(), Command::new("fail", "Fails.")];
+        let good = json!([{ "command": "add", "params": { "n": 2 } }, { "command": "add" }]);
+        let failing = json!([{ "command": "add", "params": { "n": 2 } }, { "command": "fail" }, { "command": "add" }]);
+        for whole in [false, true] {
+            let mut sum = Sum { total: 0, whole };
+            assert_eq!(run(&commands, &mut sum, &good), Ok(vec![json!(2), json!(3)]));
+            assert_eq!(run(&commands, &mut sum, &json!([{ "command": "add", "params": { "n": "x" } }])).unwrap_err().error, "Nothing was run. Command 1: add: n is a integer.");
+            assert_eq!(sum.total, 3);
+        }
+        // One by one, what was done before the failure stays done; as one, nothing does.
+        let mut sum = Sum { total: 0, whole: false };
+        assert_eq!(run(&commands, &mut sum, &failing), Err(Stopped { error: "Command 2 of 3 failed: no".into(), done: Some(vec![json!(2)]) }));
+        assert_eq!(sum.total, 2);
+        let mut sum = Sum { total: 0, whole: true };
+        assert_eq!(run(&commands, &mut sum, &failing), Err(Stopped { error: "Command 2 of 3 failed, so none of them was carried out: no".into(), done: None }));
+        assert_eq!(sum.total, 0);
+    }
 
     #[test]
     fn a_wrong_call_says_what_is_wrong() {
@@ -305,6 +424,11 @@ mod tests {
             assert_eq!(check(&command, &params).unwrap_err(), error);
         }
         assert_eq!(check(&command, &json!({ "heating": { "generator": "pump" }, "free": { "a": 1 }, "way": "auto" })), Ok(()));
+        // A choice that can be taken away: it has to be given, and may be nothing.
+        let command = Command::new("pile.assign", "Give it a type.").required("type", json!({ "anyOf": [{ "type": "string" }, { "type": "null" }] }));
+        assert_eq!(check(&command, &json!({ "type": null })), Ok(()));
+        assert_eq!(check(&command, &json!({})).unwrap_err(), "pile.assign: type is required.");
+        assert_eq!(check(&command, &json!({ "type": 1 })).unwrap_err(), "pile.assign: type is a string.");
         assert_eq!(check(&commands[1], &Value::Null), Ok(()));
         assert!(check(&commands[1], &json!({ "a": 1 })).unwrap_err().ends_with("It takes none."));
     }

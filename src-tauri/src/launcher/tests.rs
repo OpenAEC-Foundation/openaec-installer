@@ -325,8 +325,9 @@ fn the_launcher_does_not_close_while_it_is_busy() {
     assert_eq!(launcher.update_self(&|| Ok(())), Err(Problem::OtherSetup));
     assert!(!launcher.working());
     fake.log();
+    fake.pc().headless = Some(true);
     assert_eq!(launcher.update_self(&|| Ok(())), Ok(Next::Quit));
-    assert_eq!(fake.log(), ["download exe-9999.0", "replace exe-9999.0"]);
+    assert_eq!(fake.log(), ["download exe-9999.0", "saved", "replace exe-9999.0"]);
 }
 
 #[test]

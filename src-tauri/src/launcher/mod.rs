@@ -498,6 +498,9 @@ impl Launcher {
                 s.work.insert(app.id.clone(), Work { step: Step::Installing, cancel: job.cancel.clone() });
                 Ok(())
             })?;
+            // Na een vraag van een AI of een script draait `launcher-cli` nog even door, en Windows
+            // vervangt geen programma dat draait.
+            self.world.stop_headless(app)?;
             next = Some(self.world.replace_self(setup, download)?);
             Ok(Done::Updated { version: release.version, reopened: false, restart: false })
         })?;
