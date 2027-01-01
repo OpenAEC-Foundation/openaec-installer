@@ -65,7 +65,10 @@ impl Desktop {
                 let result = session.run(&request.command, &request.params).map_err(|problem| problem.to_string());
                 request.answer(result);
             };
-            link::Server::start(&folder, env!("CARGO_PKG_VERSION"), answer).ok()
+            let server = link::Server::start(&folder, env!("CARGO_PKG_VERSION"), answer).ok()?;
+            // De launcher heeft geen document, dus er raakt ook niets kwijt als hij sluit.
+            let _ = server.front(&link::Front::default());
+            Some(server)
         });
         let desktop = Arc::new(Self { app, launcher, changed, language: Mutex::new("en".into()), in_tray: AtomicBool::new(false), tray_missing: AtomicBool::new(false), unsaved: AtomicBool::new(false), leaving: AtomicBool::new(false), _link: link });
         let painter = desktop.clone();

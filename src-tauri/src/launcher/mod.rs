@@ -449,9 +449,12 @@ impl Launcher {
         } else {
             self.newest_program(id).ok_or(Problem::ProgramGone).and_then(|program| self.world.start(&program))
         };
-        if let Err(problem) = &started {
-            self.change(|s| s.last.insert(id.into(), Err(problem.clone())));
-        }
+        self.change(|s| match &started {
+            Err(problem) => _ = s.last.insert(id.into(), Err(problem.clone())),
+            // Wat er de vorige keer bij het openen misging, is nu voorbij.
+            Ok(()) if matches!(s.last.get(id), Some(Err(Problem::StoppedAtOnce | Problem::ProgramGone))) => _ = s.last.remove(id),
+            Ok(()) => {}
+        });
         started
     }
 
