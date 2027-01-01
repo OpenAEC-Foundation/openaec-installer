@@ -45,7 +45,9 @@ jobs:
     runs-on: ubuntu-22.04
     # `types: [completed]` vuurt OOK als de release-workflow faalde of werd
     # geannuleerd; zonder deze gate zou een mislukte release alsnog een snap bouwen.
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # En alleen na een tag: een testbouw op een branch heeft geen eigen release, en mag
+    # de snap van een bestaande release niet vervangen.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v2'))
     permissions:
       contents: write
     env:
@@ -71,18 +73,12 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           DISPATCH_VERSION: ${{ github.event.inputs.version }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             VERSION="$DISPATCH_VERSION"
           elif [ "$EVENT_NAME" = "workflow_run" ]; then
-            # head_branch bevat bij een TAG-push de tagnaam; startte de release-
-            # workflow zelf via dispatch op main, dan staat hier 'main'.
-            if printf '%s' "$HEAD_BRANCH" | grep -qE '^v[0-9]'; then
-              VERSION="$HEAD_BRANCH"
-            else
-              VERSION="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')"
-            fi
+            # Na een tag-push staat hier de naam van de tag.
+            VERSION="$HEAD_BRANCH"
           else
             VERSION=""
           fi

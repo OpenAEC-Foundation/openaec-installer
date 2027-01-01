@@ -71,6 +71,7 @@ export default function Preview({ brand, source, added }: { brand: Brand; source
       alt: color(brand, ["background_alt", "background_card", "concrete"], "#F5F5F4"),
       rule: color(brand, ["rule", "separator"], "#E7E5E4"),
       tableHead: color(brand, ["table_header_bg"], secondary),
+      tableHeadText: color(brand, ["table_header_text"], ""),
       tableFoot: color(brand, ["table_footer_bg"], primary),
       ok: color(brand, ["success", "accent"], "#16A34A"),
     };
@@ -104,7 +105,7 @@ export default function Preview({ brand, source, added }: { brand: Brand; source
         <h5 style={{ ...h, color: c.primary }}>{t("preview.sub")}</h5>
         <table style={{ borderColor: c.rule }}>
           <thead>
-            <tr style={{ background: c.tableHead, color: on(c.tableHead) }}>
+            <tr style={{ background: c.tableHead, color: c.tableHeadText || on(c.tableHead) }}>
               <th>{t("preview.colLoad")}</th>
               <th>{t("preview.colValue")}</th>
             </tr>
