@@ -1,8 +1,8 @@
 ; Copied from OpenAEC-Blueprint kit/shared/tauri by scripts/sync-openaec.mjs; do not edit here.
-; The setup for Windows stops the program without a window first, and moves it aside when it is still in use. It may run
-; after a command of an assistant or a script, or for as long as an assistant is connected, and Windows does not replace or
-; delete a program that runs: a silent setup left the old one, and said that all went well. The launcher stops it itself,
-; but somebody may also start the setup or the uninstaller by hand.
+; The setup for Windows stops the program without a window first, and moves it aside. It may run after a command of an
+; assistant or a script, or for as long as an assistant is connected, and Windows does not replace or delete a program that
+; runs: a silent setup left the old one, and said that all went well. The launcher stops it itself, but somebody may also
+; start the setup or the uninstaller by hand.
 ;
 ; In src-tauri/tauri.conf.json:
 ;
