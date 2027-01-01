@@ -3,6 +3,8 @@ use crate::setup::Call;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+#[cfg(target_os = "linux")]
+use std::time::{Duration, Instant};
 
 /// Een eigen groep: anders neemt een signaal aan de launcher de app mee.
 pub fn detach(command: &mut Command) {
@@ -75,6 +77,29 @@ pub fn keep_pipes_private() {
     }
 }
 
+/// Stop wat het venster tekent, vóór dit programma sluit. Dat draait uit dezelfde AppImage,
+/// en die is weg zodra dit programma stopt: dan crasht het midden in het sluiten.
+#[cfg(target_os = "linux")]
+pub fn stop_window_programs() {
+    let own = std::process::id().to_string();
+    let drawing = |id: &i32| {
+        // `nummer (naam) staat ouder …`, en in de naam kan een haakje staan.
+        let about = std::fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
+        about.rsplit_once(") ").is_some_and(|(name, rest)| name.contains("(WebKit") && rest.split(' ').nth(1) == Some(&own))
+    };
+    let ids = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|p| p.file_name().to_str()?.parse::<i32>().ok());
+    let ids: Vec<i32> = ids.filter(drawing).collect();
+    for id in &ids {
+        // SAFETY: een eigen kind, dat zijn nummer houdt tot dit programma ernaar omkijkt.
+        unsafe { libc::kill(*id, libc::SIGTERM) };
+    }
+    let until = Instant::now() + Duration::from_secs(2);
+    // Wat gestopt is, heeft geen programma meer, ook als er nog niemand naar omkeek.
+    while Instant::now() < until && ids.iter().any(|id| std::fs::read_link(format!("/proc/{id}/exe")).is_ok()) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 pub fn run(call: &Call) -> Result<u32, Problem> {
     let status = Command::new(&call.program).args(&call.args).status().map_err(|e| Problem::failed("setup", e))?;
     Ok(status.code().map_or(u32::MAX, |code| code as u32))
@@ -127,6 +152,23 @@ mod tests {
         assert!(inherits());
         keep_pipes_private();
         assert!(!inherits());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn stops_what_draws_the_window_and_nothing_else() {
+        let folder = tempfile::tempdir().unwrap();
+        let start = |name: &str| {
+            let program = folder.path().join(name);
+            std::fs::copy("/bin/sleep", &program).unwrap();
+            Command::new(program).arg("30").spawn().unwrap()
+        };
+        let (mut window, mut app) = (start("WebKitWebProcess"), start("een-app"));
+        stop_window_programs();
+        assert!(window.try_wait().unwrap().is_some());
+        assert!(app.try_wait().unwrap().is_none());
+        app.kill().unwrap();
+        app.wait().unwrap();
     }
 
     #[cfg(target_os = "linux")]
