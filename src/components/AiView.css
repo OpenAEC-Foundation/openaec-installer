@@ -84,7 +84,7 @@
   font-size: var(--text-small);
   line-height: 1.5;
   color: var(--oa-text);
-  background: var(--oa-workspace);
+  background: var(--oa-hover);
   border-radius: 6px;
   user-select: text;
 }
