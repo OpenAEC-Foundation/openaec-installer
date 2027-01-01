@@ -91,6 +91,7 @@
     "notRemoved": "The app was not removed (code {{exit}}). Did you answer No when Windows asked for permission? Then try again and choose Yes.",
     "notInstalled": "This app is not on this computer.",
     "programGone": "The program is gone. Install the app again.",
+    "stoppedAtOnce": "The app stopped right after it opened. Try again. If it keeps happening, remove the app and install it again.",
     "open": "This app is open. Save your work and close it first.",
     "windowOpen": "The window of the OpenAEC Installer is open. Update it there, or close the window first.",
     "unsavedInBackground": "This app is working in the background and has work it cannot save anywhere. Nothing was changed. Open the app, save that work and close it.",

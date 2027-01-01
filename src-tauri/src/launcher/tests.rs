@@ -21,6 +21,8 @@ struct Pc {
     log: Vec<String>,
     download: Option<Problem>,
     install: Option<Problem>,
+    /// Wat er de volgende keer bij het openen misgaat.
+    start: Option<Problem>,
     /// Draait zonder venster, en of ze haar werk kwijt kan.
     headless: Option<bool>,
     /// Zo vaak is een andere setup nog bezig; daarna gaat dit programma open.
@@ -114,8 +116,9 @@ impl World for Fake {
     }
 
     fn start(&self, program: &Path) -> Result<(), Problem> {
-        self.pc().log.push(format!("start {}", program.display()));
-        Ok(())
+        let mut pc = self.pc();
+        pc.log.push(format!("start {}", program.display()));
+        pc.start.take().map_or(Ok(()), Err)
     }
 
     fn own_setup(&self) -> Option<(Setup, Scope)> {
@@ -658,4 +661,15 @@ fn an_app_from_elsewhere_only_opens() {
     }
     launcher.start(APP).unwrap();
     assert_eq!(fake.log(), ["start /bin/calc"]);
+}
+
+#[test]
+fn what_went_wrong_at_opening_goes_away_when_it_works() {
+    let fake = with(one());
+    let launcher = fake.launcher();
+    fake.pc().start = Some(Problem::StoppedAtOnce);
+    assert_eq!(launcher.start(APP), Err(Problem::StoppedAtOnce));
+    assert!(matches!(view(&launcher, APP).last, Some(snapshot::Last::Problem(Problem::StoppedAtOnce))));
+    launcher.start(APP).unwrap();
+    assert!(view(&launcher, APP).last.is_none());
 }

@@ -39,6 +39,8 @@ pub enum Problem {
     NotInstalled,
     /// Het programma staat er niet meer.
     ProgramGone,
+    /// De app stopte met een fout zodra ze open was.
+    StoppedAtOnce,
     /// De app staat open.
     Open,
     /// Het venster van de launcher staat open, en een script of een AI sluit dat niet.
@@ -103,6 +105,7 @@ impl fmt::Display for Problem {
             Self::NotRemoved { exit } => write!(f, "The app was not removed (code {exit}). If the person answered No when Windows asked for permission, try again and let them answer Yes."),
             Self::NotInstalled => write!(f, "This app is not installed."),
             Self::ProgramGone => write!(f, "The program of this app was not found."),
+            Self::StoppedAtOnce => write!(f, "This app started, and stopped again right away with an error. Ask the person to open it themselves. If that fails too, installing it again may help."),
             Self::Open => write!(f, "This app is open. Ask the person to save their work and close it."),
             Self::WindowOpen => write!(f, "The window of the OpenAEC Installer is open, and only the person closes that. Ask them to update it with the button in that window, or to close the window and run this again."),
             Self::UnsavedInBackground => write!(f, "This app works in the background and has work it could not save, so nothing was changed. Ask the person to open the app, save that work and close it."),
