@@ -13,6 +13,7 @@
 //                                        met de voorbeeldhuisstijl (crates/openaec-huisstijl)
 //   crates/openaec-command/              opdrachten: de vorm, het zoeken, de opdrachtregel, de API en de
 //                                        verbinding met de open app (docs/opdrachten.md)
+//   src-tauri/windows/openaec_setup.nsh  wat de setup voor Windows eerst doet (kit/shared/tauri)
 //
 //   node scripts/sync-openaec.mjs ../OpenAEC-Blueprint           schrijven
 //   node scripts/sync-openaec.mjs ../OpenAEC-Blueprint --check   alleen vergelijken
@@ -73,6 +74,9 @@ function files(web) {
     if (font.endsWith(".woff2") || font.endsWith(".txt")) out.set(join(ROOT, "src/openaec/fonts", font), readFileSync(join(web, "fonts", font)));
   }
   out.set(join(ROOT, "public/icons/installer.svg"), sprite(web));
+  // Wat de setup voor Windows eerst stopt of opzij zet, met de naam van deze app.
+  const setup = readFileSync(join(web, "..", "kit/shared/tauri/openaec_setup.nsh"), "utf8").replaceAll("__APP__", "launcher");
+  out.set(join(ROOT, "src-tauri/windows/openaec_setup.nsh"), `; Copied from OpenAEC-Blueprint kit/shared/tauri by scripts/sync-openaec.mjs; do not edit here.\n${setup}`);
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
   for (const name of ["openaec-huisstijl", "openaec-command"]) {
     const crate = join(web, "..", "crates", name);

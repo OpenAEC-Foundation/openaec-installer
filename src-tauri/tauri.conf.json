@@ -50,7 +50,7 @@
       "nsis": {
         "installMode": "currentUser",
         "installerIcon": "icons/icon.ico",
-        "installerHooks": "windows/hooks.nsh"
+        "installerHooks": "windows/openaec_setup.nsh"
       }
     }
   }
