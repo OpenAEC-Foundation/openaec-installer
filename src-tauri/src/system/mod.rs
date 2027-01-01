@@ -11,6 +11,8 @@ mod windows;
 
 #[cfg(unix)]
 pub use unix::{is_running, keep_pipes_private, own_environment, run};
+#[cfg(target_os = "linux")]
+pub use unix::stop_window_programs;
 #[cfg(windows)]
 pub use windows::{is_running, keep_pipes_private, own_environment, run};
 

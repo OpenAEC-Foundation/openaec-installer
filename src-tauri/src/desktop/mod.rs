@@ -349,6 +349,12 @@ pub fn run(request: Request) {
             huisstijl::huisstijl_use,
             huisstijl::huisstijl_clear,
         ])
-        .run(tauri::generate_context!())
-        .expect("het venster van de launcher start");
+        .build(tauri::generate_context!())
+        .expect("het venster van de launcher start")
+        .run(|_, _event| {
+            #[cfg(target_os = "linux")]
+            if matches!(_event, tauri::RunEvent::Exit) {
+                system::stop_window_programs();
+            }
+        });
 }
