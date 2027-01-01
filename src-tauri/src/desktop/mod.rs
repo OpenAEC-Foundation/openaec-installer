@@ -199,7 +199,7 @@ impl commands::Window for Main {
             Next::Restart => {
                 start::release();
                 // Niet `request_restart`: die geeft de nieuwe de omgeving van de oude AppImage mee.
-                if let Err(problem) = folders::own_program().and_then(|own| system::start(&own)) {
+                if let Err(problem) = folders::own_program().and_then(|own| system::start_with(&own, &[])) {
                     eprintln!("{problem}");
                 }
                 self.0.exit(0);

@@ -91,6 +91,7 @@
     "notRemoved": "De app is niet verwijderd (code {{exit}}). Koos je Nee toen Windows om toestemming vroeg? Probeer het dan opnieuw en kies Ja.",
     "notInstalled": "Deze app staat niet op deze computer.",
     "programGone": "Het programma staat er niet meer. Installeer de app opnieuw.",
+    "stoppedAtOnce": "De app stopte meteen na het openen. Probeer het nog eens. Blijft dit gebeuren, verwijder de app dan en installeer hem opnieuw.",
     "open": "Deze app staat open. Bewaar je werk en sluit de app eerst.",
     "windowOpen": "Het venster van de OpenAEC Installer staat open. Werk hem daar bij, of sluit het venster eerst.",
     "unsavedInBackground": "Deze app werkt op de achtergrond en kan een deel van het werk nergens bewaren. Er is niets veranderd. Open de app, bewaar dat werk en sluit haar.",
