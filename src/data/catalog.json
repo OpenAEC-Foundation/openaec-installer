@@ -362,7 +362,7 @@
     {
       "id": "open-bim-suite",
       "name": "Open BIM Suite",
-      "note": "Opvolger van Open 3D Viewer Studio. De setup houdt de map en de sleutel van de oude naam; alleen de naam in het register is nieuw.",
+      "note": "Opvolger van Open 3D Viewer Studio. Het programma en de bestanden van de release heetten eerst open-3d-viewer. Let op: open-3d-viewer-app_ en open-bim-viewer_ zijn de setups van Open 3D Viewer, niet van de suite.",
       "kind": "desktop",
       "category": "bim",
       "stage": "development",
@@ -384,8 +384,10 @@
       "oldNames": [
         "Open 3D Viewer Studio"
       ],
-      "exeName": "open-3d-viewer.exe",
-      "assetPrefix": "open-3d-viewer_",
+      "exeName": "open-bim-suite.exe",
+      "oldExeName": "open-3d-viewer.exe",
+      "assetPrefix": "open-bim-suite_",
+      "oldAssetPrefix": "open-3d-viewer_",
       "webUrl": "https://open-3d-viewer.open-aec.com/?product=modeller",
       "siteUrl": "https://open-aec.com/open-bim-suite/"
     },

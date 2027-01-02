@@ -217,7 +217,8 @@ impl Launcher {
         {
             let state = lock(&self.state);
             // Terwijl deze wachtte, was een ander al klaar.
-            if state.rounds != before || state.versions.checked_at.is_some_and(|at| now.saturating_sub(at) < age) {
+            let own = state.versions.checked_by == env!("CARGO_PKG_VERSION");
+            if state.rounds != before || state.versions.checked_at.is_some_and(|at| own && now.saturating_sub(at) < age) {
                 return;
             }
         }
@@ -234,6 +235,7 @@ impl Launcher {
                     match release {
                         Ok(release) => {
                             versions.checked_at = Some(now);
+                            versions.checked_by = env!("CARGO_PKG_VERSION").into();
                             versions.apps.insert(id, Known { release, checked_at: now });
                         }
                         // Wat al bekend was, blijft staan.

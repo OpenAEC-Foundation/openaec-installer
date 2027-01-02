@@ -580,6 +580,21 @@ fn asks_github_only_when_it_is_time() {
 }
 
 #[test]
+fn a_new_version_of_the_launcher_asks_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let fake = with(one());
+    let open = || {
+        Launcher::with(Box::new(fake.clone()), Store(Some(folder.path().into())), || {}).open();
+        fake.log().len()
+    };
+    assert_eq!((open(), open()), (1, 0));
+    let path = folder.path().join("releases.json");
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replace(&format!("\"checkedBy\": \"{}\"", env!("CARGO_PKG_VERSION")), "\"checkedBy\": \"2026.1.0\"")).unwrap();
+    assert_eq!((open(), open()), (1, 0));
+}
+
+#[test]
 fn tells_about_an_update_once() {
     let fake = with(one());
     let launcher = fake.launcher();
