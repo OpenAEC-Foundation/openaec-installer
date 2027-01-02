@@ -34,7 +34,7 @@
     "updates_other": "{{count}} actualizaciones",
     "version": "Installer {{version}}",
     "checking": "Buscando…",
-    "checked": "Comprobado a las {{time}}",
+    "checked": "Última comprobación: {{time}}",
     "notChecked": "Aún sin comprobar"
   },
   "actions": {
