@@ -1,0 +1,44 @@
+{
+  "title": "设置",
+  "look": {
+    "title": "外观",
+    "text": "支持此设置的应用将跟随安装器。",
+    "theme": "主题",
+    "textSize": "文字大小",
+    "language": "语言",
+    "computer": "跟随系统语言"
+  },
+  "theme": {
+    "light": "浅色",
+    "dark": "深色",
+    "blueprint": "蓝图",
+    "high-contrast-light": "高对比度浅色",
+    "high-contrast-dark": "高对比度深色"
+  },
+  "textSize": {
+    "compact": "紧凑",
+    "standard": "标准",
+    "large": "大"
+  },
+  "updates": {
+    "title": "更新",
+    "automatic": "自动更新应用",
+    "automaticText": "应用关闭后进行更新；正在运行的应用不会被打断。",
+    "notify": "有新更新时通知我",
+    "notifyText": "此窗口未打开时，每个新版本通知一次。",
+    "tray": "保留在托盘中运行",
+    "trayText": "关闭窗口后，安装器仍会继续检查更新。可从托盘图标退出。",
+    "trayMissing": "此系统没有托盘。关闭窗口后安装器即停止。"
+  },
+  "about": {
+    "title": "关于",
+    "text": "将 OpenAEC Foundation 的全部开源建筑软件汇集于一处。",
+    "version": "版本 {{version}}",
+    "current": "已是最新版本",
+    "available": "{{version}} 已就绪",
+    "update": "更新",
+    "source": "源代码",
+    "license": "许可证 CC BY-SA 4.0",
+    "feedback": "报告问题或提出建议"
+  }
+}
