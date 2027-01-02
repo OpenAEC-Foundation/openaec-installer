@@ -91,6 +91,7 @@
     "notRemoved": "未能卸载该应用（代码 {{exit}}）。Windows 请求权限时你是否点了“否”？请重试并选择“是”。",
     "notInstalled": "此计算机上没有该应用。",
     "programGone": "程序文件已丢失。请重新安装该应用。",
+    "stoppedAtOnce": "应用打开后立即退出了。请重试。如果问题反复出现，请卸载该应用后重新安装。",
     "open": "此应用正在运行。请先保存工作并关闭它。",
     "windowOpen": "OpenAEC Installer 的窗口正开着。请在该窗口中更新，或先关闭窗口。",
     "unsavedInBackground": "此应用正在后台运行，且有无法保存的工作。未做任何更改。请打开该应用，保存后关闭。",
