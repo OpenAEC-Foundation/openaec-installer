@@ -18,12 +18,16 @@ pub struct App {
     pub repo: Option<String>,
     /// Begin van de naam van de setup, voor een release met de setups van meerdere apps.
     pub asset_prefix: Option<String>,
+    /// Zo begon die naam eerst. Telt alleen als de release er geen met de nieuwe naam heeft.
+    pub old_asset_prefix: Option<String>,
     /// De naam in het register van Windows, als die anders is dan `name`.
     pub registry_name: Option<String>,
     /// Eerdere namen in het register. Bijwerken zet zo'n installatie om naar de nieuwe naam.
     pub old_names: Vec<String>,
     /// Het programma, voor als het register niet zegt waar het staat.
     pub exe_name: Option<String>,
+    /// Zo heette het programma eerst.
+    pub old_exe_name: Option<String>,
     /// De sleutel waarmee de app haar releases ondertekent (`plugins.updater.pubkey`).
     pub pubkey: Option<String>,
     /// Setups zonder handtekening van Windows mogen, omdat de maker ze niet ondertekent.

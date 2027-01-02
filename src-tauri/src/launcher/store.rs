@@ -63,6 +63,9 @@ impl Default for Settings {
 pub struct Versions {
     /// De laatste ronde die iets opleverde, in seconden sinds 1970.
     pub checked_at: Option<u64>,
+    /// De versie van de launcher die toen keek. Een andere kiest soms een ander bestand uit
+    /// dezelfde release.
+    pub checked_by: String,
     pub apps: BTreeMap<String, Known>,
     /// Per app de versie waarvan de gebruiker al een melding kreeg.
     pub told: BTreeMap<String, String>,

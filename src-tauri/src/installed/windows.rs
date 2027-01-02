@@ -66,12 +66,14 @@ fn program(app: &App, icon: Option<String>, folder: Option<String>, uninstall: O
         return Some(program);
     }
     let name = app.exe_name.as_deref()?;
+    let names = [Some(name), app.old_exe_name.as_deref()];
     let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
     // De uninstaller van NSIS en Inno staat naast de app.
     let beside = uninstall.map(|u| PathBuf::from(split_program(u).0)).filter(|p| p.is_absolute()).and_then(|p| Some(p.parent()?.to_path_buf()));
     let usual = [var("LOCALAPPDATA"), var("LOCALAPPDATA").map(|d| d.join("Programs")), var("ProgramFiles"), var("ProgramFiles(x86)")];
     let usual = usual.into_iter().flatten().flat_map(|root| [root.join(app.in_registry()), root.join(name.trim_end_matches(".exe"))]);
-    folder.map(|f| PathBuf::from(f.trim_matches('"'))).into_iter().chain(beside).chain(usual).map(|folder| folder.join(name)).find(|p| p.is_file())
+    let mut folders = folder.map(|f| PathBuf::from(f.trim_matches('"'))).into_iter().chain(beside).chain(usual);
+    folders.find_map(|folder| names.iter().flatten().map(|name| folder.join(name)).find(|p| p.is_file()))
 }
 
 /// `"C:\...\app.exe",0`: het pad, soms met het nummer van het plaatje erachter.
@@ -114,5 +116,10 @@ mod tests {
         assert_eq!(program(&app, None, Some(format!("\"{}\"", folder.path().display())), None), Some(exe.clone()));
         assert_eq!(program(&app, Some(format!("\"{}\",0", exe.display())), None, None), Some(exe));
         assert_eq!(program(&app, None, None, Some("MsiExec.exe /X{B839249A}")), None);
+        // Een installatie van vóór de nieuwe naam van het programma.
+        let app = App { exe_name: Some("new.exe".into()), old_exe_name: Some("tool.exe".into()), ..app };
+        assert_eq!(program(&app, None, None, Some(&uninstall)), Some(folder.path().join("tool.exe")));
+        std::fs::write(folder.path().join("new.exe"), b"x").unwrap();
+        assert_eq!(program(&app, None, None, Some(&uninstall)), Some(folder.path().join("new.exe")));
     }
 }

@@ -68,7 +68,7 @@ De tests van de kern (`launcher/tests.rs`) draaien op een nagemaakte computer me
 
 De catalogus volgt [open-aec.com](https://open-aec.com/): alleen apps die daar in het ecosysteemoverzicht staan, met de naam, omschrijving en schermafbeelding van de website. Voeg de app toe aan [`src/data/catalog.json`](src/data/catalog.json), op de plek die past bij hoe volwassen ze is, met haar pictogram in `public/logos/`.
 
-- `kind: "desktop"`: met `repo` (GitHub `eigenaar/naam`), `registryName` (de naam in de lijst met apps van Windows) en `exeName`. Bevat de release de setups van meerdere apps, zoals Open Office Studio, zet dan `assetPrefix` op het begin van de bestandsnaam. Een eerdere naam van de app komt in `oldNames`
+- `kind: "desktop"`: met `repo` (GitHub `eigenaar/naam`), `registryName` (de naam in de lijst met apps van Windows) en `exeName`. Bevat de release de setups van meerdere apps, zoals Open Office Studio, zet dan `assetPrefix` op het begin van de bestandsnaam. Een eerdere naam van de app komt in `oldNames`, die van het programma in `oldExeName` en het eerdere begin van de bestandsnaam in `oldAssetPrefix`
 - `kind: "web"`: met een `webUrl`. Bewaart de webtool projecten als bestand, dan staat onder `files` met welk protocol ([`src/lib/webFiles.ts`](src/lib/webFiles.ts)) en welke bestanden
 
 ### Een taal toevoegen

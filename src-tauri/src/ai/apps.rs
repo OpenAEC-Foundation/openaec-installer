@@ -48,8 +48,8 @@ pub enum Reach {
     Stdio(&'static str),
     /// Ook zo, maar dit is het venster van de app zelf.
     Window(&'static str),
-    /// Een eigen programma naast de app.
-    Beside(&'static str),
+    /// Een eigen programma naast de app, met deze argumenten.
+    Beside(&'static str, &'static [&'static str]),
     /// De open app luistert op een poort.
     Http(Endpoint),
 }
@@ -63,7 +63,7 @@ pub enum Endpoint {
 }
 
 pub fn reach(app: &App) -> Option<Reach> {
-    cli(app).map(|_| Reach::Cli).or_else(|| old(&app.id))
+    cli(app).map(|_| Reach::Cli).or_else(|| old(app))
 }
 
 /// Het programma voor de opdrachtregel dat bij de app hoort. In een AppImage zit
@@ -79,12 +79,14 @@ fn cli(app: &App) -> Option<Command> {
     program.is_file().then(|| Command::new(program))
 }
 
-fn old(id: &str) -> Option<Reach> {
-    Some(match id {
+fn old(app: &App) -> Option<Reach> {
+    Some(match app.id.as_str() {
         "open-cad-studio" | "open-pointcloud-studio" | "open-geotechniek-studio" => Reach::Stdio("--mcp"),
         "open-office-studio" => Reach::Window("--mcp-stdio"),
         // In de AppImage zit dit programma erin, waar niets van buiten bij kan.
-        "open-bim-suite" if cfg!(windows) => Reach::Beside("open-3d-viewer-mcp.exe"),
+        "open-bim-suite" if cfg!(windows) && app.exe.with_file_name("suite-cli.exe").is_file() => Reach::Beside("suite-cli.exe", &["mcp"]),
+        // Versies van vóór `suite-cli`.
+        "open-bim-suite" if cfg!(windows) => Reach::Beside("open-3d-viewer-mcp.exe", &[]),
         "open-planner-studio" => Reach::Http(Endpoint::Planner),
         "open-calculations-studio" => Reach::Http(Endpoint::CalcSheet),
         "open-pdf-studio" => Reach::Http(Endpoint::Pdf),
@@ -97,7 +99,7 @@ fn old(id: &str) -> Option<Reach> {
 pub fn helper(app: &App) -> Option<PathBuf> {
     match reach(app)? {
         Reach::Cli => cli(app).map(|c| c.get_program().into()),
-        Reach::Beside(program) => Some(app.exe.with_file_name(program)),
+        Reach::Beside(program, _) => Some(app.exe.with_file_name(program)),
         _ => None,
     }
 }
@@ -247,7 +249,7 @@ fn stop_with(mut command: Command, limit: Duration) -> Result<(), Problem> {
 /// Is de lijst van deze app te lezen zonder dat er een venster opengaat?
 pub fn quiet(app: &App) -> bool {
     match reach(app) {
-        Some(Reach::Cli | Reach::Stdio(_) | Reach::Beside(_)) => true,
+        Some(Reach::Cli | Reach::Stdio(_) | Reach::Beside(..)) => true,
         Some(Reach::Http(endpoint)) => endpoint.open().is_some(),
         Some(Reach::Window(_)) | None => false,
     }
@@ -328,7 +330,7 @@ impl Connection {
             Reach::Cli => stdio(cli(app).ok_or("The app is gone.")?.arg("mcp"), name, false)?,
             Reach::Stdio(argument) => stdio(Command::new(&app.exe).arg(argument), name, false)?,
             Reach::Window(argument) => stdio(Command::new(&app.exe).arg(argument), name, true)?,
-            Reach::Beside(program) => stdio(&mut Command::new(app.exe.with_file_name(program)), name, false)?,
+            Reach::Beside(program, arguments) => stdio(Command::new(app.exe.with_file_name(program)).args(arguments), name, false)?,
             Reach::Http(endpoint) => http(app, endpoint)?,
         };
         let mut connection = Self { line, next: 0, lost: false, patience };
@@ -548,6 +550,16 @@ pub mod tests {
         assert_eq!(Endpoint::Calc.find_in(dir.path()), None);
         put("api-9742.key", "k\n");
         assert_eq!(Endpoint::Calc.find_in(dir.path()), Some(Address { port: 9742, token: Some("k".into()) }));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn finds_the_program_for_an_ai_in_every_version_of_the_suite() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = App { id: "open-bim-suite".into(), name: "Open BIM Suite".into(), exe: dir.path().join("open-bim-suite.exe"), key: None, cli: None };
+        assert_eq!((reach(&app), helper(&app)), (Some(Reach::Beside("open-3d-viewer-mcp.exe", &[])), Some(dir.path().join("open-3d-viewer-mcp.exe"))));
+        std::fs::write(dir.path().join("suite-cli.exe"), b"x").unwrap();
+        assert_eq!((reach(&app), helper(&app)), (Some(Reach::Beside("suite-cli.exe", &["mcp"])), Some(dir.path().join("suite-cli.exe"))));
     }
 
     #[test]

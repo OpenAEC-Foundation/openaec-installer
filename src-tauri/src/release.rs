@@ -208,13 +208,20 @@ fn newest(list: &Value) -> Option<&Value> {
 
 /// Een release in de vorm van de API.
 fn from_github(app: &App, release: &Value) -> Result<Release, Problem> {
-    let prefix = app.asset_prefix.as_deref().unwrap_or_default().to_ascii_lowercase();
     let assets = release["assets"].as_array().map(Vec::as_slice).unwrap_or_default();
-    let files = best(assets.iter().filter_map(|asset| {
-        let name = asset["name"].as_str().filter(|n| n.to_ascii_lowercase().starts_with(&prefix))?;
-        let rated = rate(name)?;
-        Some((rated, File { format: rated.format, for_user: rated.for_user, name: name.into(), url: asset["browser_download_url"].as_str()?.into(), size: asset["size"].as_u64(), signature: None }))
-    }));
+    let starting = |prefix: &str| {
+        let prefix = prefix.to_ascii_lowercase();
+        best(assets.iter().filter_map(|asset| {
+            let name = asset["name"].as_str().filter(|n| n.to_ascii_lowercase().starts_with(&prefix))?;
+            let rated = rate(name)?;
+            Some((rated, File { format: rated.format, for_user: rated.for_user, name: name.into(), url: asset["browser_download_url"].as_str()?.into(), size: asset["size"].as_u64(), signature: None }))
+        }))
+    };
+    let mut files = starting(app.asset_prefix.as_deref().unwrap_or_default());
+    // Een release van vóór de nieuwe naam.
+    if let Some(old) = app.old_asset_prefix.as_deref().filter(|_| files.is_empty()) {
+        files = starting(old);
+    }
     // Bij sommige apps wijkt de tag af van de versie van het bestand zelf.
     let version = files.first().and_then(|f| version::in_name(&f.name)).or_else(|| Some(release["tag_name"].as_str()?.trim_start_matches('v')));
     Ok(Release {
@@ -366,6 +373,24 @@ mod tests {
         assert!(found.files.iter().all(|f| f.name.starts_with("Open.Office_")));
         // De versie komt van het bestand, niet van de tag.
         assert_eq!(found.version, if cfg!(target_os = "macos") { "1" } else { "2.0.0" });
+    }
+
+    /// Elke release van Open BIM Suite heeft ook de setups van haar losse producten.
+    #[test]
+    fn the_suite_by_its_old_and_its_new_name() {
+        let suite = crate::catalog::app("open-bim-suite").unwrap();
+        let file = |start: &str| if cfg!(windows) { format!("{start}_2026.53.5_x64-setup.exe") } else { format!("{start}_2026.53.5_amd64.AppImage") };
+        let others = ["open-3d-viewer-app", "open-bim-viewer", "open-bim-modeller", "open-bim-validator", "open-bim-platform"];
+        let found = |starts: &[&str]| {
+            let assets: Vec<Value> = others.iter().chain(starts).map(|start| asset(&file(start))).collect();
+            from_github(suite, &json!({ "tag_name": "v2026.53.5", "assets": assets })).unwrap().files.into_iter().map(|f| f.name).collect::<Vec<_>>()
+        };
+        assert!(found(&[]).is_empty());
+        if !cfg!(target_os = "macos") {
+            assert_eq!(found(&["open-3d-viewer"]), [file("open-3d-viewer")]);
+            assert_eq!(found(&["open-bim-suite"]), [file("open-bim-suite")]);
+            assert_eq!(found(&["open-3d-viewer", "open-bim-suite"]), [file("open-bim-suite")]);
+        }
     }
 
     #[test]
