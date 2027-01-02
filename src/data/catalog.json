@@ -14,7 +14,10 @@
       "category": "cad",
       "tagline": {
         "nl": "2D- en 3D-tekenen in DWG",
-        "en": "2D and 3D drawing in DWG"
+        "en": "2D and 3D drawing in DWG",
+        "de": "2D- und 3D-Zeichnen in DWG",
+        "es": "Dibujo 2D y 3D en DWG",
+        "zh": "DWG 二维和三维绘图"
       },
       "description": {
         "nl": "Volwaardige 2D- en 3D-CAD in Rust die DWG en DXF leest en schrijft. Communityproject van Hakan Seven.",
@@ -37,7 +40,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "PDF bewerken en meten",
-        "en": "Edit and measure PDFs"
+        "en": "Edit and measure PDFs",
+        "de": "PDFs bearbeiten und messen",
+        "es": "Editar y medir PDF",
+        "zh": "编辑和测量 PDF"
       },
       "description": {
         "nl": "PDF-editor met eigen Rust-engine: annoteren, meten op schaal, formulieren en redigeren. In 39 talen.",
@@ -59,7 +65,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Planning en Gantt",
-        "en": "Planning and Gantt"
+        "en": "Planning and Gantt",
+        "de": "Terminplanung und Gantt",
+        "es": "Programación y Gantt",
+        "zh": "进度计划与甘特图"
       },
       "description": {
         "nl": "Planning voor bouw, GWW en civiel: Gantt, kritiek pad, resources en voortgang.",
@@ -84,7 +93,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Begroten en ramen",
-        "en": "Cost estimating"
+        "en": "Cost estimating",
+        "de": "Kosten kalkulieren",
+        "es": "Presupuestos de obra",
+        "zh": "工程造价估算"
       },
       "description": {
         "nl": "Kostenramingen en begrotingen voor bouw, GWW en civiele projecten.",
@@ -106,7 +118,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Puntenwolken en scans",
-        "en": "Point clouds and scans"
+        "en": "Point clouds and scans",
+        "de": "Punktwolken und Scans",
+        "es": "Nubes de puntos y escaneos",
+        "zh": "点云与扫描"
       },
       "description": {
         "nl": "Puntenwolken openen, meten en doorsnijden: LAS, LAZ, E57 en complete scanprojecten.",
@@ -128,7 +143,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Constructieve berekeningen",
-        "en": "Structural calculations"
+        "en": "Structural calculations",
+        "de": "Statische Berechnungen",
+        "es": "Cálculos estructurales",
+        "zh": "结构计算"
       },
       "description": {
         "nl": "Constructieve handberekeningen met eenheden, formules, tekeningen en IFC-export.",
@@ -153,7 +171,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Sonderingen en grondonderzoek",
-        "en": "CPTs and soil data"
+        "en": "CPTs and soil data",
+        "de": "Drucksondierungen und Bodendaten",
+        "es": "Ensayos CPT y datos del suelo",
+        "zh": "静力触探与土层数据"
       },
       "description": {
         "nl": "Bekijk en analyseer sonderingen (CPT, GEF en BRO-xml) voor fundering en grondwerk.",
@@ -175,7 +196,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Palenplannen",
-        "en": "Pile plans"
+        "en": "Pile plans",
+        "de": "Pfahlpläne",
+        "es": "Planos de pilotes",
+        "zh": "桩位平面图"
       },
       "description": {
         "nl": "Vergelijk en optimaliseer paalconfiguraties per belastinglocatie tot een praktisch paalplan.",
@@ -197,7 +221,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Inspectie en oplevering",
-        "en": "Inspection and handover"
+        "en": "Inspection and handover",
+        "de": "Begehung und Abnahme",
+        "es": "Inspección y entrega de obra",
+        "zh": "检查与交付"
       },
       "description": {
         "nl": "Inspectie en oplevering: gebreken op de plattegrond, checklists (NEN 2767) en handtekeningen. Werkt offline.",
@@ -219,7 +246,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Spraak naar tekst en notulen",
-        "en": "Speech to text and minutes"
+        "en": "Speech to text and minutes",
+        "de": "Sprache zu Text und Protokolle",
+        "es": "Voz a texto y actas",
+        "zh": "语音转文字与会议纪要"
       },
       "description": {
         "nl": "Lokale spraak-naar-tekst en notulen voor bouwoverleg, zonder cloud.",
@@ -239,7 +269,10 @@
       "category": "bim",
       "tagline": {
         "nl": "IFC bekijken op de bouw",
-        "en": "View IFC on site"
+        "en": "View IFC on site",
+        "de": "IFC auf der Baustelle ansehen",
+        "es": "Ver IFC en la obra",
+        "zh": "在现场查看 IFC"
       },
       "description": {
         "nl": "IFC-viewer voor montage op de bouw: open BIM-modellen snel bekijken op tablet en telefoon.",
@@ -260,7 +293,10 @@
       "category": "bim",
       "tagline": {
         "nl": "BIM-modellen controleren",
-        "en": "Check BIM models"
+        "en": "Check BIM models",
+        "de": "BIM-Modelle prüfen",
+        "es": "Comprobar modelos BIM",
+        "zh": "检查 BIM 模型"
       },
       "description": {
         "nl": "Modellen samen controleren: IFC-modellen naast elkaar, toetsen aan IDS, botsingen zoeken en issues vastleggen in BCF.",
@@ -282,7 +318,10 @@
       "stage": "alpha",
       "tagline": {
         "nl": "Tekst, rekenblad en mail",
-        "en": "Documents, sheets and mail"
+        "en": "Documents, sheets and mail",
+        "de": "Texte, Tabellen und E-Mail",
+        "es": "Documentos, hojas y correo",
+        "zh": "文档、表格与邮件"
       },
       "description": {
         "nl": "Tekst, rekenblad, presentaties, notities, e-mail en Access-databases op je eigen computer.",
@@ -304,7 +343,10 @@
       "stage": "alpha",
       "tagline": {
         "nl": "Beelden bewerken en schetsen",
-        "en": "Edit images and sketch"
+        "en": "Edit images and sketch",
+        "de": "Bilder bearbeiten und skizzieren",
+        "es": "Editar imágenes y bocetar",
+        "zh": "编辑图片与草图"
       },
       "description": {
         "nl": "Eenvoudige beeldbewerker: schetsen en markeren, met bewerkbare vectorobjecten en MCP voor AI.",
@@ -326,7 +368,10 @@
       "stage": "development",
       "tagline": {
         "nl": "BIM bekijken, maken en controleren",
-        "en": "View, build and check BIM"
+        "en": "View, build and check BIM",
+        "de": "BIM ansehen, erstellen und prüfen",
+        "es": "Ver, crear y comprobar BIM",
+        "zh": "查看、创建和检查 BIM"
       },
       "description": {
         "nl": "N in één: de toekomstige everything-app voor BIM. Nu al Viewer, Modeller en BIM Validator in één programma.",
@@ -353,7 +398,10 @@
       "stage": "development",
       "tagline": {
         "nl": "Je eigen cloud",
-        "en": "Your own cloud"
+        "en": "Your own cloud",
+        "de": "Ihre eigene Cloud",
+        "es": "Su propia nube",
+        "zh": "您自己的云"
       },
       "description": {
         "nl": "Eigen cloud, account en inlog voor het hele OpenAEC-ecosysteem. Zelf gehost en open.",
@@ -375,7 +423,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Mail, uren en projecten",
-        "en": "Mail, hours and projects"
+        "en": "Mail, hours and projects",
+        "de": "E-Mail, Stunden und Projekte",
+        "es": "Correo, horas y proyectos",
+        "zh": "邮件、工时与项目"
       },
       "description": {
         "nl": "De everything-app: mail, ERP, uren, offertes, projecten en planning in één tool, op ERPNext.",
@@ -393,7 +444,10 @@
       "stage": "beta",
       "tagline": {
         "nl": "Energieprestatie en label",
-        "en": "Energy performance and label"
+        "en": "Energy performance and label",
+        "de": "Energieeffizienz und Energielabel",
+        "es": "Eficiencia y etiqueta energética",
+        "zh": "能效与能源标签"
       },
       "description": {
         "nl": "Energieprestatie volgens NTA 8800: BENG, energielabel en TOjuli, met rapport.",
@@ -412,7 +466,10 @@
       "stage": "alpha",
       "tagline": {
         "nl": "Warmteverlies per ruimte",
-        "en": "Heat loss per room"
+        "en": "Heat loss per room",
+        "de": "Wärmeverlust pro Raum",
+        "es": "Pérdida de calor por recinto",
+        "zh": "逐房间热损失"
       },
       "description": {
         "nl": "Warmteverliesberekening per ruimte volgens NEN 12831: transmissie en ventilatie.",
@@ -448,7 +505,10 @@
       "stage": "development",
       "tagline": {
         "nl": "CAD-formaat op IFCX",
-        "en": "CAD format on IFCX"
+        "en": "CAD format on IFCX",
+        "de": "CAD-Format auf IFCX",
+        "es": "Formato CAD sobre IFCX",
+        "zh": "基于 IFCX 的 CAD 格式"
       },
       "description": {
         "nl": "Open CAD-formaat op IFCX, met native alpha, maatvoering en DWG/DXF-uitwisseling via de Format Explorer.",
@@ -467,7 +527,10 @@
       "stage": "development",
       "tagline": {
         "nl": "Oude bouwkundige boeken",
-        "en": "Historic building books"
+        "en": "Historic building books",
+        "de": "Historische Baubücher",
+        "es": "Libros históricos de construcción",
+        "zh": "历史建筑书籍"
       },
       "description": {
         "nl": "Oude bouwkundige boeken ingescand en doorzoekbaar, voor onderzoek en restauratie.",

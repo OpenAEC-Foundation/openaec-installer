@@ -1,0 +1,44 @@
+{
+  "title": "Einstellungen",
+  "look": {
+    "title": "Darstellung",
+    "text": "Apps, die das unterstützen, richten sich nach dem Launcher.",
+    "theme": "Farbschema",
+    "textSize": "Textgröße",
+    "language": "Sprache",
+    "computer": "Wie auf dem Computer"
+  },
+  "theme": {
+    "light": "Hell",
+    "dark": "Dunkel",
+    "blueprint": "Blaupause",
+    "high-contrast-light": "Kontrast hell",
+    "high-contrast-dark": "Kontrast dunkel"
+  },
+  "textSize": {
+    "compact": "Kompakt",
+    "standard": "Standard",
+    "large": "Groß"
+  },
+  "updates": {
+    "title": "Updates",
+    "automatic": "Apps automatisch aktualisieren",
+    "automaticText": "Aktualisiert Apps, sobald sie geschlossen sind. Eine geöffnete App bleibt unberührt.",
+    "notify": "Über Updates benachrichtigen",
+    "notifyText": "Eine Benachrichtigung pro neuer Version, wenn dieses Fenster nicht geöffnet ist.",
+    "tray": "Im Infobereich weiterlaufen",
+    "trayText": "Wenn Sie das Fenster schließen, sucht der Installer weiter nach Updates. Beenden Sie ihn über das Symbol.",
+    "trayMissing": "Dieses System hat keinen Infobereich. Der Installer wird beendet, wenn Sie das Fenster schließen."
+  },
+  "about": {
+    "title": "Über",
+    "text": "Die gesamte Open-Source-Bausoftware der OpenAEC Foundation an einem Ort.",
+    "version": "Version {{version}}",
+    "current": "die neueste",
+    "available": "{{version}} ist bereit",
+    "update": "Aktualisieren",
+    "source": "Quellcode",
+    "license": "Lizenz CC BY-SA 4.0",
+    "feedback": "Problem oder Idee melden"
+  }
+}
