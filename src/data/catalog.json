@@ -425,11 +425,19 @@
       "files": {
         "protocol": "openaec.heatloss.save.v1",
         "query": "installerSave=2",
-        "project": "ifcenergy",
-        "alsoOpens": [
-          "json"
-        ],
-        "attribute": "isso51::envelope::v1"
+        "formats": [
+          {
+            "extension": "ifcx"
+          },
+          {
+            "extension": "ifcenergy",
+            "mark": "isso51::envelope::v1"
+          },
+          {
+            "extension": "json",
+            "mark": "isso51-project-v1"
+          }
+        ]
       }
     },
     {

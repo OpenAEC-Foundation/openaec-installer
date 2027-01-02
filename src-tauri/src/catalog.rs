@@ -56,13 +56,16 @@ pub struct Standard {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Files {
-    /// De extensie van een project; daarin wordt bewaard.
-    pub project: String,
-    /// Extensies die alleen te openen zijn.
-    #[serde(default)]
-    pub also_opens: Vec<String>,
-    /// Dit staat in elk project van deze webtool, bij `attributes` in `data`.
-    pub attribute: Option<String>,
+    /// Wat de webtool opent en bewaart; een nieuw project krijgt de eerste.
+    pub formats: Vec<Format>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Format {
+    pub extension: String,
+    /// Deze tekst staat in elk bestand van deze webtool. Zonder dit is het bestand van alle
+    /// tools samen, zoals `.ifcx`.
+    pub mark: Option<String>,
 }
 
 #[derive(Deserialize)]

@@ -25,7 +25,7 @@ function open(app = heatloss, hidden = false) {
 it("geeft alleen een webtool met bestanden een kanaal, en alleen op zijn eigen adres", () => {
   expect(open(appById("open-books")).sent).not.toHaveBeenCalled();
   const { sent, close } = open();
-  expect(sent.mock.calls[0].slice(0, 2)).toEqual([{ type: "openaec.heatloss.save.v1", open: true }, "https://open-heatloss-studio.open-aec.com"]);
+  expect(sent.mock.calls[0].slice(0, 2)).toEqual([{ type: "openaec.heatloss.save.v1", open: true, formats: ["ifcx", "ifcenergy", "json"] }, "https://open-heatloss-studio.open-aec.com"]);
   close?.();
   expect(frameUrl(heatloss, 3)).toBe("https://open-heatloss-studio.open-aec.com/?installerSave=2&reload=3");
 });
