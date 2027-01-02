@@ -81,6 +81,9 @@ impl Registry {
 
     /// `choose` vraagt de gebruiker om een bestand, met het vorige als voorstel.
     fn save(&self, format: &Format, token: Option<String>, save_as: bool, json: &str, choose: impl FnOnce(Option<&Path>) -> Option<PathBuf>) -> Result<Option<Saved>, String> {
+        // Een webtool gaf ooit een stuk van de naam als sleutel. Twee projecten deelden die dan, en
+        // het tweede ging over het eerste heen.
+        let token = token.filter(|token| uuid::Uuid::parse_str(token).is_ok());
         let files = self.read()?;
         let before = token.as_ref().and_then(|token| files.get(token));
         let untouched = |file: &&Bound| std::fs::read(&file.path).is_ok_and(|now| Sha256::digest(now)[..] == file.digest);
@@ -185,6 +188,9 @@ mod tests {
         assert_eq!(save(true, "4", Some(b.clone())).unwrap().unwrap().name, "b.ifcx");
         save(false, "5", None).unwrap();
         assert_eq!((std::fs::read_to_string(&a).unwrap(), std::fs::read_to_string(&b).unwrap()), ("2".into(), "5".into()));
+        // Een naam is geen sleutel: wat zo bewaard is, krijgt een tweede project niet.
+        let named = |choice: Option<PathBuf>| registry.save(ifcx, Some("Kerkstraat 12".into()), false, "7", |_| choice).unwrap();
+        assert!(named(Some(a.clone())).is_some() && named(None).is_none());
         // Een sleutel die niet bekend is, schrijft nergens zonder dat iemand kiest.
         assert!(registry.save(ifcx, Some("other".into()), false, "6", |before| before.map(Path::to_path_buf)).unwrap().is_none());
     }
