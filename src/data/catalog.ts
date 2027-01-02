@@ -28,7 +28,7 @@ export interface App {
   logo?: string;
   preview?: string;
   /** Deze webtool bewaart zijn projecten via de launcher als bestand (`lib/webFiles.ts`). */
-  files?: { protocol: string; query: string };
+  files?: { protocol: string; query: string; formats: { extension: string }[] };
 }
 
 export const APPS = catalog.apps as App[];

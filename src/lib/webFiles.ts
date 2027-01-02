@@ -7,6 +7,9 @@
  * `{action: "open"}` of `{id, json, suggested, saveAs}`, met een poort voor het antwoord:
  * `{opened}`, `{name}` of `{error}`. Paden komen er nooit in voor, ook niet in een fout:
  * wat er misging, ziet alleen de gebruiker.
+ *
+ * Het frame hoort bij het begin in `formats` welke extensies de launcher kan openen en bewaren,
+ * met die voor een nieuw project voorop. Welke het wordt, zegt het met de naam in `suggested`.
  */
 import { invoke } from "@tauri-apps/api/core";
 import type { App } from "../data/catalog";
@@ -65,6 +68,6 @@ export function connectFiles(frame: HTMLIFrameElement, app: App, onProblem: (det
     reply.postMessage(await answer(data));
     reply.close();
   };
-  frame.contentWindow.postMessage({ type: files.protocol, open: true }, origin, [port2]);
+  frame.contentWindow.postMessage({ type: files.protocol, open: true, formats: files.formats.map((f) => f.extension) }, origin, [port2]);
   return () => port1.close();
 }
