@@ -1,0 +1,44 @@
+{
+  "title": "Configuración",
+  "look": {
+    "title": "Apariencia",
+    "text": "Las apps que lo admiten siguen al launcher.",
+    "theme": "Tema",
+    "textSize": "Tamaño del texto",
+    "language": "Idioma",
+    "computer": "Igual que el equipo"
+  },
+  "theme": {
+    "light": "Claro",
+    "dark": "Oscuro",
+    "blueprint": "Plano azul",
+    "high-contrast-light": "Contraste claro",
+    "high-contrast-dark": "Contraste oscuro"
+  },
+  "textSize": {
+    "compact": "Compacto",
+    "standard": "Estándar",
+    "large": "Grande"
+  },
+  "updates": {
+    "title": "Actualizaciones",
+    "automatic": "Actualizar las apps automáticamente",
+    "automaticText": "Actualiza las apps cuando están cerradas. Una app abierta no se toca.",
+    "notify": "Avisarme de las actualizaciones",
+    "notifyText": "Un aviso por cada versión nueva, cuando esta ventana no está abierta.",
+    "tray": "Seguir en la bandeja del sistema",
+    "trayText": "Cuando cierra la ventana, el instalador sigue buscando actualizaciones. Ciérrelo desde el icono.",
+    "trayMissing": "Este sistema no tiene bandeja. El instalador se cierra al cerrar la ventana."
+  },
+  "about": {
+    "title": "Acerca de",
+    "text": "Todo el software de construcción de código abierto de la OpenAEC Foundation en un solo lugar.",
+    "version": "Versión {{version}}",
+    "current": "la más reciente",
+    "available": "{{version}} está lista",
+    "update": "Actualizar",
+    "source": "Código fuente",
+    "license": "Licencia CC BY-SA 4.0",
+    "feedback": "Informar de un problema o una idea"
+  }
+}
